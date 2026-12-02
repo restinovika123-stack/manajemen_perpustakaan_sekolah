@@ -38,6 +38,8 @@ HTTP status selalu 200 (keterbatasan `ContentService`); gunakan `ok` dan `error.
 | `LOCKED` | Akun dikunci sementara setelah 5 kali gagal login |
 | `BUSY` | Gagal memperoleh lock dalam 20 detik; coba lagi |
 | `NOT_SETUP` | Menu *Siapkan Database* belum dijalankan / struktur sheet kurang |
+| `LICENSE_REQUIRED` | (Sekolah) Kode lisensi belum diaktifkan di spreadsheet |
+| `LICENSE_INACTIVE` | (Sekolah) Lisensi dinonaktifkan, kedaluwarsa, terpasang di spreadsheet lain, atau tidak terverifikasi > 7 hari |
 | `INTERNAL` | Kesalahan tak terduga (detail hanya di log eksekusi Apps Script) |
 
 ## Aksi
@@ -63,10 +65,28 @@ Objek `user`: `{ userId, username, nama, role: "admin"|"petugas", status: "aktif
 
 Kunci `settings.update` yang diizinkan beserta validasinya ada di `SETTING_RULES` (`apps-script/Settings.gs`).
 
+`system.info` sekolah juga mengembalikan `kind: "sekolah"` dan `license: { enabled, status, berlakuSampai }` (tanpa kode lisensi).
+
+## Aksi Pusat Lisensi (`dist/Pusat.gs`)
+
+Format request/response sama. Aksi `auth.*` dan `users.*` identik dengan backend sekolah, dengan peran `superadmin` (setara admin) dan `operator`.
+
+| Aksi | Publik | Peran | Payload → Data |
+|---|---|---|---|
+| `system.info` | ✓ | | `{}` → `{ app, kind: "pusat", version, apiVersion, setupComplete }` |
+| `license.check` | ✓ | | Dipanggil `Code.gs` sekolah: `{ kodeLisensi, instanceId, namaSekolah, npsn, version, jumlahAkun }` → `{ status: "aktif"\|"nonaktif"\|"kedaluwarsa"\|"terikat_lain"\|"tidak_dikenal", berlakuSampai, pesan }` |
+| `licenses.list` | | superadmin, operator | `{}` → `{ items: [license], summary: { total, aktif, nonaktif, kedaluwarsa, belumDipakai, aktif7Hari } }` |
+| `licenses.create` | | superadmin, operator | `{ namaPemegang, kontak?, namaSekolah?, berlakuSampai?, catatan? }` → `{ license }` |
+| `licenses.update` | | superadmin, operator | `{ lisensiId, namaPemegang?, kontak?, namaSekolah?, status?, berlakuSampai?, catatan? }` → `{ license }` |
+| `licenses.resetBinding` | | superadmin | `{ lisensiId }` → `{ license }` (kode dapat diaktifkan di spreadsheet lain) |
+| `activity.list` | | superadmin | `{}` → `{ items }` (100 aktivitas terakhir) |
+
+Objek `license` tidak memuat `instanceId`; panel hanya melihat `terikat: true/false`.
+
 ## Menambah aksi baru (modul berikutnya)
 
 1. Tulis handler `namaAksi_(payload, ctx)` di file modul (mis. `Books.gs`). `ctx.user` adalah akun yang login.
 2. Validasi input dengan `requireString_`/`optionalString_` dan lempar `AppError_(ERR.X, pesan)`.
 3. Akses data lewat `Table_('NAMA_SHEET')`; catat perubahan penting dengan `logActivity_`.
-4. Daftarkan di `getRoutes_()` (`Router.gs`) dengan opsi `lock`/`idempotent`/`roles` yang sesuai.
+4. Daftarkan di `getRoutes_()` (`Routes.gs`) dengan opsi `lock`/`idempotent`/`roles` yang sesuai.
 5. Tambah tes di `tests/`, perbarui tabel di atas.

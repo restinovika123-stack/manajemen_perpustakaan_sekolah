@@ -7,10 +7,16 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
-const ctx = { APP: { SCHEMA_VERSION: '?' } };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(root, 'apps-script', 'Config.gs'), 'utf8'), ctx);
-vm.runInContext(fs.readFileSync(path.join(root, 'apps-script', 'Schema.gs'), 'utf8'), ctx);
+function loadSchema(dir) {
+  const c = {};
+  vm.createContext(c);
+  vm.runInContext(fs.readFileSync(path.join(root, 'apps-script', 'SchemaCommon.gs'), 'utf8'), c);
+  vm.runInContext(fs.readFileSync(path.join(root, dir, 'Schema.gs'), 'utf8'), c);
+  return c;
+}
+const ctx = loadSchema('apps-script');
+ctx.SCHEMA = ctx.getSchema_();
+const central = loadSchema('central-script').getSchema_();
 
 const PURPOSE = {
   SETTINGS: 'Identitas sekolah/perpustakaan dan aturan (key-value)',
@@ -78,6 +84,13 @@ for (const n of names) {
 }
 md += `\n## Nilai awal SETTINGS\n\n| Key | Default |\n|---|---|\n`;
 for (const [k, v] of Object.entries(ctx.DEFAULT_SETTINGS)) md += `| \`${k}\` | ${v === '' ? '_(kosong)_' : `\`${v}\``} |\n`;
+
+md += `\n---\n\n# Spreadsheet Pusat Lisensi (milik penyedia aplikasi)\n\nBerisi sheet USERS, SESSIONS, dan LOG_AKTIVITAS dengan kolom yang sama seperti di atas, ditambah:\n`;
+md += `\n## LISENSI\n\nDaftar lisensi sekolah. Kolom \`instanceId\` sampai \`jumlahAkun\` diisi otomatis saat sekolah melakukan aktivasi/pengecekan.\n\n| Kolom | Tipe |\n|---|---|\n`;
+for (const spec of central.LISENSI) {
+  const [name, type = 'string'] = spec.split(':');
+  md += `| \`${name}\` | ${type} |\n`;
+}
 
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(root, 'docs', 'SKEMA_DATABASE.md'), md);

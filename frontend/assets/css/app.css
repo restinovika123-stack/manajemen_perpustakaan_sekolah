@@ -188,3 +188,12 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
   .row-actions { text-align: left; white-space: normal; padding-top: .5rem !important; }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
+/* ---------- Tambahan: panel pusat & daftar ---------- */
+.span-2 { grid-column: span 2; }
+.narrow { max-width: 520px; }
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.list-head h2 { margin: 0; }
+.list-head input { max-width: 300px; }
+.table tr[hidden] { display: none !important; }
+@media (max-width: 960px) { .span-2 { grid-column: auto; } }

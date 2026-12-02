@@ -5,7 +5,8 @@
 Aplikasi memakai model yang sama dengan aplikasi seperti AgendaGuru:
 
 - **Frontend bersama** (HTML/CSS/JS di GitHub, di-host di Cloudflare Pages atau GitHub Pages). Semua sekolah memakai alamat aplikasi yang sama.
-- **Backend & database milik sekolah.** Sekolah hanya menerima satu file `Code.gs` (gabungan `apps-script/*.gs`, dibuat dengan `node tools/build-gs.mjs`). Sekolah menempelnya di Apps Script pada spreadsheet milik mereka, menjalankan Setup, lalu men-deploy Web App dengan akun Google sekolah sendiri.
+- **Backend & database milik sekolah.** Sekolah membuat salinan *template spreadsheet* yang sudah berisi `Code.gs` (gabungan `apps-script/*.gs`, dibuat dengan `node tools/build-gs.mjs`). Sekolah lalu menjalankan Setup dan men-deploy Web App dengan akun Google sekolah sendiri.
+- **Pusat Lisensi milik penyedia (super admin).** Spreadsheet + `Pusat.gs` yang mencatat lisensi tiap sekolah. `Code.gs` sekolah mengecek status lisensinya ke pusat; panel super admin ada di `/pusat/`. Pusat hanya menerima kode lisensi, identitas salinan, nama sekolah, NPSN, versi, dan jumlah akun. Data perpustakaan tidak pernah dikirim.
 - Frontend menyimpan **URL Web App sekolah** di browser (layar *Hubungkan Sekolah*), lalu semua permintaan dikirim ke URL itu.
 
 ```mermaid
@@ -26,6 +27,13 @@ flowchart LR
   pb[Browser petugas B] -- memuat aplikasi --> pages
   pa -- POST JSON --> wa
   pb -- POST JSON --> wb
+
+  subgraph PZ[Akun Google penyedia]
+    pz[(Spreadsheet Pusat Lisensi<br/>+ Pusat.gs)] --> wp[Web App Pusat /exec]
+  end
+  wa -. license.check tiap 12 jam .-> wp
+  wb -. license.check tiap 12 jam .-> wp
+  sadm[Panel /pusat/ super admin] -- POST JSON --> wp
 ```
 
 ### Alur permintaan
@@ -44,10 +52,10 @@ PRD awal mengasumsikan satu backend terpusat dengan Master Spreadsheet. Dengan m
 
 | PRD | Implementasi | Alasan |
 |---|---|---|
-| Master Spreadsheet (`TENANTS`, `ACCOUNTS`, `SESSIONS`) | Tidak ada. Akun dan sesi disimpan di sheet `USERS` dan `SESSIONS` milik masing-masing sekolah. | Tidak ada server pusat; tiap sekolah memegang datanya sendiri. |
+| Master Spreadsheet (`TENANTS`, `ACCOUNTS`, `SESSIONS`) | Diganti **Pusat Lisensi** (sheet `LISENSI`) yang hanya mengatur hak pakai. Akun petugas dan sesi tetap disimpan di sheet `USERS`/`SESSIONS` milik masing-masing sekolah. | Data sekolah tetap di Drive sekolah; penyedia hanya mengendalikan lisensi. |
 | Isolasi tenant oleh backend (FR-AUTH-03) | Isolasi fisik: tiap sekolah punya spreadsheet, Script Properties, dan deployment sendiri. Token sekolah A tidak dikenal oleh Web App sekolah B. | Lebih kuat daripada pemisahan logis; diuji di `tests/backend.test.mjs`. |
 | Cloudflare Worker sebagai API proxy | **Tidak dipakai** pada fondasi. Frontend memanggil Web App langsung. | URL tujuan berbeda per sekolah; Worker yang meneruskan ke URL bebas menjadi *open proxy*. Pemanggilan langsung sudah bekerja tanpa CORS preflight. Worker dapat ditambahkan kelak bila perlu (mis. rate limit) dengan daftar URL yang diizinkan. |
-| Pengelola platform mendaftarkan tenant & akun | Sekolah menyalin template sendiri. Menu **Siapkan Database** membuat akun `admin` dengan password sementara. Admin sekolah membuat akun petugas lain dari aplikasi. | Tidak ada pendaftaran terpusat. |
+| Pengelola platform mendaftarkan tenant & mengaktifkan/menonaktifkan sekolah (PRD 3.2) | **Super admin** di panel `/pusat/` membuat kode lisensi, menonaktifkan, memperpanjang, dan memindahkan lisensi. Sekolah menyalin template dan memasukkan kode saat Setup. Admin sekolah membuat akun petugasnya sendiri. | Sesuai PRD 3.2: pengelola platform tidak membuka data transaksi sekolah. |
 | `spreadsheetId` tidak boleh dikirim frontend | Terpenuhi: frontend hanya tahu URL Web App; script bekerja pada spreadsheet tempat ia terikat. | — |
 | Sheet tenaga perpustakaan | Ditambah sheet `TENAGA` (PRD 5.19), `ARSIP_LAPORAN` (6.7), `BACKUP_LOG` (11). | Kebutuhan PRD yang belum punya sheet. |
 
@@ -60,23 +68,29 @@ PRD awal mengasumsikan satu backend terpusat dengan Master Spreadsheet. Dengan m
 ## Struktur repositori
 
 ```
-apps-script/          Kode backend (salin ke Apps Script template)
-  Config.gs           Konstanta aplikasi & keamanan
-  Schema.gs           Definisi semua sheet + tipe kolom
-  Db.gs               Akses data berbasis header, konversi tipe, LockService
-  Auth.gs             PBKDF2, sesi, login/logout/ganti password
-  Users.gs            Kelola akun petugas (admin)
+apps-script/          Backend SEKOLAH (→ dist/Code.gs)
+  Config.gs           Konstanta aplikasi, keamanan, URL pusat lisensi
+  Schema.gs           Sheet khusus sekolah + DEFAULT_SETTINGS
+  SchemaCommon.gs *   Sheet akun/sesi/log, pembuat & pemeriksa struktur sheet
+  Db.gs *             Akses data berbasis header, konversi tipe, LockService
+  Auth.gs *           PBKDF2, sesi, login/logout/ganti password, reset oleh pemilik
+  Users.gs *          Kelola akun (admin)
+  Http.gs *           doPost/doGet, pemeriksaan sesi & peran, idempotensi
+  Util.gs *, Log.gs * Utilitas, LOG_AKTIVITAS
+  Routes.gs           Daftar aksi API sekolah + system.info
+  License.gs          Aktivasi & pengecekan lisensi ke pusat
   Settings.gs         Profil sekolah & aturan
-  Log.gs              LOG_AKTIVITAS
-  Router.gs           doPost/doGet, daftar route, idempotensi
   Setup.gs            Menu spreadsheet, setup database, reset admin, trigger
-  appsscript.json     Manifest (V8, Asia/Jakarta, Web App)
+central-script/       Backend PUSAT LISENSI (→ dist/Pusat.gs, ditambah modul bertanda *)
+  Config.gs, Schema.gs, Licenses.gs, Routes.gs, Setup.gs
 frontend/             Aplikasi web statis (tanpa build)
-  index.html, _headers
-  assets/css/app.css
-  assets/js/          config, api, store, ui, menu, app (router), pages/*
-tests/                Tes backend di Node (tiruan layanan Apps Script)
-tools/                dev-server lokal, generator dokumentasi skema
+  index.html          Aplikasi sekolah
+  pusat/index.html    Panel super admin
+  assets/js/          config, api, store, ui, menu, app (router), pages/*, pusat/app.js
+dist/                 Hasil build: Code.gs (template sekolah), Pusat.gs
+build.config.json     URL Pusat Lisensi yang ditanam ke Code.gs saat build
+tests/                Tes backend & integrasi lisensi di Node (tiruan layanan Apps Script)
+tools/                build-gs, dev-server lokal, generator dokumentasi skema
 docs/                 Dokumentasi
 ```
 
@@ -92,7 +106,8 @@ docs/                 Dokumentasi
 | Integritas data | Semua aksi tulis berjalan di `LockService`. Aksi bertanda `idempotent` memakai `requestId` sehingga kiriman ganda tidak diproses dua kali. |
 | Injeksi | Kolom teks diformat `@` sehingga isian seperti `=HYPERLINK(...)` disimpan sebagai teks. Frontend meng-escape semua nilai (template `html```). CSP membatasi skrip ke origin sendiri dan koneksi hanya ke `script.google.com`. |
 | Log | `LOG_AKTIVITAS` mencatat login, perubahan akun, pengaturan, setup. Kunci sensitif (`password`, `token`, `hash`, `salt`) disamarkan. |
-| Izin Google | `@OnlyCurrentDoc`: script hanya meminta akses ke spreadsheet itu sendiri, bukan seluruh Drive. |
+| Izin Google | `@OnlyCurrentDoc`: script hanya meminta akses ke spreadsheet itu sendiri, bukan seluruh Drive. Ditambah izin koneksi eksternal (UrlFetchApp) untuk menghubungi Pusat Lisensi. |
+| Lisensi | Kode `PSTK-XXXX-XXXX-XXXX-XXXX` (~80 bit acak) terikat ke `instanceId` salinan pertama yang mengaktifkannya. Status dicek ulang tiap 12 jam. Jika pusat tidak terjangkau, aplikasi tetap berjalan maksimal 7 hari sejak pengecekan terakhir yang berhasil. Peran pusat: `superadmin` (lisensi + akun pusat) dan `operator` (lisensi saja). Karena kode Apps Script bisa dibaca pemilik spreadsheet, lisensi adalah pengendali administratif, bukan DRM. |
 
 ### Batasan yang diketahui
 

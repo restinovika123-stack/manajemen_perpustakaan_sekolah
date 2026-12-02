@@ -31,8 +31,8 @@ export function renderConnect(root, { navigate }) {
         <details class="help">
           <summary>Belum punya URL Web App?</summary>
           <ol>
-            <li>Buat Google Spreadsheet baru, buka <strong>Ekstensi → Apps Script</strong>, tempel file <code>Code.gs</code> dari pengelola aplikasi, lalu simpan.</li>
-            <li>Muat ulang spreadsheet, pilih menu <strong>${CONFIG.APP_NAME} → 1. Siapkan Database</strong>. Catat password admin sementara.</li>
+            <li>Buat salinan template spreadsheet dari penyedia aplikasi.</li>
+            <li>Buka salinan, pilih menu <strong>${CONFIG.APP_NAME} → 1. Siapkan Database</strong>, masukkan kode lisensi, lalu catat password admin sementara.</li>
             <li>Buka <strong>Ekstensi → Apps Script → Deploy → New deployment</strong>, pilih jenis <em>Web app</em>,
               <em>Execute as: Me</em>, <em>Who has access: Anyone</em>.</li>
             <li>Salin URL yang berakhiran <code>/exec</code> dan tempel di atas.</li>

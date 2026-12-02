@@ -19,7 +19,7 @@ export function normalizeApiUrl(input) {
 }
 
 // Hanya untuk pengembangan lokal (tools/dev-server.mjs): backend tiruan di localhost.
-const DEV_URL_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1):\d+\/mock\/exec$/;
+const DEV_URL_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1):\d+\/mock(-pusat)?\/exec$/;
 const IS_LOCAL_DEV = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 export function isValidApiUrl(url) {

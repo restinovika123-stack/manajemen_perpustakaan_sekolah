@@ -692,3 +692,35 @@ Jejak aktivitas
 | `tahunPelajaranAktif` | _(kosong)_ |
 | `schemaVersion` | _(kosong)_ |
 | `setupAt` | _(kosong)_ |
+
+---
+
+# Spreadsheet Pusat Lisensi (milik penyedia aplikasi)
+
+Berisi sheet USERS, SESSIONS, dan LOG_AKTIVITAS dengan kolom yang sama seperti di atas, ditambah:
+
+## LISENSI
+
+Daftar lisensi sekolah. Kolom `instanceId` sampai `jumlahAkun` diisi otomatis saat sekolah melakukan aktivasi/pengecekan.
+
+| Kolom | Tipe |
+|---|---|
+| `lisensiId` | string |
+| `kodeLisensi` | string |
+| `namaPemegang` | string |
+| `kontak` | string |
+| `namaSekolah` | string |
+| `status` | string |
+| `berlakuSampai` | date |
+| `catatan` | string |
+| `instanceId` | string |
+| `terikatAt` | datetime |
+| `lastCheckAt` | datetime |
+| `lastVersion` | string |
+| `namaSekolahTerlapor` | string |
+| `npsnTerlapor` | string |
+| `jumlahAkun` | number |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |

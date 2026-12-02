@@ -1,5 +1,6 @@
 /**
- * Titik masuk Web App.
+ * Titik masuk Web App (dipakai bersama oleh backend sekolah dan Pusat Lisensi).
+ * Daftar aksi ada di getRoutes_() masing-masing proyek (Routes.gs).
  *
  * Request  (POST, body JSON, Content-Type text/plain agar tidak memicu CORS preflight):
  *   { "action": "auth.login", "token": "...", "requestId": "...", "payload": { ... } }
@@ -14,28 +15,10 @@
  *   idempotent — jika requestId dikirim, respons di-cache sehingga kiriman ganda
  *                (mis. tombol ditekan dua kali / jaringan putus) tidak diproses dua kali.
  *   allowWhenPasswordChangeRequired — tetap boleh diakses walau password sementara belum diganti.
+ *
+ * Hook opsional: beforeRoute_(action, route) — dipanggil sebelum aksi dijalankan
+ * (backend sekolah memakainya untuk memeriksa lisensi).
  */
-// Dibangun lewat fungsi (bukan variabel global) karena urutan pemuatan file .gs
-// tidak dijamin: handler di file lain mungkin belum terdefinisi saat file ini dimuat.
-function getRoutes_() {
-  return {
-    'system.info': { handler: systemInfo_, public: true },
-
-    'auth.login': { handler: authLogin_, public: true, lock: true },
-    'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },
-    'auth.logoutAll': { handler: authLogoutAll_, lock: true },
-    'auth.me': { handler: authMe_, allowWhenPasswordChangeRequired: true },
-    'auth.changePassword': { handler: authChangePassword_, lock: true, allowWhenPasswordChangeRequired: true },
-
-    'settings.get': { handler: settingsGet_ },
-    'settings.update': { handler: settingsUpdate_, lock: true, idempotent: true },
-
-    'users.list': { handler: usersList_, roles: [ROLES.ADMIN] },
-    'users.create': { handler: usersCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'users.update': { handler: usersUpdate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
-  };
-}
 
 function doPost(e) {
   return jsonOutput_(handleRequest_(e && e.postData ? e.postData.contents : ''));
@@ -74,18 +57,20 @@ function handleRequest_(raw) {
     var payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
     var requestId = typeof req.requestId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(req.requestId) ? req.requestId : '';
 
+    if (action !== 'system.info' && !isSetupComplete_()) {
+      throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan. Jalankan menu Setup pada spreadsheet.');
+    }
+    if (typeof beforeRoute_ === 'function') beforeRoute_(action, route);
+
     var run = function () {
       var ctx = { requestId: requestId };
       if (!route.public) {
-        if (!isSetupComplete_()) throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan.');
         var auth = requireSession_(req.token, route);
         ctx.user = auth.user;
         ctx.session = auth.session;
         if (route.roles && route.roles.indexOf(ctx.user.role) < 0) {
           throw AppError_(ERR.FORBIDDEN, 'Anda tidak memiliki akses untuk aksi ini.');
         }
-      } else if (action !== 'system.info' && !isSetupComplete_()) {
-        throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan. Jalankan menu Setup pada spreadsheet.');
       }
 
       var idemKey = route.idempotent && requestId && ctx.user ? 'idem:' + ctx.user.userId + ':' + requestId : '';
@@ -114,24 +99,4 @@ function handleRequest_(raw) {
 
 function isSetupComplete_() {
   return PropertiesService.getScriptProperties().getProperty('SETUP_COMPLETE') === 'true';
-}
-
-/** Info publik untuk layar "Hubungkan Sekolah". Tidak memuat data pribadi. */
-function systemInfo_() {
-  var info = {
-    app: APP.NAME,
-    version: APP.VERSION,
-    apiVersion: APP.API_VERSION,
-    setupComplete: isSetupComplete_(),
-    namaSekolah: '',
-    namaPerpustakaan: '',
-    jenjang: ''
-  };
-  if (info.setupComplete) {
-    var s = readSettings_();
-    info.namaSekolah = s.namaSekolah;
-    info.namaPerpustakaan = s.namaPerpustakaan;
-    info.jenjang = s.jenjang;
-  }
-  return info;
 }

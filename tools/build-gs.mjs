@@ -1,5 +1,11 @@
-// Gabungkan apps-script/*.gs menjadi satu file dist/Code.gs untuk dibagikan ke sekolah.
-// Sekolah cukup menempel satu file ini di Apps Script spreadsheet mereka.
+// Build file Apps Script satu-file:
+//   dist/Code.gs  — untuk template spreadsheet sekolah (apps-script/*.gs)
+//   dist/Pusat.gs — untuk spreadsheet Pusat Lisensi milik penyedia
+//                   (modul bersama dari apps-script/ + central-script/*.gs)
+//
+// URL Pusat Lisensi dibaca dari build.config.json ("licenseServerUrl") dan
+// disisipkan ke APP.LICENSE_SERVER_URL pada dist/Code.gs.
+//
 //   node tools/build-gs.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,32 +13,67 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
-const src = path.join(root, 'apps-script');
-const out = path.join(root, 'dist');
+const SCHOOL = path.join(root, 'apps-script');
+const CENTRAL = path.join(root, 'central-script');
+const OUT = path.join(root, 'dist');
 
-// Config pertama (berisi @OnlyCurrentDoc dan konstanta), sisanya alfabetis.
-const files = fs.readdirSync(src).filter((f) => f.endsWith('.gs')).sort((a, b) =>
-  a === 'Config.gs' ? -1 : b === 'Config.gs' ? 1 : a.localeCompare(b));
+// Modul sekolah yang juga dipakai Pusat.
+export const SHARED = ['SchemaCommon.gs', 'Util.gs', 'Db.gs', 'Log.gs', 'Auth.gs', 'Users.gs', 'Http.gs'];
 
-const config = fs.readFileSync(path.join(src, 'Config.gs'), 'utf8');
-const version = (config.match(/VERSION:\s*'([^']+)'/) || [])[1] || '?';
-
-let code = `/**
- * Pustaka Sekolah — backend Apps Script v${version}
- * File gabungan hasil build (tools/build-gs.mjs). Jangan diedit langsung;
- * ubah file di folder apps-script/ lalu build ulang.
- *
- * Cara pasang: Spreadsheet → Ekstensi → Apps Script → hapus isi Code.gs →
- * tempel seluruh isi file ini → Simpan → muat ulang spreadsheet →
- * menu "Pustaka Sekolah" → "1. Siapkan Database".
- */
-`;
-for (const f of files) {
-  code += `\n// ============================================================\n// ${f}\n// ============================================================\n\n`;
-  code += fs.readFileSync(path.join(src, f), 'utf8').trimEnd() + '\n';
+const configFile = path.join(root, 'build.config.json');
+const buildConfig = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {};
+const licenseUrl = String(buildConfig.licenseServerUrl || '');
+if (licenseUrl && !/^https:\/\/script\.google\.com\/(macros|a\/macros\/[A-Za-z0-9.-]+)\/s\/[A-Za-z0-9_-]+\/exec$/.test(licenseUrl)) {
+  console.error('build.config.json: licenseServerUrl harus URL Web App Apps Script berakhiran /exec');
+  process.exit(1);
 }
 
-fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(path.join(out, 'Code.gs'), code);
-fs.copyFileSync(path.join(src, 'appsscript.json'), path.join(out, 'appsscript.json'));
-console.log(`dist/Code.gs ditulis (${files.length} file, v${version}, ${(code.length / 1024).toFixed(1)} KB).`);
+function versionOf(configSource) {
+  return (configSource.match(/VERSION:\s*'([^']+)'/) || [])[1] || '?';
+}
+
+function bundle(title, sources, howTo) {
+  const config = sources.find((s) => s.name === 'Config.gs');
+  let code = `/**
+ * ${title} v${versionOf(config.text)}
+ * File gabungan hasil build (tools/build-gs.mjs). Jangan diedit langsung;
+ * ubah sumbernya di repositori lalu build ulang.
+ *
+ * ${howTo}
+ */
+`;
+  for (const s of sources) {
+    code += `\n// ============================================================\n// ${s.label}\n// ============================================================\n\n`;
+    code += s.text.trimEnd() + '\n';
+  }
+  return code;
+}
+
+const read = (dir, name) => ({ name, label: `${path.basename(dir)}/${name}`, text: fs.readFileSync(path.join(dir, name), 'utf8') });
+const configFirst = (a, b) => (a.name === 'Config.gs' ? -1 : b.name === 'Config.gs' ? 1 : a.name.localeCompare(b.name));
+
+// ---- Code.gs (sekolah) ----
+const schoolSources = fs.readdirSync(SCHOOL).filter((f) => f.endsWith('.gs')).map((f) => read(SCHOOL, f)).sort(configFirst);
+const cfg = schoolSources.find((s) => s.name === 'Config.gs');
+if (!/LICENSE_SERVER_URL: ''/.test(cfg.text)) {
+  console.error("apps-script/Config.gs harus berisi LICENSE_SERVER_URL: '' (diisi saat build).");
+  process.exit(1);
+}
+cfg.text = cfg.text.replace("LICENSE_SERVER_URL: ''", `LICENSE_SERVER_URL: '${licenseUrl}'`);
+const code = bundle('Pustaka Sekolah — backend sekolah', schoolSources,
+  'Cara pasang: buat salinan template dari penyedia aplikasi (kode ini sudah terpasang),\n * lalu menu "Pustaka Sekolah" → "1. Siapkan Database".');
+
+// ---- Pusat.gs ----
+const centralSources = [
+  ...fs.readdirSync(CENTRAL).filter((f) => f.endsWith('.gs')).map((f) => read(CENTRAL, f)),
+  ...SHARED.map((f) => read(SCHOOL, f)),
+].sort(configFirst);
+const pusat = bundle('Pustaka Sekolah — Pusat Lisensi (khusus penyedia aplikasi)', centralSources,
+  'Cara pasang: spreadsheet baru milik penyedia → Ekstensi → Apps Script → tempel file ini →\n * Simpan → muat ulang → menu "Pusat Lisensi" → "1. Siapkan Pusat" → Deploy Web App.');
+
+fs.mkdirSync(OUT, { recursive: true });
+fs.writeFileSync(path.join(OUT, 'Code.gs'), code);
+fs.writeFileSync(path.join(OUT, 'Pusat.gs'), pusat);
+fs.copyFileSync(path.join(SCHOOL, 'appsscript.json'), path.join(OUT, 'appsscript.json'));
+console.log(`dist/Code.gs  (${schoolSources.length} modul, ${(code.length / 1024).toFixed(1)} KB) — lisensi: ${licenseUrl ? 'aktif' : 'TIDAK DIPERIKSA (licenseServerUrl kosong)'}`);
+console.log(`dist/Pusat.gs (${centralSources.length} modul, ${(pusat.length / 1024).toFixed(1)} KB)`);

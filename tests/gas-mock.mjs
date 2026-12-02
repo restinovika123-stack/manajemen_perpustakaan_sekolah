@@ -126,7 +126,10 @@ function makeCache(clock) {
   };
 }
 
-/** opts.bundle: path ke satu file gabungan (dist/Code.gs) alih-alih folder apps-script/. */
+/**
+ * opts.bundle   : path ke satu file gabungan (dist/Code.gs / dist/Pusat.gs) alih-alih folder apps-script/.
+ * opts.urlFetch : fungsi tiruan untuk UrlFetchApp.fetch.
+ */
 export function createBackend(opts = {}) {
   const ss = new Spreadsheet();
   const props = new Map();
@@ -189,6 +192,14 @@ export function createBackend(opts = {}) {
     ContentService: {
       MimeType: { JSON: 'application/json' },
       createTextOutput: (s) => ({ content: s, mime: 'text/plain', setMimeType(m) { this.mime = m; return this; }, getContent() { return this.content; } }),
+    },
+    // opts.urlFetch(url, options) → { code, body }. Default: jaringan tidak tersedia.
+    UrlFetchApp: {
+      fetch: (url, options) => {
+        if (!opts.urlFetch) throw new Error('Jaringan tidak tersedia (mock)');
+        const r = opts.urlFetch(url, options);
+        return { getResponseCode: () => r.code, getContentText: () => r.body };
+      },
     },
     ScriptApp: {
       getProjectTriggers: () => triggers,

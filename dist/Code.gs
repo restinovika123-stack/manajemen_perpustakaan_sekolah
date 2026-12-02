@@ -1,15 +1,14 @@
 /**
- * Pustaka Sekolah — backend Apps Script v0.1.0
+ * Pustaka Sekolah — backend sekolah v0.2.0
  * File gabungan hasil build (tools/build-gs.mjs). Jangan diedit langsung;
- * ubah file di folder apps-script/ lalu build ulang.
+ * ubah sumbernya di repositori lalu build ulang.
  *
- * Cara pasang: Spreadsheet → Ekstensi → Apps Script → hapus isi Code.gs →
- * tempel seluruh isi file ini → Simpan → muat ulang spreadsheet →
- * menu "Pustaka Sekolah" → "1. Siapkan Database".
+ * Cara pasang: buat salinan template dari penyedia aplikasi (kode ini sudah terpasang),
+ * lalu menu "Pustaka Sekolah" → "1. Siapkan Database".
  */
 
 // ============================================================
-// Config.gs
+// apps-script/Config.gs
 // ============================================================
 
 /**
@@ -26,7 +25,7 @@
  */
 var APP = {
   NAME: 'Pustaka Sekolah',
-  VERSION: '0.1.0',
+  VERSION: '0.2.0',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
   SCHEMA_VERSION: 1,
@@ -41,6 +40,13 @@ var APP = {
   PASSWORD_MIN_LENGTH: 8,
   MAX_FAILED_LOGIN: 5,
   LOCK_MINUTES: 15,
+
+  // URL Web App Pusat Lisensi milik penyedia aplikasi (berakhiran /exec).
+  // Kosong = lisensi tidak diperiksa (untuk pengembangan / pemakaian sendiri).
+  LICENSE_SERVER_URL: '',
+  LICENSE_CHECK_HOURS: 12,        // cek ulang ke pusat setiap 12 jam
+  LICENSE_RETRY_MINUTES: 30,      // jika pusat tidak terjangkau, coba lagi 30 menit kemudian
+  LICENSE_GRACE_DAYS: 7,          // tetap boleh dipakai selama ini bila pusat tidak terjangkau
 
   MAX_REQUEST_BYTES: 1024 * 1024,
   LOCK_WAIT_MS: 20000,
@@ -58,7 +64,7 @@ var STATUS_AKUN = {
 };
 
 // ============================================================
-// Auth.gs
+// apps-script/Auth.gs
 // ============================================================
 
 /**
@@ -306,6 +312,24 @@ function authLogoutAll_(payload, ctx) {
   return { done: true };
 }
 
+/** Reset oleh pemilik spreadsheet (lewat menu). Mengaktifkan akun dan membuka kunci. */
+function resetPasswordByOwner_(username) {
+  var users = Table_('USERS');
+  var user = users.findOne('username', username);
+  if (!user) throw new Error('Username "' + username + '" tidak ditemukan di sheet USERS.');
+  var temp = generateTempPassword_();
+  var rec = makePasswordRecord_(temp);
+  users.update(user._row, {
+    passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+    mustChangePassword: true, failedAttempts: 0, lockedUntil: '', status: STATUS_AKUN.AKTIF,
+    updatedAt: nowIso_(), updatedBy: 'pemilik-spreadsheet'
+  });
+  revokeUserSessions_(user.userId);
+  logActivity_({ systemActor: 'pemilik-spreadsheet' }, 'users.resetPassword', 'USERS', user.userId,
+    'Reset password ' + username + ' melalui menu spreadsheet');
+  return temp;
+}
+
 /** Hapus baris sesi yang sudah kedaluwarsa/dicabut lebih dari 7 hari. Dijalankan trigger harian. */
 function cleanupSessions() {
   withLock_(function () {
@@ -322,7 +346,7 @@ function cleanupSessions() {
 }
 
 // ============================================================
-// Db.gs
+// apps-script/Db.gs
 // ============================================================
 
 /**
@@ -558,37 +582,12 @@ function resetDbCache_() {
 }
 
 // ============================================================
-// Log.gs
-// ============================================================
-
-/** Jejak aktivitas (LOG_AKTIVITAS). Jangan pernah mencatat password atau token mentah. */
-
-function logActivity_(ctx, aksi, entitas, entitasId, ringkasan, data) {
-  try {
-    var user = ctx && ctx.user ? ctx.user : null;
-    Table_('LOG_AKTIVITAS').insert({
-      logId: newId_('LOG'),
-      waktu: nowIso_(),
-      userId: user ? user.userId : (ctx && ctx.systemActor) || 'sistem',
-      username: user ? user.username : (ctx && ctx.systemActor) || 'sistem',
-      aksi: aksi,
-      entitas: entitas || '',
-      entitasId: entitasId || '',
-      ringkasan: ringkasan || '',
-      data: data ? sanitizeForLog_(data) : ''
-    });
-  } catch (e) {
-    // Kegagalan log tidak boleh menggagalkan transaksi utama, tetapi harus terlihat di log eksekusi.
-    console.error('Gagal menulis LOG_AKTIVITAS: ' + e.message);
-  }
-}
-
-// ============================================================
-// Router.gs
+// apps-script/Http.gs
 // ============================================================
 
 /**
- * Titik masuk Web App.
+ * Titik masuk Web App (dipakai bersama oleh backend sekolah dan Pusat Lisensi).
+ * Daftar aksi ada di getRoutes_() masing-masing proyek (Routes.gs).
  *
  * Request  (POST, body JSON, Content-Type text/plain agar tidak memicu CORS preflight):
  *   { "action": "auth.login", "token": "...", "requestId": "...", "payload": { ... } }
@@ -603,28 +602,10 @@ function logActivity_(ctx, aksi, entitas, entitasId, ringkasan, data) {
  *   idempotent — jika requestId dikirim, respons di-cache sehingga kiriman ganda
  *                (mis. tombol ditekan dua kali / jaringan putus) tidak diproses dua kali.
  *   allowWhenPasswordChangeRequired — tetap boleh diakses walau password sementara belum diganti.
+ *
+ * Hook opsional: beforeRoute_(action, route) — dipanggil sebelum aksi dijalankan
+ * (backend sekolah memakainya untuk memeriksa lisensi).
  */
-// Dibangun lewat fungsi (bukan variabel global) karena urutan pemuatan file .gs
-// tidak dijamin: handler di file lain mungkin belum terdefinisi saat file ini dimuat.
-function getRoutes_() {
-  return {
-    'system.info': { handler: systemInfo_, public: true },
-
-    'auth.login': { handler: authLogin_, public: true, lock: true },
-    'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },
-    'auth.logoutAll': { handler: authLogoutAll_, lock: true },
-    'auth.me': { handler: authMe_, allowWhenPasswordChangeRequired: true },
-    'auth.changePassword': { handler: authChangePassword_, lock: true, allowWhenPasswordChangeRequired: true },
-
-    'settings.get': { handler: settingsGet_ },
-    'settings.update': { handler: settingsUpdate_, lock: true, idempotent: true },
-
-    'users.list': { handler: usersList_, roles: [ROLES.ADMIN] },
-    'users.create': { handler: usersCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'users.update': { handler: usersUpdate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
-  };
-}
 
 function doPost(e) {
   return jsonOutput_(handleRequest_(e && e.postData ? e.postData.contents : ''));
@@ -663,18 +644,20 @@ function handleRequest_(raw) {
     var payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
     var requestId = typeof req.requestId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(req.requestId) ? req.requestId : '';
 
+    if (action !== 'system.info' && !isSetupComplete_()) {
+      throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan. Jalankan menu Setup pada spreadsheet.');
+    }
+    if (typeof beforeRoute_ === 'function') beforeRoute_(action, route);
+
     var run = function () {
       var ctx = { requestId: requestId };
       if (!route.public) {
-        if (!isSetupComplete_()) throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan.');
         var auth = requireSession_(req.token, route);
         ctx.user = auth.user;
         ctx.session = auth.session;
         if (route.roles && route.roles.indexOf(ctx.user.role) < 0) {
           throw AppError_(ERR.FORBIDDEN, 'Anda tidak memiliki akses untuk aksi ini.');
         }
-      } else if (action !== 'system.info' && !isSetupComplete_()) {
-        throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan. Jalankan menu Setup pada spreadsheet.');
       }
 
       var idemKey = route.idempotent && requestId && ctx.user ? 'idem:' + ctx.user.userId + ':' + requestId : '';
@@ -705,16 +688,250 @@ function isSetupComplete_() {
   return PropertiesService.getScriptProperties().getProperty('SETUP_COMPLETE') === 'true';
 }
 
+// ============================================================
+// apps-script/License.gs
+// ============================================================
+
+/**
+ * Lisensi (sisi sekolah).
+ *
+ * - Saat setup, pemilik spreadsheet memasukkan kode lisensi. Kode dikirim ke
+ *   Pusat Lisensi bersama "instanceId" (acak, disimpan di Script Properties).
+ *   Pusat mengikat kode ke instanceId pertama, sehingga satu kode tidak bisa
+ *   dipakai di banyak salinan spreadsheet.
+ * - Status lisensi disimpan di Script Properties dan dicek ulang ke pusat
+ *   setiap LICENSE_CHECK_HOURS. Jika pusat tidak terjangkau, aplikasi tetap
+ *   berjalan selama LICENSE_GRACE_DAYS sejak pengecekan terakhir yang berhasil.
+ * - Yang dikirim ke pusat hanya: kode lisensi, instanceId, nama sekolah, NPSN,
+ *   versi backend, dan jumlah akun. Data perpustakaan tidak pernah dikirim.
+ *
+ * Catatan jujur: kode Apps Script dapat dilihat dan diubah oleh pemilik
+ * spreadsheet. Pemeriksaan lisensi adalah pengendali administratif, bukan DRM.
+ */
+
+var LICENSE_PROP_KEY = 'LICENSE_KEY';
+var LICENSE_PROP_INSTANCE = 'LICENSE_INSTANCE_ID';
+var LICENSE_PROP_STATE = 'LICENSE_STATE';
+var LICENSE_KEY_PATTERN = /^PSTK(-[A-Z0-9]{4}){4}$/;
+
+function licensingEnabled_() {
+  return !!APP.LICENSE_SERVER_URL;
+}
+
+function getInstanceId_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(LICENSE_PROP_INSTANCE);
+  if (!id) {
+    id = Utilities.getUuid();
+    props.setProperty(LICENSE_PROP_INSTANCE, id);
+  }
+  return id;
+}
+
+function readLicenseState_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(LICENSE_PROP_STATE);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function saveLicenseState_(state) {
+  PropertiesService.getScriptProperties().setProperty(LICENSE_PROP_STATE, JSON.stringify(state));
+}
+
+function normalizeLicenseKey_(kode) {
+  return String(kode || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+
+/** Kirim pengecekan ke Pusat Lisensi. Melempar Error bila pusat tidak terjangkau. */
+function callLicenseServer_(kode) {
+  var info = { namaSekolah: '', npsn: '' };
+  var userCount = 0;
+  if (isSetupComplete_()) {
+    try {
+      var s = readSettings_();
+      info.namaSekolah = s.namaSekolah;
+      info.npsn = s.npsn;
+      userCount = Table_('USERS').all().length;
+    } catch (e) { /* struktur belum lengkap — kirim tanpa info */ }
+  }
+  var body = {
+    action: 'license.check',
+    payload: {
+      kodeLisensi: kode,
+      instanceId: getInstanceId_(),
+      namaSekolah: info.namaSekolah,
+      npsn: info.npsn,
+      version: APP.VERSION,
+      jumlahAkun: userCount
+    }
+  };
+  var res = UrlFetchApp.fetch(APP.LICENSE_SERVER_URL, {
+    method: 'post',
+    contentType: 'text/plain;charset=utf-8',
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true,
+    followRedirects: true
+  });
+  if (res.getResponseCode() !== 200) throw new Error('Pusat lisensi merespons HTTP ' + res.getResponseCode());
+  var json;
+  try { json = JSON.parse(res.getContentText()); } catch (e) { throw new Error('Respons pusat lisensi tidak valid'); }
+  if (!json.ok) throw new Error(json.error && json.error.message ? json.error.message : 'Pusat lisensi menolak permintaan');
+  return json.data; // { status, berlakuSampai, pesan }
+}
+
+/** Aktivasi dari menu spreadsheet. Melempar Error dengan pesan yang bisa ditampilkan. */
+function activateLicense_(kodeInput) {
+  var kode = normalizeLicenseKey_(kodeInput);
+  if (!LICENSE_KEY_PATTERN.test(kode)) {
+    throw AppError_(ERR.VALIDATION, 'Format kode lisensi tidak sesuai. Contoh: PSTK-AB12-CD34-EF56-GH78');
+  }
+  var data;
+  try {
+    data = callLicenseServer_(kode);
+  } catch (e) {
+    throw AppError_(ERR.LICENSE_INACTIVE, 'Tidak dapat menghubungi pusat lisensi: ' + e.message + '. Periksa koneksi lalu coba lagi.');
+  }
+  if (data.status !== 'aktif') {
+    throw AppError_(ERR.LICENSE_INACTIVE, data.pesan || 'Kode lisensi tidak dapat dipakai.');
+  }
+  var now = Date.now();
+  PropertiesService.getScriptProperties().setProperty(LICENSE_PROP_KEY, kode);
+  saveLicenseState_({
+    status: data.status, berlakuSampai: data.berlakuSampai || '', pesan: data.pesan || '',
+    lastOkAt: now, nextCheckAt: now + APP.LICENSE_CHECK_HOURS * 3600000, checkError: ''
+  });
+  return data;
+}
+
+function hasActiveLicense_() {
+  var key = PropertiesService.getScriptProperties().getProperty(LICENSE_PROP_KEY);
+  var state = readLicenseState_();
+  return !!(key && state && state.status === 'aktif');
+}
+
+/** Perbarui status dari pusat bila sudah waktunya. Tidak melempar error jaringan. */
+function refreshLicense_(force) {
+  var key = PropertiesService.getScriptProperties().getProperty(LICENSE_PROP_KEY);
+  if (!key) return null;
+  var state = readLicenseState_() || {};
+  var now = Date.now();
+  if (!force && state.nextCheckAt && now < state.nextCheckAt) return state;
+  try {
+    var data = callLicenseServer_(key);
+    state.status = data.status;
+    state.berlakuSampai = data.berlakuSampai || '';
+    state.pesan = data.pesan || '';
+    state.checkError = '';
+    if (data.status === 'aktif') state.lastOkAt = now;
+    state.nextCheckAt = now + APP.LICENSE_CHECK_HOURS * 3600000;
+  } catch (e) {
+    state.checkError = e.message;
+    state.nextCheckAt = now + APP.LICENSE_RETRY_MINUTES * 60000;
+  }
+  saveLicenseState_(state);
+  return state;
+}
+
+/** Dipanggil sebelum setiap aksi API (kecuali system.info). */
+function licenseGuard_() {
+  if (!licensingEnabled_()) return;
+  var key = PropertiesService.getScriptProperties().getProperty(LICENSE_PROP_KEY);
+  if (!key) {
+    throw AppError_(ERR.LICENSE_REQUIRED, 'Lisensi belum diaktifkan. Pemilik spreadsheet perlu menjalankan menu "Aktivasi / Ganti Kode Lisensi".');
+  }
+  var state = refreshLicense_(false) || {};
+  if (state.status !== 'aktif') {
+    throw AppError_(ERR.LICENSE_INACTIVE, (state.pesan || 'Lisensi tidak aktif.') + ' Hubungi penyedia aplikasi.');
+  }
+  if (state.berlakuSampai && todayLocal_() > state.berlakuSampai) {
+    throw AppError_(ERR.LICENSE_INACTIVE, 'Masa berlaku lisensi berakhir pada ' + state.berlakuSampai + '. Hubungi penyedia aplikasi untuk memperpanjang.');
+  }
+  if (state.checkError && Date.now() - (state.lastOkAt || 0) > APP.LICENSE_GRACE_DAYS * 86400000) {
+    throw AppError_(ERR.LICENSE_INACTIVE, 'Lisensi tidak dapat diverifikasi lebih dari ' + APP.LICENSE_GRACE_DAYS + ' hari. Periksa koneksi atau hubungi penyedia aplikasi.');
+  }
+}
+
+/** Info lisensi untuk system.info / menu (tanpa kode lisensi). */
+function licensePublicInfo_() {
+  if (!licensingEnabled_()) return { enabled: false, status: '', berlakuSampai: '' };
+  var state = readLicenseState_() || {};
+  var hasKey = !!PropertiesService.getScriptProperties().getProperty(LICENSE_PROP_KEY);
+  return { enabled: true, status: hasKey ? (state.status || '') : 'belum_aktif', berlakuSampai: state.berlakuSampai || '' };
+}
+
+// ============================================================
+// apps-script/Log.gs
+// ============================================================
+
+/** Jejak aktivitas (LOG_AKTIVITAS). Jangan pernah mencatat password atau token mentah. */
+
+function logActivity_(ctx, aksi, entitas, entitasId, ringkasan, data) {
+  try {
+    var user = ctx && ctx.user ? ctx.user : null;
+    Table_('LOG_AKTIVITAS').insert({
+      logId: newId_('LOG'),
+      waktu: nowIso_(),
+      userId: user ? user.userId : (ctx && ctx.systemActor) || 'sistem',
+      username: user ? user.username : (ctx && ctx.systemActor) || 'sistem',
+      aksi: aksi,
+      entitas: entitas || '',
+      entitasId: entitasId || '',
+      ringkasan: ringkasan || '',
+      data: data ? sanitizeForLog_(data) : ''
+    });
+  } catch (e) {
+    // Kegagalan log tidak boleh menggagalkan transaksi utama, tetapi harus terlihat di log eksekusi.
+    console.error('Gagal menulis LOG_AKTIVITAS: ' + e.message);
+  }
+}
+
+// ============================================================
+// apps-script/Routes.gs
+// ============================================================
+
+/**
+ * Daftar aksi API backend SEKOLAH.
+ * Dibangun lewat fungsi (bukan variabel global) karena urutan pemuatan file .gs
+ * tidak dijamin: handler di file lain mungkin belum terdefinisi saat file ini dimuat.
+ */
+function getRoutes_() {
+  return {
+    'system.info': { handler: systemInfo_, public: true },
+
+    'auth.login': { handler: authLogin_, public: true, lock: true },
+    'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },
+    'auth.logoutAll': { handler: authLogoutAll_, lock: true },
+    'auth.me': { handler: authMe_, allowWhenPasswordChangeRequired: true },
+    'auth.changePassword': { handler: authChangePassword_, lock: true, allowWhenPasswordChangeRequired: true },
+
+    'settings.get': { handler: settingsGet_ },
+    'settings.update': { handler: settingsUpdate_, lock: true, idempotent: true },
+
+    'users.list': { handler: usersList_, roles: [ROLES.ADMIN] },
+    'users.create': { handler: usersCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'users.update': { handler: usersUpdate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
+  };
+}
+
+/** Pemeriksaan sebelum setiap aksi: lisensi harus aktif (kecuali system.info). */
+function beforeRoute_(action, route) {
+  if (action === 'system.info') return;
+  licenseGuard_();
+}
+
 /** Info publik untuk layar "Hubungkan Sekolah". Tidak memuat data pribadi. */
 function systemInfo_() {
   var info = {
     app: APP.NAME,
+    kind: 'sekolah',
     version: APP.VERSION,
     apiVersion: APP.API_VERSION,
     setupComplete: isSetupComplete_(),
     namaSekolah: '',
     namaPerpustakaan: '',
-    jenjang: ''
+    jenjang: '',
+    license: licensePublicInfo_()
   };
   if (info.setupComplete) {
     var s = readSettings_();
@@ -726,189 +943,169 @@ function systemInfo_() {
 }
 
 // ============================================================
-// Schema.gs
+// apps-script/Schema.gs
 // ============================================================
 
 /**
- * Skema database Google Sheets.
- *
- * Format kolom: 'namaKolom' (string) atau 'namaKolom:tipe'.
- * Tipe: string | number | bool | date (YYYY-MM-DD) | datetime (ISO 8601 UTC) | json
- *
- * Aturan:
- * - Kolom diakses berdasarkan nama header, bukan posisi. Kolom baru boleh
- *   ditambahkan di kanan; jangan mengganti nama kolom yang sudah dipakai.
- * - ID tidak pernah memakai nomor baris.
- * - Kolom string/date/datetime/json diformat sebagai teks biasa ('@') agar
- *   Sheets tidak mengubah nilainya (mis. ISBN, tanggal, atau teks diawali '=').
+ * Skema database SEKOLAH (Google Sheets). Lihat SchemaCommon.gs untuk aturan format kolom.
  */
-var AUDIT_COLS = ['createdAt:datetime', 'createdBy', 'updatedAt:datetime', 'updatedBy'];
+var SCHOOL_SCHEMA_CACHE_ = null;
 
-function withAudit_(cols) {
-  return cols.concat(AUDIT_COLS);
+function getSchema_() {
+  if (SCHOOL_SCHEMA_CACHE_) return SCHOOL_SCHEMA_CACHE_;
+  var c = commonSchema_();
+  SCHOOL_SCHEMA_CACHE_ = {
+    SETTINGS: ['key', 'value', 'updatedAt:datetime', 'updatedBy'],
+
+    USERS: c.USERS,
+    SESSIONS: c.SESSIONS,
+
+    TAHUN_PELAJARAN: withAudit_([
+      'tahunId', 'nama', 'tanggalMulai:date', 'tanggalSelesai:date', 'semesterAktif', 'isAktif:bool'
+    ]),
+
+    KELAS: withAudit_([
+      'kelasId', 'tahunId', 'tingkat', 'namaRombel', 'waliKelas', 'status'
+    ]),
+
+    KATEGORI: withAudit_([
+      'kategoriId', 'kode', 'nama', 'nomorKlasifikasi', 'deskripsi', 'status'
+    ]),
+
+    BUKU: withAudit_([
+      'bukuId', 'nomorKlasifikasi', 'isbn', 'judul', 'pengarang', 'editorPenerjemah',
+      'penerbit', 'kotaTerbit', 'tahunTerbit:number', 'edisi', 'bahasa', 'kategoriId',
+      'jenjangPembaca', 'deskripsi', 'sampulFileId', 'status'
+    ]),
+
+    EKSEMPLAR: withAudit_([
+      'eksemplarId', 'bukuId', 'nomorInduk', 'kodeBarcode', 'tanggalPerolehan:date',
+      'sumberPerolehan', 'hargaPerolehan:number', 'pengadaanId', 'lokasiRak', 'kondisi',
+      'status', 'catatan'
+    ]),
+
+    ANGGOTA: withAudit_([
+      'anggotaId', 'nomorInduk', 'nama', 'jenisAnggota', 'kelasId', 'kelasSnapshot',
+      'angkatan', 'kontak', 'tanggalBergabung:date', 'status'
+    ]),
+
+    PEMINJAMAN: withAudit_([
+      'pinjamId', 'nomorTransaksi', 'anggotaId', 'anggotaNamaSnapshot', 'kelasSnapshot',
+      'jenisAnggotaSnapshot', 'tahunId', 'tanggalPinjam:date', 'jatuhTempo:date',
+      'jumlahBuku:number', 'status', 'catatan', 'alasanBatal', 'requestId'
+    ]),
+
+    DETAIL_PINJAM: withAudit_([
+      'detailId', 'pinjamId', 'eksemplarId', 'bukuId', 'judulSnapshot', 'nomorIndukSnapshot',
+      'status', 'tanggalKembali:date', 'kondisiKembali', 'hariTerlambat:number',
+      'denda:number', 'pengembalianId'
+    ]),
+
+    PENGEMBALIAN: withAudit_([
+      'pengembalianId', 'pinjamId', 'tanggalKembali:date', 'jumlahBuku:number',
+      'totalHariTerlambat:number', 'totalDenda:number', 'catatan', 'requestId'
+    ]),
+
+    KUNJUNGAN: withAudit_([
+      'kunjunganId', 'anggotaId', 'namaSnapshot', 'kelasSnapshot', 'jenisAnggotaSnapshot',
+      'tahunId', 'tanggal:date', 'waktuKunjungan:datetime', 'tujuan', 'catatan'
+    ]),
+
+    PENGADAAN: withAudit_([
+      'pengadaanId', 'nomorPengadaan', 'tanggal:date', 'sumberDana', 'penyedia',
+      'referensiDokumen', 'totalJudul:number', 'totalEksemplar:number', 'totalHarga:number',
+      'status', 'catatan'
+    ]),
+
+    DETAIL_PENGADAAN: withAudit_([
+      'detailId', 'pengadaanId', 'bukuId', 'judulSnapshot', 'jumlahDipesan:number',
+      'hargaSatuan:number', 'subtotal:number', 'catatan'
+    ]),
+
+    PENERIMAAN: withAudit_([
+      'penerimaanId', 'pengadaanId', 'detailPengadaanId', 'bukuId', 'nomorReferensi',
+      'tanggalTerima:date', 'pihakPenyerah', 'pihakPenerima', 'jumlahDipesan:number',
+      'jumlahDiterima:number', 'kondisi', 'lampiranFileId', 'catatan'
+    ]),
+
+    STOCK_OPNAME: withAudit_([
+      'opnameId', 'nama', 'tanggalMulai:date', 'tanggalSelesai:date', 'status', 'pemeriksa',
+      'totalEksemplar:number', 'totalSesuai:number', 'totalSelisih:number', 'catatan'
+    ]),
+
+    DETAIL_STOCK_OPNAME: withAudit_([
+      'detailId', 'opnameId', 'eksemplarId', 'nomorIndukSnapshot', 'judulSnapshot',
+      'statusSistem', 'hasil', 'kondisiFisik', 'diperiksaOleh', 'diperiksaAt:datetime',
+      'catatan', 'penyesuaianDilakukan:bool', 'alasanPenyesuaian'
+    ]),
+
+    KONDISI_BUKU: [
+      'riwayatId', 'eksemplarId', 'kondisiLama', 'kondisiBaru', 'statusLama', 'statusBaru',
+      'tanggal:date', 'alasan', 'sumber', 'referensiId', 'lampiranFileId',
+      'createdAt:datetime', 'createdBy'
+    ],
+
+    PENGHAPUSAN: withAudit_([
+      'penghapusanId', 'eksemplarId', 'tanggalUsulan:date', 'alasan', 'status',
+      'nomorDokumenPersetujuan', 'tanggalKeputusan:date', 'catatan'
+    ]),
+
+    PROGRAM_KERJA: withAudit_([
+      'programId', 'nama', 'tujuan', 'sasaran', 'jenisPeriode', 'periodeMulai:date',
+      'periodeSelesai:date', 'penanggungJawab', 'indikator', 'target', 'rencanaWaktu',
+      'anggaran:number', 'status'
+    ]),
+
+    KEGIATAN: withAudit_([
+      'kegiatanId', 'programId', 'nama', 'jenis', 'tanggal:date', 'lokasi', 'sasaran',
+      'jumlahPeserta:number', 'deskripsi', 'hasil', 'kendala', 'tindakLanjut', 'status'
+    ]),
+
+    DOKUMENTASI: [
+      'dokumentasiId', 'refTipe', 'refId', 'namaFile', 'driveFileId', 'mimeType',
+      'ukuran:number', 'keterangan', 'createdAt:datetime', 'createdBy'
+    ],
+
+    EVALUASI: withAudit_([
+      'evaluasiId', 'periode', 'programId', 'indikator', 'target', 'realisasi', 'capaian',
+      'kendala', 'rekomendasi', 'tindakLanjut', 'penanggungJawab', 'tenggat:date', 'status'
+    ]),
+
+    SARPRAS: withAudit_([
+      'sarprasId', 'nama', 'kategori', 'jumlah:number', 'kondisi', 'lokasi',
+      'tahunPerolehan:number', 'catatan', 'fotoFileId', 'status'
+    ]),
+
+    // Data tenaga perpustakaan (bisa berbeda dari akun login di USERS).
+    TENAGA: withAudit_([
+      'tenagaId', 'nama', 'jabatan', 'statusPenugasan', 'kualifikasi', 'userId', 'status'
+    ]),
+
+    PELATIHAN: withAudit_([
+      'pelatihanId', 'tenagaId', 'namaPelatihan', 'tanggal:date', 'penyelenggara',
+      'sertifikatFileId', 'catatan'
+    ]),
+
+    KERJA_SAMA: withAudit_([
+      'kerjaSamaId', 'mitra', 'bentuk', 'tujuan', 'periodeMulai:date', 'periodeSelesai:date',
+      'dokumenFileId', 'hasil', 'status'
+    ]),
+
+    ARSIP_LAPORAN: [
+      'arsipId', 'jenisLaporan', 'judul', 'periodeMulai:date', 'periodeSelesai:date',
+      'parameter:json', 'snapshotFileId', 'createdAt:datetime', 'createdBy'
+    ],
+
+    BACKUP_LOG: [
+      'backupId', 'waktu:datetime', 'fileId', 'status', 'keterangan', 'createdBy'
+    ],
+
+    LOG_AKTIVITAS: c.LOG_AKTIVITAS
+  };
+  return SCHOOL_SCHEMA_CACHE_;
 }
 
-var SCHEMA = {
-  SETTINGS: ['key', 'value', 'updatedAt:datetime', 'updatedBy'],
-
-  USERS: withAudit_([
-    'userId', 'username', 'nama', 'role', 'status',
-    'passwordHash', 'salt', 'iterations:number', 'mustChangePassword:bool',
-    'failedAttempts:number', 'lockedUntil:datetime', 'lastLoginAt:datetime'
-  ]),
-
-  SESSIONS: [
-    'sessionId', 'tokenHash', 'userId', 'createdAt:datetime', 'expiresAt:datetime',
-    'lastSeenAt:datetime', 'revokedAt:datetime', 'userAgent'
-  ],
-
-  TAHUN_PELAJARAN: withAudit_([
-    'tahunId', 'nama', 'tanggalMulai:date', 'tanggalSelesai:date', 'semesterAktif', 'isAktif:bool'
-  ]),
-
-  KELAS: withAudit_([
-    'kelasId', 'tahunId', 'tingkat', 'namaRombel', 'waliKelas', 'status'
-  ]),
-
-  KATEGORI: withAudit_([
-    'kategoriId', 'kode', 'nama', 'nomorKlasifikasi', 'deskripsi', 'status'
-  ]),
-
-  BUKU: withAudit_([
-    'bukuId', 'nomorKlasifikasi', 'isbn', 'judul', 'pengarang', 'editorPenerjemah',
-    'penerbit', 'kotaTerbit', 'tahunTerbit:number', 'edisi', 'bahasa', 'kategoriId',
-    'jenjangPembaca', 'deskripsi', 'sampulFileId', 'status'
-  ]),
-
-  EKSEMPLAR: withAudit_([
-    'eksemplarId', 'bukuId', 'nomorInduk', 'kodeBarcode', 'tanggalPerolehan:date',
-    'sumberPerolehan', 'hargaPerolehan:number', 'pengadaanId', 'lokasiRak', 'kondisi',
-    'status', 'catatan'
-  ]),
-
-  ANGGOTA: withAudit_([
-    'anggotaId', 'nomorInduk', 'nama', 'jenisAnggota', 'kelasId', 'kelasSnapshot',
-    'angkatan', 'kontak', 'tanggalBergabung:date', 'status'
-  ]),
-
-  PEMINJAMAN: withAudit_([
-    'pinjamId', 'nomorTransaksi', 'anggotaId', 'anggotaNamaSnapshot', 'kelasSnapshot',
-    'jenisAnggotaSnapshot', 'tahunId', 'tanggalPinjam:date', 'jatuhTempo:date',
-    'jumlahBuku:number', 'status', 'catatan', 'alasanBatal', 'requestId'
-  ]),
-
-  DETAIL_PINJAM: withAudit_([
-    'detailId', 'pinjamId', 'eksemplarId', 'bukuId', 'judulSnapshot', 'nomorIndukSnapshot',
-    'status', 'tanggalKembali:date', 'kondisiKembali', 'hariTerlambat:number',
-    'denda:number', 'pengembalianId'
-  ]),
-
-  PENGEMBALIAN: withAudit_([
-    'pengembalianId', 'pinjamId', 'tanggalKembali:date', 'jumlahBuku:number',
-    'totalHariTerlambat:number', 'totalDenda:number', 'catatan', 'requestId'
-  ]),
-
-  KUNJUNGAN: withAudit_([
-    'kunjunganId', 'anggotaId', 'namaSnapshot', 'kelasSnapshot', 'jenisAnggotaSnapshot',
-    'tahunId', 'tanggal:date', 'waktuKunjungan:datetime', 'tujuan', 'catatan'
-  ]),
-
-  PENGADAAN: withAudit_([
-    'pengadaanId', 'nomorPengadaan', 'tanggal:date', 'sumberDana', 'penyedia',
-    'referensiDokumen', 'totalJudul:number', 'totalEksemplar:number', 'totalHarga:number',
-    'status', 'catatan'
-  ]),
-
-  DETAIL_PENGADAAN: withAudit_([
-    'detailId', 'pengadaanId', 'bukuId', 'judulSnapshot', 'jumlahDipesan:number',
-    'hargaSatuan:number', 'subtotal:number', 'catatan'
-  ]),
-
-  PENERIMAAN: withAudit_([
-    'penerimaanId', 'pengadaanId', 'detailPengadaanId', 'bukuId', 'nomorReferensi',
-    'tanggalTerima:date', 'pihakPenyerah', 'pihakPenerima', 'jumlahDipesan:number',
-    'jumlahDiterima:number', 'kondisi', 'lampiranFileId', 'catatan'
-  ]),
-
-  STOCK_OPNAME: withAudit_([
-    'opnameId', 'nama', 'tanggalMulai:date', 'tanggalSelesai:date', 'status', 'pemeriksa',
-    'totalEksemplar:number', 'totalSesuai:number', 'totalSelisih:number', 'catatan'
-  ]),
-
-  DETAIL_STOCK_OPNAME: withAudit_([
-    'detailId', 'opnameId', 'eksemplarId', 'nomorIndukSnapshot', 'judulSnapshot',
-    'statusSistem', 'hasil', 'kondisiFisik', 'diperiksaOleh', 'diperiksaAt:datetime',
-    'catatan', 'penyesuaianDilakukan:bool', 'alasanPenyesuaian'
-  ]),
-
-  KONDISI_BUKU: [
-    'riwayatId', 'eksemplarId', 'kondisiLama', 'kondisiBaru', 'statusLama', 'statusBaru',
-    'tanggal:date', 'alasan', 'sumber', 'referensiId', 'lampiranFileId',
-    'createdAt:datetime', 'createdBy'
-  ],
-
-  PENGHAPUSAN: withAudit_([
-    'penghapusanId', 'eksemplarId', 'tanggalUsulan:date', 'alasan', 'status',
-    'nomorDokumenPersetujuan', 'tanggalKeputusan:date', 'catatan'
-  ]),
-
-  PROGRAM_KERJA: withAudit_([
-    'programId', 'nama', 'tujuan', 'sasaran', 'jenisPeriode', 'periodeMulai:date',
-    'periodeSelesai:date', 'penanggungJawab', 'indikator', 'target', 'rencanaWaktu',
-    'anggaran:number', 'status'
-  ]),
-
-  KEGIATAN: withAudit_([
-    'kegiatanId', 'programId', 'nama', 'jenis', 'tanggal:date', 'lokasi', 'sasaran',
-    'jumlahPeserta:number', 'deskripsi', 'hasil', 'kendala', 'tindakLanjut', 'status'
-  ]),
-
-  DOKUMENTASI: [
-    'dokumentasiId', 'refTipe', 'refId', 'namaFile', 'driveFileId', 'mimeType',
-    'ukuran:number', 'keterangan', 'createdAt:datetime', 'createdBy'
-  ],
-
-  EVALUASI: withAudit_([
-    'evaluasiId', 'periode', 'programId', 'indikator', 'target', 'realisasi', 'capaian',
-    'kendala', 'rekomendasi', 'tindakLanjut', 'penanggungJawab', 'tenggat:date', 'status'
-  ]),
-
-  SARPRAS: withAudit_([
-    'sarprasId', 'nama', 'kategori', 'jumlah:number', 'kondisi', 'lokasi',
-    'tahunPerolehan:number', 'catatan', 'fotoFileId', 'status'
-  ]),
-
-  // Data tenaga perpustakaan (bisa berbeda dari akun login di USERS).
-  TENAGA: withAudit_([
-    'tenagaId', 'nama', 'jabatan', 'statusPenugasan', 'kualifikasi', 'userId', 'status'
-  ]),
-
-  PELATIHAN: withAudit_([
-    'pelatihanId', 'tenagaId', 'namaPelatihan', 'tanggal:date', 'penyelenggara',
-    'sertifikatFileId', 'catatan'
-  ]),
-
-  KERJA_SAMA: withAudit_([
-    'kerjaSamaId', 'mitra', 'bentuk', 'tujuan', 'periodeMulai:date', 'periodeSelesai:date',
-    'dokumenFileId', 'hasil', 'status'
-  ]),
-
-  ARSIP_LAPORAN: [
-    'arsipId', 'jenisLaporan', 'judul', 'periodeMulai:date', 'periodeSelesai:date',
-    'parameter:json', 'snapshotFileId', 'createdAt:datetime', 'createdBy'
-  ],
-
-  BACKUP_LOG: [
-    'backupId', 'waktu:datetime', 'fileId', 'status', 'keterangan', 'createdBy'
-  ],
-
-  LOG_AKTIVITAS: [
-    'logId', 'waktu:datetime', 'userId', 'username', 'aksi', 'entitas', 'entitasId',
-    'ringkasan', 'data:json'
-  ]
-};
-
-/** Nilai awal SETTINGS. Kunci di luar daftar ini ditolak oleh settings.update. */
+/** Nilai awal SETTINGS. Kunci di luar SETTING_RULES ditolak oleh settings.update. */
 var DEFAULT_SETTINGS = {
   // Profil sekolah
   namaSekolah: '',
@@ -935,8 +1132,49 @@ var DEFAULT_SETTINGS = {
   setupAt: ''
 };
 
-/** Kunci SETTINGS yang hanya boleh diubah oleh sistem. */
-var SYSTEM_SETTING_KEYS = ['schemaVersion', 'setupAt', 'tahunPelajaranAktif'];
+// ============================================================
+// apps-script/SchemaCommon.gs
+// ============================================================
+
+/**
+ * Bagian skema yang dipakai bersama oleh backend sekolah dan Pusat Lisensi,
+ * plus fungsi pembuat/pemeriksa struktur sheet.
+ *
+ * Format kolom: 'namaKolom' (string) atau 'namaKolom:tipe'.
+ * Tipe: string | number | bool | date (YYYY-MM-DD) | datetime (ISO 8601 UTC) | json
+ *
+ * Aturan:
+ * - Kolom diakses berdasarkan nama header, bukan posisi. Kolom baru boleh
+ *   ditambahkan di kanan; jangan mengganti nama kolom yang sudah dipakai.
+ * - ID tidak pernah memakai nomor baris.
+ * - Kolom string/date/datetime/json diformat sebagai teks biasa ('@') agar
+ *   Sheets tidak mengubah nilainya (mis. ISBN, tanggal, atau teks diawali '=').
+ *
+ * Setiap proyek mendefinisikan getSchema_() yang mengembalikan { NAMA_SHEET: [kolom...] }.
+ */
+
+function withAudit_(cols) {
+  return cols.concat(['createdAt:datetime', 'createdBy', 'updatedAt:datetime', 'updatedBy']);
+}
+
+/** Sheet akun, sesi, dan log — dipakai Auth.gs, Users.gs, Log.gs. */
+function commonSchema_() {
+  return {
+    USERS: withAudit_([
+      'userId', 'username', 'nama', 'role', 'status',
+      'passwordHash', 'salt', 'iterations:number', 'mustChangePassword:bool',
+      'failedAttempts:number', 'lockedUntil:datetime', 'lastLoginAt:datetime'
+    ]),
+    SESSIONS: [
+      'sessionId', 'tokenHash', 'userId', 'createdAt:datetime', 'expiresAt:datetime',
+      'lastSeenAt:datetime', 'revokedAt:datetime', 'userAgent'
+    ],
+    LOG_AKTIVITAS: [
+      'logId', 'waktu:datetime', 'userId', 'username', 'aksi', 'entitas', 'entitasId',
+      'ringkasan', 'data:json'
+    ]
+  };
+}
 
 function parseColumnSpec_(spec) {
   var parts = String(spec).split(':');
@@ -944,13 +1182,90 @@ function parseColumnSpec_(spec) {
 }
 
 function getTableSpec_(sheetName) {
-  var cols = SCHEMA[sheetName];
+  var cols = getSchema_()[sheetName];
   if (!cols) throw new Error('Tabel tidak dikenal: ' + sheetName);
   return cols.map(parseColumnSpec_);
 }
 
+/**
+ * Buat sheet yang belum ada dan tambahkan kolom yang belum ada (di kanan).
+ * Tidak pernah menghapus atau memindahkan data. Harus dipanggil di dalam withLock_.
+ */
+function ensureSheets_() {
+  var ss = getSpreadsheet_();
+  var sheetsCreated = 0;
+  var columnsAdded = 0;
+
+  Object.keys(getSchema_()).forEach(function (name) {
+    var specs = getTableSpec_(name);
+    var sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      sheet = ss.insertSheet(name);
+      sheetsCreated++;
+    }
+    var lastCol = sheet.getLastColumn();
+    var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+    var missing = specs.filter(function (s) { return headers.indexOf(s.name) < 0; });
+    if (missing.length) {
+      var startCol = headers.length + 1;
+      var needCols = startCol + missing.length - 1;
+      if (needCols > sheet.getMaxColumns()) {
+        sheet.insertColumnsAfter(sheet.getMaxColumns(), needCols - sheet.getMaxColumns());
+      }
+      sheet.getRange(1, startCol, 1, missing.length).setValues([missing.map(function (s) { return s.name; })]);
+      columnsAdded += missing.length;
+      headers = headers.concat(missing.map(function (s) { return s.name; }));
+    }
+    // Format kolom: teks biasa untuk string/tanggal agar Sheets tidak mengubah nilai.
+    var maxRows = sheet.getMaxRows();
+    if (maxRows > 1) {
+      specs.forEach(function (s) {
+        var col = headers.indexOf(s.name) + 1;
+        var fmt = (s.type === 'number' || s.type === 'bool') ? 'General' : '@';
+        sheet.getRange(2, col, maxRows - 1, 1).setNumberFormat(fmt);
+      });
+    }
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  });
+
+  resetDbCache_();
+  return { sheetsCreated: sheetsCreated, columnsAdded: columnsAdded };
+}
+
+function checkSchema_() {
+  var ss = getSpreadsheet_();
+  var problems = [];
+  var names = Object.keys(getSchema_());
+  names.forEach(function (name) {
+    var sheet = ss.getSheetByName(name);
+    if (!sheet) { problems.push('- Sheet ' + name + ' belum ada'); return; }
+    var lastCol = sheet.getLastColumn();
+    var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+    var missing = getTableSpec_(name).filter(function (s) { return headers.indexOf(s.name) < 0; });
+    if (missing.length) problems.push('- ' + name + ': kolom ' + missing.map(function (s) { return s.name; }).join(', ') + ' belum ada');
+  });
+  return { checked: names.length, problems: problems };
+}
+
+/** Buat akun pertama dengan password sementara jika sheet USERS masih kosong. */
+function createFirstAccountIfNone_(username, nama, role) {
+  var users = Table_('USERS');
+  if (users.all().length) return null;
+  var tempPassword = generateTempPassword_();
+  var rec = makePasswordRecord_(tempPassword);
+  var now = nowIso_();
+  var u = users.insert({
+    userId: newId_('USR'), username: username, nama: nama, role: role,
+    status: STATUS_AKUN.AKTIF, passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+    mustChangePassword: true, failedAttempts: 0, lockedUntil: '', lastLoginAt: '',
+    createdAt: now, createdBy: 'setup', updatedAt: now, updatedBy: 'setup'
+  });
+  return { username: u.username, tempPassword: tempPassword };
+}
+
 // ============================================================
-// Settings.gs
+// apps-script/Settings.gs
 // ============================================================
 
 /** Pengaturan sekolah (sheet SETTINGS, format key-value). */
@@ -1035,15 +1350,16 @@ function writeSettings_(values, actor) {
 }
 
 // ============================================================
-// Setup.gs
+// apps-script/Setup.gs
 // ============================================================
 
 /**
  * Menu & setup database pada spreadsheet sekolah.
  *
  * Alur sekolah:
- *   1. Buat salinan template (File > Buat salinan / link .../copy).
- *   2. Menu "Pustaka Sekolah" > "1. Siapkan Database" → membuat semua sheet + akun admin.
+ *   1. Buat salinan template dari penyedia aplikasi (sudah berisi Code.gs).
+ *   2. Menu "Pustaka Sekolah" > "1. Siapkan Database" → masukkan kode lisensi,
+ *      lalu semua sheet + akun admin dibuat.
  *   3. Deploy sebagai Web App (Execute as: Me, Who has access: Anyone).
  *   4. Tempel URL Web App di aplikasi (layar Hubungkan Sekolah), lalu login.
  */
@@ -1054,6 +1370,7 @@ function onOpen() {
     .addItem('1. Siapkan Database', 'menuSetup')
     .addItem('2. Reset Password Admin', 'menuResetAdmin')
     .addSeparator()
+    .addItem('Aktivasi / Ganti Kode Lisensi', 'menuLicense')
     .addItem('Periksa Struktur Database', 'menuCheckSchema')
     .addItem('Info Deployment & Versi', 'menuInfo')
     .addToUi();
@@ -1068,6 +1385,10 @@ function menuSetup() {
   );
   if (confirm !== ui.Button.YES) return;
 
+  if (licensingEnabled_() && !hasActiveLicense_()) {
+    if (!promptAndActivateLicense_(ui)) return;
+  }
+
   var result = setupDatabase_();
   installTriggers_();
 
@@ -1079,6 +1400,33 @@ function menuSetup() {
   }
   msg += '\n\nLangkah berikutnya: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), lalu tempel URL Web App di aplikasi.';
   ui.alert('Setup selesai', msg, ui.ButtonSet.OK);
+}
+
+function menuLicense() {
+  var ui = SpreadsheetApp.getUi();
+  if (!licensingEnabled_()) {
+    ui.alert('Lisensi', 'Versi ini tidak memerlukan lisensi.', ui.ButtonSet.OK);
+    return;
+  }
+  var info = licensePublicInfo_();
+  var current = info.status ? ('Status saat ini: ' + info.status + (info.berlakuSampai ? ' (berlaku sampai ' + info.berlakuSampai + ')' : '') + '\n\n') : '';
+  var ok = ui.alert('Lisensi', current + 'Masukkan kode lisensi baru?', ui.ButtonSet.YES_NO);
+  if (ok === ui.Button.YES) promptAndActivateLicense_(ui);
+}
+
+function promptAndActivateLicense_(ui) {
+  var res = ui.prompt('Kode Lisensi',
+    'Masukkan kode lisensi dari penyedia aplikasi (format PSTK-XXXX-XXXX-XXXX-XXXX):', ui.ButtonSet.OK_CANCEL);
+  if (res.getSelectedButton() !== ui.Button.OK) return false;
+  try {
+    var data = activateLicense_(res.getResponseText());
+    ui.alert('Lisensi aktif', 'Lisensi berhasil diaktifkan' +
+      (data.berlakuSampai ? ' dan berlaku sampai ' + data.berlakuSampai : '') + '.', ui.ButtonSet.OK);
+    return true;
+  } catch (e) {
+    ui.alert('Lisensi gagal diaktifkan', e.message, ui.ButtonSet.OK);
+    return false;
+  }
 }
 
 function menuResetAdmin() {
@@ -1110,9 +1458,11 @@ function menuCheckSchema() {
 function menuInfo() {
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
+  var lic = licensePublicInfo_();
   SpreadsheetApp.getUi().alert('Info ' + APP.NAME,
     'Versi backend : ' + APP.VERSION + '\nVersi API : ' + APP.API_VERSION + '\nVersi skema : ' + APP.SCHEMA_VERSION +
     '\nSetup selesai : ' + (isSetupComplete_() ? 'ya' : 'belum') +
+    '\nLisensi : ' + (lic.enabled ? (lic.status || 'belum diaktifkan') + (lic.berlakuSampai ? ' s.d. ' + lic.berlakuSampai : '') : 'tidak diperlukan') +
     '\n\nURL Web App : ' + (url || '(belum di-deploy)') +
     '\n\nCatatan: setelah memperbarui kode, buat versi deployment baru (Deploy > Manage deployments > Edit > New version) agar URL tetap sama.',
     SpreadsheetApp.getUi().ButtonSet.OK);
@@ -1121,50 +1471,12 @@ function menuInfo() {
 // ---------- Logika setup (tanpa UI, dapat diuji) ----------
 
 /**
- * Buat sheet yang belum ada, tambahkan kolom yang belum ada (di kanan),
- * isi SETTINGS default, dan buat akun admin pertama jika belum ada akun.
- * Idempoten: aman dijalankan berulang kali.
+ * Buat sheet/kolom yang belum ada, isi SETTINGS default, dan buat akun admin
+ * pertama jika belum ada akun. Idempoten: aman dijalankan berulang kali.
  */
 function setupDatabase_() {
   return withLock_(function () {
-    var ss = getSpreadsheet_();
-    var sheetsCreated = 0;
-    var columnsAdded = 0;
-
-    Object.keys(SCHEMA).forEach(function (name) {
-      var specs = getTableSpec_(name);
-      var sheet = ss.getSheetByName(name);
-      if (!sheet) {
-        sheet = ss.insertSheet(name);
-        sheetsCreated++;
-      }
-      var lastCol = sheet.getLastColumn();
-      var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
-      var missing = specs.filter(function (s) { return headers.indexOf(s.name) < 0; });
-      if (missing.length) {
-        var startCol = headers.length + 1;
-        var needCols = startCol + missing.length - 1;
-        if (needCols > sheet.getMaxColumns()) {
-          sheet.insertColumnsAfter(sheet.getMaxColumns(), needCols - sheet.getMaxColumns());
-        }
-        sheet.getRange(1, startCol, 1, missing.length).setValues([missing.map(function (s) { return s.name; })]);
-        columnsAdded += missing.length;
-        headers = headers.concat(missing.map(function (s) { return s.name; }));
-      }
-      // Format kolom: teks biasa untuk string/tanggal agar Sheets tidak mengubah nilai.
-      var maxRows = sheet.getMaxRows();
-      if (maxRows > 1) {
-        specs.forEach(function (s) {
-          var col = headers.indexOf(s.name) + 1;
-          var fmt = (s.type === 'number' || s.type === 'bool') ? 'General' : '@';
-          sheet.getRange(2, col, maxRows - 1, 1).setNumberFormat(fmt);
-        });
-      }
-      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-      sheet.setFrozenRows(1);
-    });
-
-    resetDbCache_();
+    var counts = ensureSheets_();
     getPepper_();
 
     var now = nowIso_();
@@ -1178,59 +1490,14 @@ function setupDatabase_() {
     if (!current.setupAt) defaults.setupAt = now;
     writeSettings_(defaults, 'setup');
 
-    var admin = null;
-    var users = Table_('USERS');
-    if (!users.all().length) {
-      var tempPassword = generateTempPassword_();
-      var rec = makePasswordRecord_(tempPassword);
-      var u = users.insert({
-        userId: newId_('USR'), username: 'admin', nama: 'Admin Perpustakaan', role: ROLES.ADMIN,
-        status: STATUS_AKUN.AKTIF, passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
-        mustChangePassword: true, failedAttempts: 0, lockedUntil: '', lastLoginAt: '',
-        createdAt: now, createdBy: 'setup', updatedAt: now, updatedBy: 'setup'
-      });
-      admin = { username: u.username, tempPassword: tempPassword };
-    }
+    var admin = createFirstAccountIfNone_('admin', 'Admin Perpustakaan', ROLES.ADMIN);
 
     PropertiesService.getScriptProperties().setProperty('SETUP_COMPLETE', 'true');
     logActivity_({ systemActor: 'setup' }, 'system.setup', 'SETTINGS', '',
-      'Setup database: ' + sheetsCreated + ' sheet baru, ' + columnsAdded + ' kolom baru' + (admin ? ', akun admin dibuat' : ''));
+      'Setup database: ' + counts.sheetsCreated + ' sheet baru, ' + counts.columnsAdded + ' kolom baru' + (admin ? ', akun admin dibuat' : ''));
 
-    return { sheetsCreated: sheetsCreated, columnsAdded: columnsAdded, admin: admin };
+    return { sheetsCreated: counts.sheetsCreated, columnsAdded: counts.columnsAdded, admin: admin };
   });
-}
-
-/** Reset oleh pemilik spreadsheet (lewat menu). Mengaktifkan akun dan membuka kunci. */
-function resetPasswordByOwner_(username) {
-  var users = Table_('USERS');
-  var user = users.findOne('username', username);
-  if (!user) throw new Error('Username "' + username + '" tidak ditemukan di sheet USERS.');
-  var temp = generateTempPassword_();
-  var rec = makePasswordRecord_(temp);
-  users.update(user._row, {
-    passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
-    mustChangePassword: true, failedAttempts: 0, lockedUntil: '', status: STATUS_AKUN.AKTIF,
-    updatedAt: nowIso_(), updatedBy: 'pemilik-spreadsheet'
-  });
-  revokeUserSessions_(user.userId);
-  logActivity_({ systemActor: 'pemilik-spreadsheet' }, 'users.resetPassword', 'USERS', user.userId,
-    'Reset password ' + username + ' melalui menu spreadsheet');
-  return temp;
-}
-
-function checkSchema_() {
-  var ss = getSpreadsheet_();
-  var problems = [];
-  var names = Object.keys(SCHEMA);
-  names.forEach(function (name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet) { problems.push('- Sheet ' + name + ' belum ada'); return; }
-    var lastCol = sheet.getLastColumn();
-    var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
-    var missing = getTableSpec_(name).filter(function (s) { return headers.indexOf(s.name) < 0; });
-    if (missing.length) problems.push('- ' + name + ': kolom ' + missing.map(function (s) { return s.name; }).join(', ') + ' belum ada');
-  });
-  return { checked: names.length, problems: problems };
 }
 
 function installTriggers_() {
@@ -1243,7 +1510,7 @@ function installTriggers_() {
 }
 
 // ============================================================
-// Users.gs
+// apps-script/Users.gs
 // ============================================================
 
 /** Pengelolaan akun petugas dalam satu sekolah (hanya role admin). */
@@ -1344,7 +1611,7 @@ function countActiveAdmins_(users) {
 }
 
 // ============================================================
-// Util.gs
+// apps-script/Util.gs
 // ============================================================
 
 /** Utilitas umum. Fungsi berakhiran '_' tidak dapat dipanggil dari luar (google.script.run). */
@@ -1368,6 +1635,8 @@ var ERR = {
   LOCKED: 'LOCKED',
   BUSY: 'BUSY',
   NOT_SETUP: 'NOT_SETUP',
+  LICENSE_REQUIRED: 'LICENSE_REQUIRED',
+  LICENSE_INACTIVE: 'LICENSE_INACTIVE',
   INTERNAL: 'INTERNAL'
 };
 

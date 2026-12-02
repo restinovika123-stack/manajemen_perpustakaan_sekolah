@@ -36,7 +36,7 @@ test('sebelum setup: system.info memberi tahu, aksi lain ditolak NOT_SETUP', () 
 test('setup membuat semua sheet + admin, dan idempoten', () => {
   const b = createBackend();
   const r1 = b.context.setupDatabase_();
-  const schemaNames = Object.keys(b.context.SCHEMA);
+  const schemaNames = Object.keys(b.context.getSchema_());
   assert.equal(r1.sheetsCreated, schemaNames.length);
   assert.ok(r1.admin && r1.admin.tempPassword.length === 10);
   for (const n of schemaNames) assert.ok(b.ss.getSheetByName(n), `sheet ${n} ada`);

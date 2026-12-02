@@ -1,0 +1,459 @@
+// Panel Super Admin — Pusat Lisensi. Terpisah dari aplikasi sekolah:
+// sesi & URL disimpan dengan kunci berbeda, dan hanya berbicara dengan Web App Pusat.
+import { CONFIG } from '../config.js';
+import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProblem } from '../api.js';
+import { html, mount, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime } from '../ui.js';
+
+const app = document.getElementById('app');
+
+// ---------- Penyimpanan ----------
+const K = { url: 'ps.pusat.url', session: 'ps.pusat.session' };
+const safe = (fn, fallback = null) => { try { return fn(); } catch { return fallback; } };
+const store = {
+  url: () => CONFIG.CENTRAL_API_URL || safe(() => JSON.parse(localStorage.getItem(K.url))),
+  setUrl: (u) => safe(() => localStorage.setItem(K.url, JSON.stringify(u))),
+  clearUrl: () => safe(() => localStorage.removeItem(K.url)),
+  session: () => {
+    const s = safe(() => JSON.parse(sessionStorage.getItem(K.session)));
+    if (s && new Date(s.expiresAt) <= new Date()) { store.clearSession(); return null; }
+    return s;
+  },
+  setSession: (s) => safe(() => sessionStorage.setItem(K.session, JSON.stringify(s))),
+  clearSession: () => safe(() => sessionStorage.removeItem(K.session)),
+};
+
+/** Panggil API Pusat (URL & token pusat, bukan milik sekolah). */
+function call(action, payload = {}, opts = {}) {
+  const s = store.session();
+  return api(action, payload, { url: store.url(), token: opts.noAuth ? null : (s ? s.token : null), requestId: opts.requestId });
+}
+
+// ---------- Router ----------
+function go(path) {
+  if (location.hash !== '#' + path) location.hash = '#' + path; else route();
+}
+
+async function route() {
+  const path = location.hash.replace(/^#/, '') || '/';
+  if (!store.url()) return renderConnect();
+  const s = store.session();
+  if (!s) return renderLogin();
+  if (s.user.mustChangePassword) return renderForceChange(s);
+  const pages = { '/': pageLicenses, '/akun': pageAccounts, '/aktivitas': pageActivity, '/saya': pageMe };
+  const page = pages[path] || pageLicenses;
+  if ((path === '/akun' || path === '/aktivitas') && s.user.role !== 'superadmin') return go('/');
+  shell(path, s);
+  try {
+    await page($('#main'), s);
+  } catch (err) {
+    if (err.code === 'UNAUTHENTICATED' || err.code === 'PASSWORD_CHANGE_REQUIRED') return;
+    mount($('#main'), html`<div class="page"><div class="alert alert-error">${err.message}</div></div>`);
+  }
+}
+
+onAuthProblem((err) => {
+  if (err.code === 'PASSWORD_CHANGE_REQUIRED') return route();
+  store.clearSession();
+  toast(err.message, 'warn');
+  route();
+});
+
+function authCard(inner) {
+  return html`<div class="auth"><div class="auth-card">
+    <div class="auth-brand"><img src="../assets/img/icon.svg" alt="" width="40" height="40">
+      <h1>Pusat Lisensi</h1></div>
+    <p class="school-chip">Khusus penyedia aplikasi</p>
+    ${inner}
+  </div></div>`;
+}
+
+function renderConnect() {
+  mount(app, authCard(html`
+    <h2>Hubungkan ke Pusat Lisensi</h2>
+    <p class="muted">Tempel URL Web App dari spreadsheet Pusat Lisensi Anda (berakhiran <code>/exec</code>).
+      Agar langkah ini tidak muncul lagi, isi <code>CENTRAL_API_URL</code> di <code>assets/js/config.js</code>.</p>
+    <form id="f" novalidate>
+      <div class="form-alert alert alert-error" hidden></div>
+      <label class="field"><span>URL Web App Pusat</span><input name="url" type="url" spellcheck="false" required></label>
+      <button class="btn btn-primary btn-block" type="submit">Hubungkan</button>
+    </form>`));
+  const f = $('#f');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const url = normalizeApiUrl(f.elements.url.value);
+    showFormError(f, null);
+    if (!isValidApiUrl(url)) return showFormError(f, new ApiError('VALIDATION', 'URL Web App tidak valid.', { field: 'url' }));
+    await withBusy(f.querySelector('button'), async () => {
+      try {
+        const info = await api('system.info', {}, { url, token: null });
+        if (info.kind !== 'pusat') throw new ApiError('WRONG', 'URL ini adalah backend sekolah, bukan Pusat Lisensi.');
+        if (!info.setupComplete) throw new ApiError('NOT_SETUP', 'Jalankan menu "Pusat Lisensi → 1. Siapkan Pusat" terlebih dahulu.');
+        store.setUrl(url);
+        route();
+      } catch (err) { showFormError(f, err); }
+    });
+  });
+}
+
+function renderLogin() {
+  mount(app, authCard(html`
+    <h2>Masuk super admin</h2>
+    <form id="f" novalidate>
+      <div class="form-alert alert alert-error" hidden></div>
+      <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" required></label>
+      <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+    </form>
+    ${CONFIG.CENTRAL_API_URL ? '' : html`<div class="auth-footer"><button class="link" id="chg" type="button">Ganti URL pusat</button></div>`}`));
+  const f = $('#f');
+  f.elements.username.focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showFormError(f, null);
+    await withBusy(f.querySelector('button'), async () => {
+      try {
+        const r = await call('auth.login', { username: f.elements.username.value.trim(), password: f.elements.password.value, userAgent: navigator.userAgent }, { noAuth: true });
+        store.setSession({ token: r.token, expiresAt: r.expiresAt, user: r.user });
+        route();
+      } catch (err) { f.elements.password.value = ''; showFormError(f, err); }
+    });
+  });
+  $('#chg')?.addEventListener('click', () => { store.clearUrl(); route(); });
+}
+
+function passwordFormHtml(oldLabel) {
+  return html`<form id="pw" novalidate>
+    <div class="form-alert alert alert-error" hidden></div>
+    <label class="field"><span>${oldLabel}</span><input name="oldPassword" type="password" autocomplete="current-password" required></label>
+    <label class="field"><span>Password baru</span><input name="newPassword" type="password" autocomplete="new-password" required>
+      <small class="hint">Minimal 10 karakter, mengandung huruf dan angka.</small></label>
+    <label class="field"><span>Ulangi password baru</span><input name="confirm" type="password" autocomplete="new-password" required></label>
+    <button class="btn btn-primary" type="submit">Simpan password</button>
+  </form>`;
+}
+
+function bindPasswordForm(onDone) {
+  const f = $('#pw');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showFormError(f, null);
+    if (f.elements.newPassword.value !== f.elements.confirm.value) {
+      return showFormError(f, new ApiError('VALIDATION', 'Ulangan password baru tidak sama.', { field: 'confirm' }));
+    }
+    await withBusy(f.querySelector('button'), async () => {
+      try {
+        const r = await call('auth.changePassword', { oldPassword: f.elements.oldPassword.value, newPassword: f.elements.newPassword.value });
+        const s = store.session();
+        store.setSession({ ...s, user: r.user });
+        f.reset();
+        toast('Password berhasil diganti.', 'success');
+        onDone?.();
+      } catch (err) { showFormError(f, err); }
+    });
+  });
+}
+
+function renderForceChange(s) {
+  mount(app, authCard(html`<h2>Buat password baru</h2>
+    <p class="muted">Halo, ${s.user.nama}. Ganti password sementara sebelum melanjutkan.</p>${passwordFormHtml('Password sementara')}`));
+  bindPasswordForm(() => go('/'));
+}
+
+// ---------- Kerangka ----------
+function shell(path, s) {
+  const isSuper = s.user.role === 'superadmin';
+  const link = (to, label) => html`<li><a href="#${to}" class="nav-link ${path === to ? 'is-active' : ''}">${label}</a></li>`;
+  mount(app, html`
+    <div class="shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand"><img src="../assets/img/icon.svg" alt="" width="28" height="28">
+          <div><div class="brand-name">Pusat Lisensi</div><div class="brand-school">${CONFIG.APP_NAME}</div></div></div>
+        <nav aria-label="Menu pusat"><ul class="nav">
+          ${link('/', 'Lisensi sekolah')}
+          ${isSuper ? link('/akun', 'Akun pusat') : ''}
+          ${isSuper ? link('/aktivitas', 'Aktivitas') : ''}
+          ${link('/saya', 'Akun saya')}
+        </ul></nav>
+      </aside>
+      <div class="sidebar-backdrop" id="backdrop"></div>
+      <div class="content">
+        <header class="topbar">
+          <button class="btn btn-ghost icon-btn" id="menuToggle" aria-label="Buka menu">☰</button>
+          <div class="topbar-title">Super Admin</div>
+          <div class="topbar-user"><span class="user-name">${s.user.nama}</span>
+            <span class="user-role">${isSuper ? 'Super admin' : 'Operator'}</span>
+            <button class="btn btn-ghost" id="logout">Keluar</button></div>
+        </header>
+        <main id="main" class="main"></main>
+      </div>
+    </div>`);
+  const sb = $('#sidebar');
+  const setOpen = (o) => { sb.classList.toggle('is-open', o); $('#backdrop').classList.toggle('is-open', o); };
+  $('#menuToggle').addEventListener('click', () => setOpen(!sb.classList.contains('is-open')));
+  $('#backdrop').addEventListener('click', () => setOpen(false));
+  $('#logout').addEventListener('click', async () => {
+    try { await call('auth.logout'); } catch { /* tetap keluar */ }
+    store.clearSession();
+    route();
+  });
+}
+
+// ---------- Halaman: Lisensi ----------
+const STATUS_PILL = { aktif: 'pill-ok', nonaktif: 'pill-muted', kedaluwarsa: 'pill-warn' };
+
+async function pageLicenses(main, s) {
+  document.title = 'Lisensi — Pusat Lisensi';
+  const { items, summary } = await call('licenses.list');
+  const isSuper = s.user.role === 'superadmin';
+
+  mount(main, html`
+    <div class="page">
+      <header class="page-head"><h1>Lisensi sekolah</h1>
+        <p class="muted">Buat kode lisensi untuk setiap pembeli, lalu kirimkan bersama tautan salinan template.
+          Pusat tidak menyimpan atau melihat data perpustakaan sekolah.</p></header>
+
+      <section class="stats" aria-label="Ringkasan">
+        <div class="stat"><div class="stat-value">${summary.total}</div><div class="stat-label">Total lisensi</div></div>
+        <div class="stat"><div class="stat-value">${summary.aktif}</div><div class="stat-label">Aktif</div></div>
+        <div class="stat"><div class="stat-value">${summary.nonaktif + summary.kedaluwarsa}</div><div class="stat-label">Nonaktif / kedaluwarsa</div></div>
+        <div class="stat"><div class="stat-value">${summary.aktif7Hari}</div><div class="stat-label">Dipakai 7 hari terakhir</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Buat lisensi baru</h2>
+        <form id="create" novalidate>
+          <div class="form-alert alert alert-error" hidden></div>
+          <div class="grid-3">
+            <label class="field"><span>Nama pemegang / pembeli</span><input name="namaPemegang" required maxlength="120"></label>
+            <label class="field"><span>Kontak (WA / email)</span><input name="kontak" maxlength="120"></label>
+            <label class="field"><span>Nama sekolah</span><input name="namaSekolah" maxlength="150"></label>
+            <label class="field"><span>Berlaku sampai</span><input name="berlakuSampai" type="date">
+              <small class="hint">Kosongkan untuk lisensi tanpa batas waktu.</small></label>
+            <label class="field span-2"><span>Catatan</span><input name="catatan" maxlength="500" placeholder="mis. No. pesanan, paket"></label>
+          </div>
+          <button class="btn btn-primary" type="submit">Buat kode lisensi</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="list-head">
+          <h2>Daftar lisensi</h2>
+          <input id="q" type="search" placeholder="Cari kode, pemegang, sekolah…" aria-label="Cari lisensi">
+        </div>
+        ${items.length ? html`
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Kode</th><th>Pemegang</th><th>Sekolah</th><th>Status</th><th>Berlaku</th><th>Pemakaian</th><th><span class="sr-only">Aksi</span></th></tr></thead>
+          <tbody>${items.map((l) => html`
+            <tr data-search="${[l.kodeLisensi, l.namaPemegang, l.kontak, l.namaSekolah, l.namaSekolahTerlapor, l.npsnTerlapor].join(' ').toLowerCase()}">
+              <td data-label="Kode"><code>${l.kodeLisensi}</code>
+                <button class="btn btn-small btn-ghost" data-act="copy" data-code="${l.kodeLisensi}">Salin</button></td>
+              <td data-label="Pemegang">${l.namaPemegang}<div class="muted small">${l.kontak}</div></td>
+              <td data-label="Sekolah">${l.namaSekolahTerlapor || l.namaSekolah || '—'}
+                ${l.npsnTerlapor ? html`<div class="muted small">NPSN ${l.npsnTerlapor}</div>` : ''}</td>
+              <td data-label="Status"><span class="pill ${STATUS_PILL[l.statusEfektif]}">${l.statusEfektif}</span></td>
+              <td data-label="Berlaku">${l.berlakuSampai || 'Tanpa batas'}</td>
+              <td data-label="Pemakaian">${l.terikat
+                ? html`Terpasang · cek terakhir ${formatDateTime(l.lastCheckAt)}<div class="muted small">v${l.lastVersion || '?'} · ${l.jumlahAkun ?? 0} akun</div>`
+                : html`<span class="muted">Belum diaktifkan</span>`}</td>
+              <td class="row-actions">
+                <button class="btn btn-small" data-act="edit" data-id="${l.lisensiId}">Ubah</button>
+                <button class="btn btn-small ${l.status === 'aktif' ? 'btn-danger-ghost' : ''}" data-act="toggle" data-id="${l.lisensiId}">${l.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                ${isSuper && l.terikat ? html`<button class="btn btn-small" data-act="unbind" data-id="${l.lisensiId}">Lepas ikatan</button>` : ''}
+              </td>
+            </tr>`)}
+          </tbody></table></div>` : html`<div class="empty"><p class="muted">Belum ada lisensi. Buat lisensi pertama di atas.</p></div>`}
+      </section>
+    </div>`);
+
+  const reload = () => pageLicenses(main, s);
+  const byId = Object.fromEntries(items.map((l) => [l.lisensiId, l]));
+
+  $('#q', main).addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    $all('tr[data-search]', main).forEach((tr) => { tr.hidden = q && !tr.dataset.search.includes(q); });
+  });
+
+  const form = $('#create', main);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showFormError(form, null);
+    await withBusy(form.querySelector('button'), async () => {
+      try {
+        const r = await call('licenses.create', formValues(form), { requestId: newRequestId() });
+        await dialog({
+          title: 'Lisensi dibuat',
+          body: html`<p>Kirimkan kode ini kepada <strong>${r.license.namaPemegang}</strong> bersama tautan salinan template.
+            Kode dimasukkan saat menjalankan menu <em>Siapkan Database</em>.</p>
+            <p><code class="big">${r.license.kodeLisensi}</code></p>`,
+          confirmText: 'Selesai', hideCancel: true,
+        });
+        reload();
+      } catch (err) { showFormError(form, err); }
+    });
+  });
+
+  $all('[data-act]', main).forEach((btn) => btn.addEventListener('click', async () => {
+    const { act, id } = btn.dataset;
+    const l = byId[id];
+    if (act === 'copy') {
+      try { await navigator.clipboard.writeText(btn.dataset.code); toast('Kode disalin.', 'success'); }
+      catch { toast('Tidak dapat menyalin otomatis. Salin kode secara manual.', 'warn'); }
+      return;
+    }
+    if (act === 'toggle') {
+      const next = l.status === 'aktif' ? 'nonaktif' : 'aktif';
+      const ok = await dialog({
+        title: next === 'nonaktif' ? 'Nonaktifkan lisensi?' : 'Aktifkan lisensi?',
+        body: next === 'nonaktif'
+          ? html`Sekolah <strong>${l.namaSekolahTerlapor || l.namaSekolah || l.namaPemegang}</strong> tidak dapat login setelah pengecekan berikutnya (paling lambat ±12 jam). Data sekolah tidak dihapus.`
+          : html`Sekolah dapat login kembali setelah pengecekan berikutnya (paling lambat ±12 jam).`,
+        confirmText: next === 'nonaktif' ? 'Nonaktifkan' : 'Aktifkan', danger: next === 'nonaktif',
+      });
+      if (!ok) return;
+      return withBusy(btn, async () => {
+        try { await call('licenses.update', { lisensiId: id, status: next }, { requestId: newRequestId() }); toast('Status lisensi diperbarui.', 'success'); reload(); }
+        catch (err) { toast(err.message, 'error'); }
+      });
+    }
+    if (act === 'unbind') {
+      const ok = await dialog({
+        title: 'Lepas ikatan spreadsheet?',
+        body: html`Kode <code>${l.kodeLisensi}</code> dapat diaktifkan di spreadsheet lain (mis. sekolah pindah akun Google).
+          Spreadsheet lama akan ditolak pada pengecekan berikutnya.`,
+        confirmText: 'Lepas ikatan', danger: true,
+      });
+      if (!ok) return;
+      return withBusy(btn, async () => {
+        try { await call('licenses.resetBinding', { lisensiId: id }, { requestId: newRequestId() }); toast('Ikatan dilepas.', 'success'); reload(); }
+        catch (err) { toast(err.message, 'error'); }
+      });
+    }
+    if (act === 'edit') return editLicense(l, reload);
+  }));
+}
+
+async function editLicense(l, reload) {
+  const d = document.createElement('dialog');
+  d.className = 'dialog';
+  d.innerHTML = String(html`
+    <form id="ed" novalidate>
+      <h2 class="dialog-title">Ubah lisensi <code>${l.kodeLisensi}</code></h2>
+      <div class="form-alert alert alert-error" hidden></div>
+      <label class="field"><span>Nama pemegang</span><input name="namaPemegang" value="${l.namaPemegang}" required></label>
+      <label class="field"><span>Kontak</span><input name="kontak" value="${l.kontak}"></label>
+      <label class="field"><span>Nama sekolah</span><input name="namaSekolah" value="${l.namaSekolah}"></label>
+      <label class="field"><span>Berlaku sampai</span><input name="berlakuSampai" type="date" value="${l.berlakuSampai}">
+        <small class="hint">Kosongkan untuk tanpa batas waktu.</small></label>
+      <label class="field"><span>Catatan</span><input name="catatan" value="${l.catatan}"></label>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="cancel">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan</button>
+      </div>
+    </form>`);
+  document.body.appendChild(d);
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  $('#cancel', d).addEventListener('click', () => d.close());
+  const f = $('#ed', d);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showFormError(f, null);
+    await withBusy(f.querySelector('[type=submit]'), async () => {
+      try {
+        await call('licenses.update', { lisensiId: l.lisensiId, ...formValues(f) }, { requestId: newRequestId() });
+        d.close();
+        toast('Lisensi diperbarui.', 'success');
+        reload();
+      } catch (err) { showFormError(f, err); }
+    });
+  });
+}
+
+// ---------- Halaman: Akun pusat ----------
+async function pageAccounts(main, s) {
+  document.title = 'Akun pusat — Pusat Lisensi';
+  const { items } = await call('users.list');
+  mount(main, html`
+    <div class="page">
+      <header class="page-head"><h1>Akun pusat</h1>
+        <p class="muted"><strong>Super admin</strong> mengelola lisensi dan akun. <strong>Operator</strong> hanya membuat dan mengubah lisensi.</p></header>
+      <section class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th>Login terakhir</th><th><span class="sr-only">Aksi</span></th></tr></thead>
+        <tbody>${items.map((u) => html`<tr>
+          <td data-label="Nama">${u.nama}${u.userId === s.user.userId ? html` <span class="badge">Anda</span>` : ''}</td>
+          <td data-label="Username"><code>${u.username}</code></td>
+          <td data-label="Peran">${u.role === 'superadmin' ? 'Super admin' : 'Operator'}</td>
+          <td data-label="Status"><span class="pill ${u.status === 'aktif' ? 'pill-ok' : 'pill-muted'}">${u.status}</span></td>
+          <td data-label="Login terakhir">${formatDateTime(u.lastLoginAt)}</td>
+          <td class="row-actions">${u.userId === s.user.userId ? '' : html`
+            <button class="btn btn-small" data-act="reset" data-id="${u.userId}" data-u="${u.username}">Reset password</button>
+            <button class="btn btn-small" data-act="toggle" data-id="${u.userId}" data-status="${u.status}">${u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>`}</td>
+        </tr>`)}</tbody></table></div></section>
+      <section class="card"><h2>Tambah akun</h2>
+        <form id="cu" novalidate><div class="form-alert alert alert-error" hidden></div>
+          <div class="grid-3">
+            <label class="field"><span>Nama</span><input name="nama" required></label>
+            <label class="field"><span>Username</span><input name="username" required autocapitalize="none"></label>
+            <label class="field"><span>Peran</span><select name="role"><option value="operator">Operator</option><option value="superadmin">Super admin</option></select></label>
+          </div>
+          <button class="btn btn-primary" type="submit">Buat akun</button></form></section>
+    </div>`);
+  const reload = () => pageAccounts(main, s);
+  const showTemp = (username, temp) => dialog({
+    title: 'Password sementara',
+    body: html`<dl class="kv"><dt>Username</dt><dd><code>${username}</code></dd><dt>Password</dt><dd><code class="big">${temp}</code></dd></dl>
+      <p class="muted small">Hanya ditampilkan sekali; wajib diganti saat login pertama.</p>`,
+    confirmText: 'Sudah dicatat', hideCancel: true,
+  });
+  const f = $('#cu', main);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showFormError(f, null);
+    await withBusy(f.querySelector('button'), async () => {
+      try {
+        const v = formValues(f);
+        v.username = v.username.toLowerCase();
+        const r = await call('users.create', v, { requestId: newRequestId() });
+        await showTemp(r.user.username, r.tempPassword);
+        reload();
+      } catch (err) { showFormError(f, err); }
+    });
+  });
+  $all('[data-act]', main).forEach((b) => b.addEventListener('click', async () => {
+    try {
+      if (b.dataset.act === 'reset') {
+        if (!(await dialog({ title: 'Reset password?', body: html`Password <strong>${b.dataset.u}</strong> diganti dengan password sementara.`, confirmText: 'Reset' }))) return;
+        const r = await call('users.resetPassword', { userId: b.dataset.id }, { requestId: newRequestId() });
+        await showTemp(b.dataset.u, r.tempPassword);
+      } else {
+        const next = b.dataset.status === 'aktif' ? 'nonaktif' : 'aktif';
+        await call('users.update', { userId: b.dataset.id, status: next }, { requestId: newRequestId() });
+      }
+      reload();
+    } catch (err) { toast(err.message, 'error'); }
+  }));
+}
+
+// ---------- Halaman: Aktivitas ----------
+async function pageActivity(main) {
+  document.title = 'Aktivitas — Pusat Lisensi';
+  const { items } = await call('activity.list');
+  mount(main, html`<div class="page"><header class="page-head"><h1>Aktivitas</h1>
+    <p class="muted">100 aktivitas terakhir di Pusat Lisensi.</p></header>
+    <section class="card"><div class="table-wrap"><table class="table">
+      <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Keterangan</th></tr></thead>
+      <tbody>${items.map((a) => html`<tr><td data-label="Waktu">${formatDateTime(a.waktu)}</td><td data-label="Pengguna">${a.username}</td>
+        <td data-label="Aksi"><code>${a.aksi}</code></td><td data-label="Keterangan">${a.ringkasan}</td></tr>`)}</tbody>
+    </table></div></section></div>`);
+}
+
+// ---------- Halaman: Akun saya ----------
+async function pageMe(main, s) {
+  document.title = 'Akun saya — Pusat Lisensi';
+  mount(main, html`<div class="page"><header class="page-head"><h1>Akun saya</h1></header>
+    <section class="card narrow"><h2>Ganti password</h2>${passwordFormHtml('Password lama')}</section></div>`);
+  bindPasswordForm();
+}
+
+window.addEventListener('hashchange', route);
+route();

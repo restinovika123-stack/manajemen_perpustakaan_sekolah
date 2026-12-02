@@ -243,6 +243,24 @@ function authLogoutAll_(payload, ctx) {
   return { done: true };
 }
 
+/** Reset oleh pemilik spreadsheet (lewat menu). Mengaktifkan akun dan membuka kunci. */
+function resetPasswordByOwner_(username) {
+  var users = Table_('USERS');
+  var user = users.findOne('username', username);
+  if (!user) throw new Error('Username "' + username + '" tidak ditemukan di sheet USERS.');
+  var temp = generateTempPassword_();
+  var rec = makePasswordRecord_(temp);
+  users.update(user._row, {
+    passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+    mustChangePassword: true, failedAttempts: 0, lockedUntil: '', status: STATUS_AKUN.AKTIF,
+    updatedAt: nowIso_(), updatedBy: 'pemilik-spreadsheet'
+  });
+  revokeUserSessions_(user.userId);
+  logActivity_({ systemActor: 'pemilik-spreadsheet' }, 'users.resetPassword', 'USERS', user.userId,
+    'Reset password ' + username + ' melalui menu spreadsheet');
+  return temp;
+}
+
 /** Hapus baris sesi yang sudah kedaluwarsa/dicabut lebih dari 7 hari. Dijalankan trigger harian. */
 function cleanupSessions() {
   withLock_(function () {
