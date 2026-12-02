@@ -29,7 +29,7 @@ Aplikasi web untuk petugas perpustakaan SD/SMP/SMA/SMK: koleksi, anggota, peminj
 - [Arsitektur & keamanan](docs/ARSITEKTUR.md) — termasuk penyesuaian terhadap PRD
 - [Kontrak API](docs/API.md)
 - [Skema database](docs/SKEMA_DATABASE.md)
-- [Storyboard B · Formal](design/storyboard.html) — sistem desain + 45 layar (komputer & ponsel) dengan anotasi; `?alur=05` untuk satu alur
+- [Storyboard B · Formal](design/storyboard.html) — sistem desain + 48 layar (komputer & ponsel) dengan anotasi; `?alur=05` untuk satu alur
 - [Pilihan arah desain](design/pilihan-desain.html)
 
 ## Perintah
