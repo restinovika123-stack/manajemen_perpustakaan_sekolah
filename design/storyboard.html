@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storyboard Pustaka Sekolah</title>
+<style>
+/* =================== Halaman storyboard (bukan bagian desain aplikasi) =================== */
+:root{--ink:#18202c;--muted:#5d6676;--line:#dde2ea;--paper:#f4f5f8;--card:#fff;--mk:#c026d3}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.toc{position:sticky;top:0;height:100vh;overflow-y:auto;background:#fff;border-right:1px solid var(--line);padding:20px 14px;font-size:13.5px}
+.toc h1{font-size:15px;margin:0 0 2px}
+.toc p{margin:0 0 14px;color:var(--muted);font-size:12px}
+.toc a{display:block;color:var(--ink);text-decoration:none;padding:5px 8px;border-radius:6px}
+.toc a:hover{background:#eef1f6}
+.toc a small{color:var(--muted)}
+.doc{padding:32px 32px 80px;max-width:1480px}
+.hero h1{font-size:30px;margin:0 0 6px;letter-spacing:-.01em}
+.hero p{color:var(--muted);max-width:820px;margin:0 0 8px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:14px 0 0}
+.legend i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--mk);color:#fff;font-style:normal;font-size:10.5px;font-weight:700;margin-right:6px;vertical-align:-3px}
+section.flow{margin-top:56px}
+.flow-head{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:6px}
+.flow-head .no{font:700 13px ui-monospace,Consolas,monospace;color:#fff;background:var(--ink);padding:3px 8px;border-radius:4px}
+.flow-head h2{margin:0;font-size:22px}
+.flow-desc{color:var(--muted);margin:6px 0 22px;max-width:900px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;margin-bottom:14px;align-items:start}
+.cap{display:flex;gap:10px;align-items:baseline;margin-bottom:8px}
+.cap b{font:700 12px ui-monospace,Consolas,monospace;background:#e7ebf2;padding:2px 7px;border-radius:4px}
+.cap span{font-weight:650}
+.notes{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13.5px;position:sticky;top:12px}
+.notes h4{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.notes ol{margin:0;padding:0;list-style:none;counter-reset:n}
+.notes li{position:relative;padding-left:28px;margin-bottom:9px}
+.notes li::before{counter-increment:n;content:counter(n);position:absolute;left:0;top:1px;width:19px;height:19px;border-radius:50%;background:var(--mk);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center}
+.notes .rule{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);color:var(--muted);font-size:12.5px}
+.arrow{margin:4px 0 18px;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}
+.arrow::before{content:"↓";font-size:18px;color:var(--ink)}
+.frame{border:1px solid #c5ccd8;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 10px 30px rgb(15 30 60/.08)}
+.frame-bar{height:28px;background:#e9ecf2;display:flex;align-items:center;gap:6px;padding:0 12px}
+.frame-bar i{width:9px;height:9px;border-radius:50%;background:#c3c9d3}
+.frame-bar span{margin-left:10px;font-size:11px;color:#6b7280;background:#fff;border-radius:5px;padding:1px 10px}
+.vp{position:relative;overflow:hidden}
+.vp>.scaler{transform-origin:0 0;position:absolute;left:0;top:0}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px}
+.phone-wrap .cap{justify-content:center}
+.phone{width:300px;margin:0 auto;border-radius:36px;padding:10px;background:#18202c;box-shadow:0 10px 30px rgb(0 0 0/.15)}
+.phone .scr{border-radius:28px;overflow:hidden;height:610px;position:relative}
+.phone-notes{max-width:300px;margin:12px auto 0}
+.ds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.ds .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.ds h3{margin:0 0 12px;font-size:15px}
+.ds .wide{grid-column:1/-1}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.sw div{font-size:12px}
+.sw i{display:block;height:46px;border-radius:8px;border:1px solid rgb(0 0 0/.08);margin-bottom:6px}
+.sw code{font-size:11px;color:var(--muted)}
+.specs{width:100%;border-collapse:collapse;font-size:13px}
+.specs td,.specs th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.specs th{color:var(--muted);font-weight:600;font-size:12px}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.toc{display:none}.row{grid-template-columns:1fr}.notes{position:static}.ds{grid-template-columns:1fr}.doc{padding:20px 16px 60px}}
+
+/* =================== SISTEM DESAIN B · FORMAL (dipakai semua mockup) =================== */
+.m{--navy:#13254a;--navy2:#1e3a73;--navy-ink:#c9d3e6;--blue:#1e4fd8;--blue-h:#1a43b8;--blue-soft:#e8eefc;--teal:#0e9384;
+  --bg:#eef1f6;--sf:#fff;--ln:#d9dee7;--ln2:#e8ebf1;--tx:#111c2e;--mu:#5b6576;
+  --ok:#0b6b5f;--ok-bg:#dcf3ef;--wr:#8a5300;--wr-bg:#fdefd3;--bd:#b42318;--bd-bg:#fde4e1;--in:#1e4fd8;--in-bg:#e8eefc;--nt:#5b6576;--nt-bg:#eceff4;
+  font:13px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--tx);background:var(--bg)}
+.m *{box-sizing:border-box}
+.m h1,.m h2,.m h3,.m h4{margin:0;line-height:1.25}
+.m .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.m .mu{color:var(--mu)} .m .sm{font-size:11.5px} .m .b{font-weight:650}
+.m .mk{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#c026d3;color:#fff;font:700 10.5px system-ui;vertical-align:middle;margin:0 4px;box-shadow:0 0 0 2px #fff;flex-shrink:0}
+/* kerangka */
+.m .app{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100%}
+.m .sb{background:var(--navy);color:var(--navy-ink);padding:12px 10px;font-size:12.5px}
+.m .logo{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:14px;padding:4px 8px 12px;border-bottom:1px solid rgb(255 255 255/.1);margin-bottom:8px}
+.m .logo i{width:24px;height:24px;border-radius:5px;background:#4f7dff;display:block}
+.m .logo small{display:block;font-weight:400;font-size:10.5px;color:#8fa0c2}
+.m .sb a{display:block;padding:6px 10px;border-radius:4px;color:var(--navy-ink);text-decoration:none}
+.m .sb a.on{background:var(--navy2);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 #4f7dff}
+.m .sb .gh{padding:7px 10px 4px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#7f8fb0;display:flex;justify-content:space-between}
+.m .sb .sub{padding-left:18px}
+.m .ct{display:flex;flex-direction:column;min-width:0}
+.m .ut{display:flex;align-items:center;gap:12px;background:var(--sf);border-bottom:1px solid var(--ln);padding:7px 18px;font-size:12px}
+.m .ut .sch{flex:1;color:var(--mu)}
+.m .ut .srch{width:300px;border:1px solid var(--ln);border-radius:5px;padding:5px 10px;color:var(--mu);display:flex;justify-content:space-between}
+.m .ut .srch kbd{font:10.5px ui-monospace,monospace;background:var(--nt-bg);padding:0 5px;border-radius:3px}
+.m .user{display:flex;align-items:center;gap:7px;font-weight:600}
+.m .av{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:10.5px;font-weight:700;flex-shrink:0}
+.m .tp{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 20px 12px;background:var(--sf);border-bottom:1px solid var(--ln)}
+.m .crumb{font-size:11.5px;color:var(--mu);margin-bottom:2px}
+.m .tp h1{font-size:18px}
+.m .tp .acts{display:flex;gap:8px;align-items:center}
+.m .mn{padding:16px 20px 22px;display:flex;flex-direction:column;gap:12px}
+/* komponen */
+.m .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 13px;border-radius:5px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);font-weight:600;font-size:12.5px;white-space:nowrap}
+.m .btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.m .btn.t{background:var(--teal);border-color:var(--teal);color:#fff}
+.m .btn.d{background:var(--bd);border-color:var(--bd);color:#fff}
+.m .btn.dg{color:var(--bd)}
+.m .btn.g{background:transparent;border-color:transparent;color:var(--blue)}
+.m .btn.sm{height:26px;padding:0 9px;font-size:11.5px}
+.m .btn.lg{height:40px;padding:0 18px;font-size:13.5px}
+.m .btn.blk{width:100%}
+.m .btn.dis{opacity:.45}
+.m .pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:3px;white-space:nowrap}
+.m .ok{background:var(--ok-bg);color:var(--ok)} .m .wr{background:var(--wr-bg);color:var(--wr)} .m .bd{background:var(--bd-bg);color:var(--bd)}
+.m .in{background:var(--in-bg);color:var(--in)} .m .nt{background:var(--nt-bg);color:var(--nt)}
+.m .cd{background:var(--sf);border:1px solid var(--ln);border-radius:6px;min-width:0}
+.m .cd-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--ln);font-size:12.5px}
+.m .cd-h b{font-weight:650}
+.m .cd-b{padding:12px}
+.m .cd-b.fl{padding:0}
+.m .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.m .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.m .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.m .side{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}
+.m .side-l{display:grid;grid-template-columns:240px minmax(0,1fr);gap:12px;align-items:start}
+.m .s2{grid-column:span 2} .m .s3{grid-column:span 3} .m .s4{grid-column:1/-1}
+.m .fld{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;min-width:0}
+.m .fld em{color:var(--bd);font-style:normal}
+.m .inp{height:32px;border:1px solid var(--ln);border-radius:5px;background:var(--sf);padding:0 10px;display:flex;align-items:center;gap:6px;font-weight:400;font-size:12.5px;color:var(--tx);min-width:0;overflow:hidden;white-space:nowrap}
+.m .inp.ph{color:#8b94a3}
+.m .inp.ta{height:60px;align-items:flex-start;padding-top:7px;white-space:normal}
+.m .inp.sel::after{content:"▾";margin-left:auto;color:var(--mu)}
+.m .inp.foc{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.m .inp.err{border-color:var(--bd);box-shadow:0 0 0 3px var(--bd-bg)}
+.m .inp.ro{background:var(--nt-bg)}
+.m .fld small{font-weight:400;color:var(--mu);font-size:11px}
+.m .fld small.e{color:var(--bd)}
+.m .chk{display:inline-flex;align-items:center;gap:6px;font-weight:400;font-size:12px}
+.m .chk i{width:14px;height:14px;border:1.5px solid #9aa4b4;border-radius:3px;display:inline-block;flex-shrink:0}
+.m .chk i.on{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 2px #fff}
+.m .rad i{border-radius:50%}
+.m .fbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.m .fbar .inp{height:30px}
+.m table.tb{width:100%;border-collapse:collapse}
+.m .tb th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);font-weight:700;text-align:left;padding:7px 10px;background:#f7f8fb;border-bottom:1px solid var(--ln);white-space:nowrap}
+.m .tb td{padding:7px 10px;border-bottom:1px solid var(--ln2);font-size:12.5px;vertical-align:middle}
+.m .tb tr.sel td{background:var(--blue-soft)}
+.m .tb tr.er td{background:#fff6f5}
+.m .tb td.r,.m .tb th.r{text-align:right}
+.m .tb tfoot td{font-weight:700;background:#f7f8fb;border-top:1px solid var(--ln)}
+.m .pg{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:11.5px;color:var(--mu)}
+.m .pg span{display:flex;gap:4px}
+.m .pg b{display:inline-grid;place-items:center;min-width:24px;height:24px;border:1px solid var(--ln);border-radius:4px;font-weight:600;color:var(--tx);background:#fff}
+.m .pg b.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.m .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--sf);border:1px solid var(--ln);border-radius:6px}
+.m .kpi{padding:10px 12px;border-right:1px solid var(--ln)}
+.m .kpi:last-child{border-right:0}
+.m .kpi small{display:block;color:var(--mu);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
+.m .kpi .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.m .kpi .d{font-size:10.5px;color:var(--mu)}
+.m .al{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:5px;font-size:12.5px;border:1px solid}
+.m .al.i{background:var(--in-bg);border-color:#c6d4f7;color:#173a9e}
+.m .al.w{background:var(--wr-bg);border-color:#f3d89a;color:var(--wr)}
+.m .al.e{background:var(--bd-bg);border-color:#f6b8b1;color:var(--bd)}
+.m .al.s{background:var(--ok-bg);border-color:#a9e0d5;color:var(--ok)}
+.m .tabs{display:flex;gap:2px;border-bottom:1px solid var(--ln)}
+.m .tabs span{padding:7px 12px;font-weight:600;color:var(--mu);border-bottom:2px solid transparent;margin-bottom:-1px;font-size:12.5px}
+.m .tabs span.on{color:var(--blue);border-color:var(--blue)}
+.m .tabs span em{font-style:normal;font-size:10.5px;background:var(--nt-bg);border-radius:8px;padding:0 6px;margin-left:4px}
+.m .steps{display:flex;gap:0;background:var(--sf);border:1px solid var(--ln);border-radius:6px;overflow:hidden}
+.m .steps div{flex:1;padding:9px 14px;font-size:12px;color:var(--mu);display:flex;gap:8px;align-items:center;border-right:1px solid var(--ln)}
+.m .steps div:last-child{border-right:0}
+.m .steps i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:11px;background:var(--nt-bg);color:var(--mu);flex-shrink:0}
+.m .steps .on{color:var(--tx);font-weight:650;background:var(--blue-soft)}
+.m .steps .on i{background:var(--blue);color:#fff}
+.m .steps .dn i{background:var(--ok);color:#fff}
+.m .bars{display:flex;align-items:flex-end;gap:10px;height:130px;padding:6px 4px 0}
+.m .bars>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.m .bars .pair{display:flex;align-items:flex-end;gap:3px;height:110px}
+.m .bars .pair b{width:12px;background:var(--blue);border-radius:2px 2px 0 0}
+.m .bars .pair em{width:12px;background:var(--teal);border-radius:2px 2px 0 0}
+.m .bars span{font-size:10px;color:var(--mu)}
+.m .lg{display:flex;gap:14px;font-size:11px;color:var(--mu)}
+.m .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.m .hbar{display:grid;grid-template-columns:110px 1fr 50px;gap:8px;align-items:center;font-size:12px;margin-bottom:6px}
+.m .hbar div{height:8px;background:var(--nt-bg);border-radius:4px;overflow:hidden}
+.m .hbar div i{display:block;height:100%}
+.m .prog{height:8px;background:var(--nt-bg);border-radius:4px;overflow:hidden}
+.m .prog i{display:block;height:100%;background:var(--blue)}
+.m .kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12.5px}
+.m .kv dt{color:var(--mu)} .m .kv dd{margin:0}
+.m .empty{text-align:center;padding:26px 16px;color:var(--mu)}
+.m .empty i{display:block;width:42px;height:42px;border-radius:10px;background:var(--nt-bg);margin:0 auto 10px}
+.m .scan{height:44px;border:2px solid var(--blue);border-radius:6px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#fff;box-shadow:0 0 0 4px var(--blue-soft);font-size:14px;color:#8b94a3}
+.m .scan b{font:700 10px system-ui;color:#fff;background:var(--blue);padding:3px 7px;border-radius:3px}
+.m .member{display:flex;gap:12px;align-items:center}
+.m .member .av{width:40px;height:40px;font-size:13px}
+.m .overlay{position:absolute;inset:0;background:rgb(17 28 46/.45);display:grid;place-items:center;z-index:5}
+.m .dlg{width:460px;background:#fff;border-radius:8px;box-shadow:0 20px 50px rgb(0 0 0/.25)}
+.m .dlg .dh{padding:14px 16px 4px;font-weight:700;font-size:15px}
+.m .dlg .db{padding:8px 16px 12px;font-size:12.5px;display:flex;flex-direction:column;gap:10px}
+.m .dlg .df{padding:10px 16px;border-top:1px solid var(--ln);display:flex;justify-content:flex-end;gap:8px;background:#f7f8fb;border-radius:0 0 8px 8px}
+.m .toast{position:absolute;right:20px;bottom:20px;background:var(--ok);color:#fff;padding:10px 14px;border-radius:5px;font-size:12.5px;box-shadow:0 6px 20px rgb(0 0 0/.2);display:flex;gap:10px;align-items:center;z-index:6}
+.m .sk{background:linear-gradient(90deg,#e8ebf1,#f4f6f9,#e8ebf1);border-radius:4px;height:12px}
+.m .paper{background:#fff;width:640px;margin:0 auto;box-shadow:0 4px 18px rgb(0 0 0/.12);padding:34px 40px;font-size:11.5px;color:#111}
+.m .paper .kop{display:flex;gap:14px;align-items:center;border-bottom:3px double #111;padding-bottom:10px;margin-bottom:14px}
+.m .paper .kop i{width:52px;height:52px;border-radius:50%;background:#dfe5ef;flex-shrink:0}
+.m .paper .kop div{flex:1;text-align:center}
+.m .paper h3{text-align:center;font-size:13px;margin:6px 0 2px;text-transform:uppercase}
+.m .paper .tb th{background:#eee;color:#111;font-size:9.5px;border:1px solid #999}
+.m .paper .tb td{border:1px solid #999;font-size:10.5px;padding:4px 6px}
+.m .paper .ttd{display:grid;grid-template-columns:1fr 1fr;margin-top:22px;text-align:center;font-size:11px}
+.m .paper .ttd div div{height:46px}
+.m .paper .foot{margin-top:18px;border-top:1px solid #bbb;padding-top:6px;font-size:9.5px;color:#555;display:flex;justify-content:space-between;gap:10px}
+.m .thumbs{display:flex;gap:8px}
+.m .thumbs i{width:74px;height:56px;border-radius:4px;background:linear-gradient(135deg,#cfd8e6,#e9eef5);display:block}
+.m .drop{border:1.5px dashed #9fb0cc;border-radius:6px;padding:16px;text-align:center;color:var(--mu);background:#f8faff}
+/* layar masuk */
+.m .auth{display:grid;grid-template-columns:1fr 1fr;min-height:100%}
+.m .auth-l{background:var(--navy);color:#dbe3f3;padding:44px;display:flex;flex-direction:column;justify-content:space-between}
+.m .auth-l h2{color:#fff;font-size:24px;margin:16px 0 8px}
+.m .auth-r{display:grid;place-items:center;padding:30px;background:var(--bg)}
+.m .auth-card{width:380px;background:#fff;border:1px solid var(--ln);border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.m .auth-card h3{font-size:17px}
+.m .chip{display:inline-flex;gap:6px;align-items:center;background:var(--blue-soft);color:var(--blue);font-weight:650;font-size:11.5px;padding:4px 10px;border-radius:4px;align-self:flex-start}
+/* ponsel */
+.m.pm{height:100%;display:flex;flex-direction:column;font-size:12.5px}
+.m.pm .steps div{padding:7px 6px;font-size:11px;gap:5px}
+.m .pm-top{background:var(--navy);color:#fff;padding:14px 14px 12px}
+.m .pm-top small{opacity:.7;font-size:10.5px}
+.m .pm-top h3{font-size:16px;margin-top:2px;color:#fff}
+.m .pm-body{flex:1;overflow:hidden;padding:12px;display:flex;flex-direction:column;gap:9px}
+.m .pm-foot{padding:10px 12px;border-top:1px solid var(--ln);background:#fff}
+.m .bnav{display:flex;justify-content:space-around;border-top:1px solid var(--ln);background:#fff;padding:7px 0 11px}
+.m .bnav span{font-size:9.5px;text-align:center;color:var(--mu);width:56px}
+.m .bnav span i{display:block;width:20px;height:20px;border-radius:5px;margin:0 auto 3px;background:var(--ln)}
+.m .bnav span.on{color:var(--blue);font-weight:700}
+.m .bnav span.on i{background:var(--blue)}
+.m .li{display:flex;gap:10px;align-items:center;padding:9px 10px}
+.m .li+.li{border-top:1px solid var(--ln2)}
+.m .cover{width:28px;height:38px;border-radius:3px;background:#c7d3ea;flex-shrink:0}
+.m .grow{flex:1;min-width:0}
+.m .ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="toc" id="toc" aria-label="Daftar isi"></nav>
+  <main class="doc">
+    <header class="hero">
+      <h1>Storyboard Pustaka Sekolah · B · Formal</h1>
+      <p>Rancangan semua layar dan alur sesuai PRD, memakai arah desain <strong>B · Formal</strong>: sidebar biru tua, informasi padat, tabel rapat, dan sudut tegas. Setiap layar diberi nomor (S-xx untuk komputer, P-xx untuk ponsel) dan anotasi yang menjelaskan perilaku atau aturan bisnisnya.</p>
+      <p>Data di dalam mockup hanya contoh. Layar yang sudah dibangun di fondasi (masuk, profil, akun, super admin) akan diselaraskan ke gaya ini. Layar lainnya menjadi acuan untuk Tahap 1–4.</p>
+      <div class="legend"><span><i>1</i>Penanda anotasi (hanya di storyboard)</span><span>Lebar mockup komputer: 1200 px, diperkecil agar muat</span><span>Ponsel: lebar layar 280 px (ponsel kecil)</span></div>
+    </header>
+    <div id="content"></div>
+  </main>
+</div>
+
+<script>
+/* ================= Helper pembentuk mockup ================= */
+const mk = (n) => `<i class="mk">${n}</i>`;
+const pill = (t, k = 'ok') => `<span class="pill ${k}">${t}</span>`;
+const btn = (t, k = '') => `<span class="btn ${k}">${t}</span>`;
+const inp = (v, k = '') => `<span class="inp ${k}">${v}</span>`;
+const fld = (label, v, o = {}) => `<label class="fld ${o.c || ''}"><span>${label}${o.req ? ' <em>*</em>' : ''}${o.m ? mk(o.m) : ''}</span>
+  <span class="inp ${o.k || ''} ${v ? '' : 'ph'}">${v || o.ph || ''}</span>${o.h ? `<small class="${o.e ? 'e' : ''}">${o.h}</small>` : ''}</label>`;
+const chk = (t, on) => `<span class="chk"><i class="${on ? 'on' : ''}"></i>${t}</span>`;
+const tb = (heads, rows, o = {}) => `<table class="tb"><thead><tr>${heads.map((h) => `<th class="${/^(Jml|Jumlah|Harga|Subtotal|Total|Hari|Denda|Stok|Tersedia|Dipinjam|Peserta|Eks\.|%|Kunjungan|Pinjam)/.test(h) ? 'r' : ''}">${h}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map((r) => { const cls = r._c || ''; const cells = r._c ? r.v : r; return `<tr class="${cls}">${cells.map((c) => `<td class="${/^[\d.,]+%?$|^Rp/.test(String(c).replace(/<[^>]+>/g, '')) ? 'r num' : ''}">${c}</td>`).join('')}</tr>`; }).join('')}</tbody>${o.foot ? `<tfoot><tr>${o.foot.map((c) => `<td class="${/^[\d.,]+$|^Rp/.test(c) ? 'r num' : ''}">${c}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
+const card = (title, body, o = {}) => `<section class="cd ${o.c || ''}">${title ? `<div class="cd-h"><b>${title}</b>${o.r || ''}</div>` : ''}<div class="cd-b ${o.fl ? 'fl' : ''}">${body}</div></section>`;
+const pg = (txt, n = 3) => `<div class="pg">${txt}<span><b>‹</b><b class="on">1</b>${n > 1 ? '<b>2</b>' : ''}${n > 2 ? '<b>3</b><b>…</b>' : ''}<b>›</b></span></div>`;
+const al = (k, t) => `<div class="al ${k}">${t}</div>`;
+const tabs = (items, on = 0) => `<div class="tabs">${items.map((t, i) => `<span class="${i === on ? 'on' : ''}">${t}</span>`).join('')}</div>`;
+const steps = (items, cur) => `<div class="steps">${items.map((t, i) => `<div class="${i < cur ? 'dn' : i === cur ? 'on' : ''}"><i>${i < cur ? '✓' : i + 1}</i>${t}</div>`).join('')}</div>`;
+const bars = (data) => `<div class="bars">${data.map(([l, a, b]) => `<div><div class="pair"><b style="height:${a}px"></b>${b !== undefined ? `<em style="height:${b}px"></em>` : ''}</div><span>${l}</span></div>`).join('')}</div>`;
+const hbar = (label, pct, color, val) => `<div class="hbar"><span>${label}</span><div><i style="width:${pct}%;background:${color}"></i></div><span class="num r">${val}</span></div>`;
+
+const NAV = [
+  ['Dashboard'],
+  ['Data Master', ['Buku', 'Eksemplar', 'Kategori & Klasifikasi', 'Anggota', 'Kelas & Tahun Pelajaran']],
+  ['Transaksi', ['Peminjaman', 'Pengembalian', 'Riwayat Transaksi', 'Keterlambatan', 'Hilang / Rusak']],
+  ['Kunjungan'],
+  ['Inventaris', ['Pengadaan', 'Penerimaan', 'Stock Opname', 'Kondisi Koleksi', 'Usulan Penghapusan']],
+  ['Program & Kegiatan', ['Program Kerja', 'Kegiatan Literasi', 'Evaluasi']],
+  ['Sarana & Tenaga', ['Sarana-Prasarana', 'Petugas & Pelatihan', 'Kerja Sama']],
+  ['Laporan', ['Pusat Laporan', 'Arsip Laporan']],
+  ['Pengaturan', ['Profil & Aturan', 'Kelola Pengguna', 'Backup & Pemulihan', 'Log Aktivitas']],
+];
+function sidebar(active) {
+  let h = '<div class="logo"><i></i><div>Pustaka Sekolah<small>SMP Negeri 2 Contoh</small></div></div>';
+  for (const [g, items] of NAV) {
+    if (!items) { h += `<a class="${g === active ? 'on' : ''}">${g}</a>`; continue; }
+    const open = items.includes(active);
+    h += `<div class="gh"><span>${g}</span><span>${open ? '▾' : '▸'}</span></div>`;
+    if (open) h += items.map((i) => `<a class="sub ${i === active ? 'on' : ''}">${i}</a>`).join('');
+  }
+  return h;
+}
+const shell = (o) => `<div class="app"><aside class="sb">${sidebar(o.nav)}</aside><div class="ct">
+  <div class="ut"><span class="sch">SMP Negeri 2 Contoh · TP 2026/2027 Ganjil</span><span class="srch">Cari buku, anggota, no. induk… <kbd>Ctrl K</kbd></span><span class="user"><span class="av">RK</span>Rina Kartika <span class="mu sm">Admin ▾</span></span></div>
+  <div class="tp"><div><div class="crumb">${o.crumb || ''}</div><h1>${o.title}</h1></div><div class="acts">${o.acts || ''}</div></div>
+  <div class="mn">${o.body}</div></div></div>${o.over || ''}`;
+const dialog = (title, body, foot, w) => `<div class="overlay"><div class="dlg" ${w ? `style="width:${w}px"` : ''}><div class="dh">${title}</div><div class="db">${body}</div><div class="df">${foot}</div></div></div>`;
+const phone = (o) => `<div class="m pm">${o.top === false ? '' : `<div class="pm-top"><small>${o.crumb || ''}</small><h3>${o.title}</h3></div>`}<div class="pm-body">${o.body}</div>${o.foot ? `<div class="pm-foot">${o.foot}</div>` : ''}${o.nav ? bnav(o.nav) : ''}</div>`;
+const bnav = (on) => `<div class="bnav">${['Beranda', 'Pinjam', 'Kembali', 'Kunjungan', 'Menu'].map((t) => `<span class="${t === on ? 'on' : ''}"><i></i>${t}</span>`).join('')}</div>`;
+
+/* ================= Data contoh ================= */
+const MONTHS = [['Jul', 62, 40], ['Agu', 84, 48], ['Sep', 78, 52], ['Okt', 96, 44], ['Nov', 104, 38], ['Des', 46, 18]];
+
+/* ================= Isi storyboard ================= */
+const FLOWS = [];
+const F = (no, title, desc, screens) => FLOWS.push({ no, title, desc, screens });
+
+/* ---------- 01 Masuk ---------- */
+const authLeft = `<div class="auth-l"><div><div class="logo" style="border:0;padding:0"><i></i><div>Pustaka Sekolah<small>Aplikasi manajemen perpustakaan</small></div></div>
+  <h2>Administrasi perpustakaan sekolah dalam satu tempat.</h2><p>Koleksi, anggota, peminjaman, kunjungan, inventaris, kegiatan literasi, dan laporan pemeriksaan.</p></div>
+  <div class="sm" style="color:#8fa0c2">Data tersimpan di Google Spreadsheet milik sekolah Anda.</div></div>`;
+F('01', 'Masuk & keamanan', 'Layar sebelum login. Semua tampil di layout dua kolom: panel identitas berwarna biru tua dan formulir di kanan. Di ponsel, panel kiri disembunyikan.', [
+  { id: 'S-01', t: 'Hubungkan ke database sekolah', h: 620, html: `<div class="auth">${authLeft}<div class="auth-r"><div class="auth-card">
+    <h3>Hubungkan ke database sekolah</h3><p class="mu sm" style="margin:0">Tempel URL Web App dari salinan template spreadsheet sekolah Anda.</p>
+    ${fld('URL Web App', 'https://script.google.com/macros/s/AKfycb…/exec', { k: 'foc', m: 1, h: 'Berakhiran /exec. Didapat dari Deploy → New deployment → Web app.' })}
+    ${btn('Hubungkan', 'p lg blk')}
+    <div class="cd"><div class="cd-b sm"><b>Belum punya URL?</b> ${mk(2)}<ol style="margin:6px 0 0;padding-left:18px" class="mu"><li>Buat salinan template dari penyedia</li><li>Menu Pustaka Sekolah → Siapkan Database, masukkan kode lisensi</li><li>Deploy sebagai Web app (Anyone)</li></ol></div></div>
+  </div></div></div>`, n: ['URL divalidasi: harus diawali <code>script.google.com</code> dan berakhiran <code>/exec</code>. Aplikasi lalu memanggil <code>system.info</code> untuk memeriksa versi API, status setup, dan lisensi.', 'Panduan singkat untuk sekolah yang belum punya URL. Tautan siap pakai <code>#/hubungkan?api=…</code> otomatis mengisi kolom ini.'] },
+  { id: 'S-02', t: 'Login petugas', h: 620, arrow: 'URL tersimpan di perangkat → layar login', html: `<div class="auth">${authLeft}<div class="auth-r"><div class="auth-card">
+    <span class="chip">SMP Negeri 2 Contoh ${mk(1)}</span><h3>Masuk petugas</h3>
+    ${al('e', 'Username atau password salah.')}${mk(2)}
+    ${fld('Username', 'rina.k')}${fld('Password', '••••••••', { k: 'err' })}
+    ${chk('Ingat saya di perangkat ini (jangan di komputer bersama)')}
+    ${btn('Masuk', 'p lg blk')}
+    <div class="sm" style="display:flex;justify-content:space-between"><span style="color:var(--blue);text-decoration:underline">Ganti sekolah</span><span class="mu">Lupa password? Hubungi admin.</span></div>
+  </div></div></div>`, n: ['Nama sekolah diambil dari profil sekolah, sehingga petugas yakin sedang masuk ke database yang benar.', 'Pesan error sama untuk username tidak dikenal maupun password salah. Setelah 5 kali gagal, akun dikunci 15 menit.'] },
+  { id: 'S-03', t: 'Wajib ganti password sementara', h: 620, arrow: 'Login pertama dengan password sementara', html: `<div class="auth">${authLeft}<div class="auth-r"><div class="auth-card">
+    <h3>Buat password baru</h3>${al('i', 'Anda masuk dengan password sementara. Buat password baru sebelum melanjutkan.')}
+    ${fld('Password sementara', '••••••••••')}${fld('Password baru', '••••••••••••', { m: 1, h: 'Minimal 8 karakter, huruf dan angka.' })}${fld('Ulangi password baru', '••••••••••••')}
+    ${btn('Simpan password', 'p lg blk')}<span class="sm mu">Keluar</span></div></div></div>`, n: ['Semua aksi lain ditolak server (<code>PASSWORD_CHANGE_REQUIRED</code>) sampai password diganti. Setelah diganti, sesi di perangkat lain otomatis diakhiri.'] },
+  { id: 'S-04', t: 'Lisensi tidak aktif', h: 560, html: `<div class="auth">${authLeft}<div class="auth-r"><div class="auth-card">
+    <span class="chip">SMP Negeri 2 Contoh</span><h3>Masuk petugas</h3>
+    ${al('w', '<div><b>Lisensi tidak aktif.</b><br>Masa berlaku lisensi berakhir pada 2026-11-30. Hubungi penyedia aplikasi untuk memperpanjang.</div>')}${mk(1)}
+    ${fld('Username', '', { ph: 'Username' })}${fld('Password', '', { ph: 'Password' })}${btn('Masuk', 'p lg blk dis')}
+    <span class="sm mu">Data sekolah tetap aman di spreadsheet. ${mk(2)}</span></div></div></div>`, n: ['Ditampilkan jika lisensi dinonaktifkan, kedaluwarsa, terpasang di spreadsheet lain, atau tidak terverifikasi lebih dari 7 hari.', 'Pesan menenangkan: lisensi hanya membatasi akses aplikasi, tidak menghapus data.'] },
+]);
+
+/* ---------- 02 Dashboard ---------- */
+F('02', 'Dashboard', 'Halaman pertama setelah login. Semua angka mengikuti filter periode dan tahun pelajaran aktif (PRD 5.2).', [
+  { id: 'S-05', t: 'Dashboard', h: 760, html: shell({ nav: 'Dashboard', crumb: 'Beranda', title: 'Dashboard', acts: `${inp('Periode: Desember 2026', 'sel')}${mk(1)}${btn('Pengembalian')}${btn('Kunjungan')}${btn('+ Peminjaman', 'p')}${mk(2)}`, body: `
+    <div class="kpis">${[['Judul buku', '1.284', '+12 bulan ini'], ['Eksemplar', '4.360', '3.912 tersedia'], ['Sedang dipinjam', '448', '10,3% koleksi'], ['Terlambat', '<span style="color:var(--bd)">17</span>', 'perlu ditindaklanjuti'], ['Anggota aktif', '812', '774 siswa · 38 guru'], ['Kunjungan', '612', 'bulan ini']].map(([a, b, c]) => `<div class="kpi"><small>${a}</small><div class="v">${b}</div><div class="d">${c}</div></div>`).join('')}</div>
+    <div class="side"><div style="display:flex;flex-direction:column;gap:12px">
+      ${card('Peminjaman & kunjungan per bulan', `<div class="lg"><span><i style="background:var(--blue)"></i>Peminjaman</span><span><i style="background:var(--teal)"></i>Kunjungan (÷5)</span></div>${bars(MONTHS)}`, { r: `<span class="mu sm">Jul–Des 2026</span>` })}
+      ${card('Transaksi terbaru', tb(['No. transaksi', 'Anggota', 'Kelas', 'Buku', 'Tanggal', 'Status'], [['PJ-26-0913', 'Andi Pratama', '8A', '2', '02/12/2026', pill('Aktif', 'in')], ['KB-26-0388', 'Siti Aminah', '7B', '1', '02/12/2026', pill('Kembali', 'ok')], ['PJ-26-0908', 'Rafi Hidayat', '9A', '1', '25/11/2026', pill('Terlambat 3 hr', 'bd')], ['PJ-26-0905', 'Dewi Lestari, S.Pd.', 'Guru', '3', '24/11/2026', pill('Aktif', 'in')]]), { fl: 1, r: `<span style="color:var(--blue)" class="sm">Lihat semua →</span>` })}
+    </div><div style="display:flex;flex-direction:column;gap:12px">
+      ${card(`Jatuh tempo hari ini ${mk(3)}`, tb(['Anggota', 'Buku', ''], [['Andi Pratama<div class="sm mu">8A</div>', '2', pill('Hari ini', 'wr')], ['Nadia Putri<div class="sm mu">7C</div>', '1', pill('Hari ini', 'wr')], ['Rafi Hidayat<div class="sm mu">9A</div>', '1', pill('3 hari', 'bd')]]), { fl: 1 })}
+      ${card('Kondisi koleksi', hbar('Baik', 94, 'var(--ok)', '4.102') + hbar('Rusak ringan', 30, 'var(--wr)', '186') + hbar('Rusak berat', 8, 'var(--bd)', '41') + hbar('Hilang', 6, 'var(--nt)', '31'))}
+      ${card('Aktivitas terbaru', `<div class="sm" style="display:flex;flex-direction:column;gap:6px"><span><b>Rina K.</b> mencatat peminjaman PJ-26-0913 <span class="mu">· 09.12</span></span><span><b>Budi S.</b> menerima 24 eksemplar (PG-26-004) <span class="mu">· kemarin</span></span><span><b>Rina K.</b> mengubah aturan peminjaman <span class="mu">· 28/11</span></span></div>`)}
+    </div></div>` }), n: ['Filter periode berlaku untuk semua angka dan grafik. Pilihannya: hari ini, bulan, semester, tahun pelajaran, atau rentang tanggal.', 'Tiga tombol transaksi paling sering dipakai selalu ada di kanan atas. Tombol utama (biru) hanya satu per layar.', 'Daftar tindakan: siapa yang harus mengembalikan buku hari ini dan siapa yang sudah terlambat. Klik nama untuk membuka transaksinya.'], rule: 'Stok tersedia dihitung dari status eksemplar, bukan dari angka yang diubah manual (PRD prinsip 4).' },
+]);
+
+/* ---------- 03 Koleksi ---------- */
+F('03', 'Koleksi: buku, eksemplar, kategori', 'Satu judul (BUKU) memiliki banyak salinan fisik (EKSEMPLAR) dengan nomor induk masing-masing. Pola tiap daftar: bar filter di atas, tabel padat, dan paginasi di bawah.', [
+  { id: 'S-06', t: 'Daftar buku', h: 700, html: shell({ nav: 'Buku', crumb: 'Data Master', title: 'Data Buku', acts: `${btn('Import Excel/CSV')}${btn('Ekspor')}${btn('+ Tambah buku', 'p')}`, body: `
+    <div class="fbar">${inp('Cari judul, ISBN, pengarang, klasifikasi…', 'ph')}${mk(1)}${inp('Kategori: Semua', 'sel')}${inp('Tahun: Semua', 'sel')}${inp('Status: Aktif', 'sel')}<span class="mu sm" style="margin-left:auto">1.284 judul</span></div>
+    ${card('', tb(['Judul / pengarang', 'Klasifikasi', 'Kategori', 'Penerbit · tahun', `Eks.${mk(2)}`, 'Tersedia', 'Status'], [
+      ['<b>Laskar Pelangi</b><div class="sm mu">Andrea Hirata · ISBN 978-979-3062-79-1</div>', '899.221 HIR l', 'Fiksi', 'Bentang · 2005', '6', '4', pill('Aktif')],
+      ['<b>Ensiklopedia Hewan Nusantara</b><div class="sm mu">Tim Penulis</div>', '590.3 ENS', 'Sains', 'Erlangga · 2019', '3', '3', pill('Aktif')],
+      ['<b>Matematika SMP Kelas VIII</b><div class="sm mu">Kemendikbudristek</div>', '510.712 MAT', 'Buku Pelajaran', 'Kemendikbudristek · 2022', '120', '<span style="color:var(--bd)" class="b">0</span>', pill('Aktif')],
+      ['<b>Bumi</b><div class="sm mu">Tere Liye</div>', '899.221 LIY b', 'Fiksi', 'Gramedia · 2014', '4', '1', pill('Aktif')],
+      ['<b>Atlas Indonesia & Dunia</b><div class="sm mu">Tim Geografi</div>', '912 ATL', 'Referensi', 'Intan Pariwara · 2018', '2', '2', pill('Aktif')],
+      ['<b>Kamus Besar Bahasa Indonesia</b><div class="sm mu">Badan Bahasa</div>', '499.221 KAM', 'Referensi', 'Balai Pustaka · 2008', '1', '0', pill('Diarsipkan', 'nt')],
+    ]) + pg('Menampilkan 1–20 dari 1.284'), { fl: 1 })}`, }), n: ['Satu kotak pencarian untuk judul, ISBN, pengarang, dan nomor klasifikasi. Filter bisa dikombinasikan, dan pilihan filter terakhir diingat di perangkat.', 'Kolom Eks. dan Tersedia dihitung dari status eksemplar. Angka 0 berwarna merah agar petugas tahu buku tidak bisa dipinjam.'], rule: 'Buku yang sudah punya riwayat transaksi tidak dapat dihapus permanen, hanya diarsipkan.' },
+  { id: 'S-07', t: 'Detail buku & daftar eksemplar', h: 680, arrow: 'Klik judul buku', html: shell({ nav: 'Buku', crumb: 'Data Master › Data Buku', title: 'Laskar Pelangi', acts: `${btn('Arsipkan', 'dg')}${btn('Ubah data buku')}${btn('+ Tambah eksemplar', 'p')}${mk(1)}`, body: `
+    <div class="side-l">${card('Bibliografi', `<div style="height:150px;border-radius:4px;background:linear-gradient(160deg,#d9e2f2,#eef2f9);margin-bottom:10px"></div><dl class="kv"><dt>Pengarang</dt><dd>Andrea Hirata</dd><dt>ISBN</dt><dd>978-979-3062-79-1</dd><dt>Klasifikasi</dt><dd>899.221 HIR l</dd><dt>Kategori</dt><dd>Fiksi</dd><dt>Penerbit</dt><dd>Bentang, Yogyakarta</dd><dt>Tahun</dt><dd>2005 · Cet. 12</dd><dt>Bahasa</dt><dd>Indonesia</dd><dt>Jenjang</dt><dd>SMP–SMA</dd></dl>`)}
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="g4">${[['Eksemplar', '6'], ['Tersedia', '4'], ['Dipinjam', '1'], ['Rusak / hilang', '1']].map(([a, b]) => `<div class="cd"><div class="cd-b"><div class="sm mu">${a}</div><div class="b num" style="font-size:20px">${b}</div></div></div>`).join('')}</div>
+      ${card(`Eksemplar ${mk(2)}`, tb(['No. induk', 'Barcode', 'Perolehan', 'Sumber', 'Rak', 'Kondisi', 'Status', ''], [
+        ['0412/PUS/2024', '20240412', '12/01/2024', 'BOSP', 'A-03', 'Baik', pill('Tersedia'), btn('⋯', 'sm')],
+        ['0413/PUS/2024', '20240413', '12/01/2024', 'BOSP', 'A-03', 'Baik', pill('Dipinjam', 'in') + '<div class="sm mu">Andi P. · s.d. 09/12</div>', btn('⋯', 'sm')],
+        ['0414/PUS/2024', '20240414', '12/01/2024', 'BOSP', 'A-03', 'Rusak ringan', pill('Tersedia'), btn('⋯', 'sm')],
+        ['0897/PUS/2025', '20250897', '03/03/2025', 'Hibah alumni', 'A-03', 'Baik', pill('Tersedia'), btn('⋯', 'sm')],
+        ['0898/PUS/2025', '20250898', '03/03/2025', 'Hibah alumni', 'A-03', 'Baik', pill('Tersedia'), btn('⋯', 'sm')],
+        ['0233/PUS/2021', '20210233', '15/07/2021', 'Sumbangan', '—', '—', pill('Hilang', 'bd'), btn('⋯', 'sm')],
+      ]), { fl: 1 })}
+      ${card(`Riwayat ${mk(3)}`, `<div class="sm" style="display:flex;flex-direction:column;gap:5px"><span>02/12/2026 · 0413 dipinjam oleh Andi Pratama (8A) — Rina K.</span><span>14/10/2026 · 0414 kondisi Baik → Rusak ringan (dikembalikan sobek) — Budi S.</span><span>20/08/2026 · 0233 Dipinjam → Hilang (laporan anggota) — Rina K.</span></div>`)}
+    </div></div>` }), n: ['Tambah eksemplar menghasilkan nomor induk berurutan secara otomatis. Nomor bisa diubah jika sekolah memakai format sendiri.', 'Menu ⋯ per eksemplar: ubah kondisi, cetak label barcode, catat hilang/rusak, usulkan penghapusan.', 'Riwayat status dan kondisi per eksemplar (sheet KONDISI_BUKU dan log), untuk kebutuhan pemeriksaan.'] },
+  { id: 'S-08', t: 'Form tambah / ubah buku', h: 720, arrow: 'Tombol "+ Tambah buku"', html: shell({ nav: 'Buku', crumb: 'Data Master › Data Buku', title: 'Tambah buku', acts: `${btn('Batal')}${btn('Simpan & tambah lagi')}${btn('Simpan', 'p')}`, body: `
+    ${al('w', `<div><b>Kemungkinan duplikat.</b> ISBN 978-979-3062-79-1 sudah tercatat sebagai <u>Laskar Pelangi</u> (6 eksemplar). Tambahkan eksemplar ke judul itu, atau lanjutkan jika memang edisi berbeda.</div>`)}${mk(1)}
+    <div class="side">${card('Data bibliografi', `<div class="g3">
+      ${fld('Judul', 'Laskar Pelangi', { req: 1, c: 's2' })}${fld('ISBN', '978-979-3062-79-1', { k: 'err', h: 'ISBN sudah dipakai', e: 1 })}
+      ${fld('Pengarang', 'Andrea Hirata', { req: 1 })}${fld('Editor / penerjemah', '', { ph: 'Opsional' })}${fld('Penerbit', 'Bentang', { req: 1 })}
+      ${fld('Kota terbit', 'Yogyakarta')}${fld('Tahun terbit', '2005', { req: 1 })}${fld('Edisi / cetakan', 'Cet. 25')}
+      ${fld('Kategori', 'Fiksi', { req: 1, k: 'sel' })}${fld('No. klasifikasi (DDC)', '899.221 HIR l', { h: 'Opsional, sesuai kemampuan petugas', m: 2 })}${fld('Bahasa', 'Indonesia', { k: 'sel' })}
+      ${fld('Jenjang pembaca', 'SMP, SMA', { k: 'sel' })}${fld('Deskripsi singkat', '', { ph: 'Opsional', c: 's2', k: 'ta' })}</div>`)}
+    ${card(`Eksemplar awal ${mk(3)}`, `<div style="display:flex;flex-direction:column;gap:10px">${fld('Jumlah eksemplar', '3', { req: 1 })}${fld('Tanggal perolehan', '02/12/2026', { req: 1 })}${fld('Sumber perolehan', 'BOSP', { k: 'sel' })}${fld('Harga per eksemplar', 'Rp 89.000', { h: 'Isi hanya jika ada dokumen pendukung' })}${fld('Lokasi rak', 'A-03')}
+      <div class="sm mu">Nomor induk yang akan dibuat:<br><b class="num" style="color:var(--tx)">1188/PUS/2026 – 1190/PUS/2026</b></div></div>`)}</div>` }), n: ['Validasi duplikasi berdasarkan ISBN atau kombinasi judul + pengarang (PRD 5.3). Peringatan muncul tanpa memblokir penyimpanan.', 'Isian yang bersifat opsional diberi keterangan agar petugas tidak merasa wajib mengisinya.', 'Eksemplar awal bisa dibuat sekaligus. Pratinjau nomor induk ditampilkan sebelum disimpan.'] },
+  { id: 'S-09', t: 'Import buku dari Excel/CSV', h: 640, arrow: 'Tombol "Import Excel/CSV"', html: shell({ nav: 'Buku', crumb: 'Data Master › Data Buku', title: 'Import buku', acts: `${btn('Unduh template')}`, body: `
+    ${steps(['Unggah file', 'Periksa data', 'Selesai'], 1)}${mk(1)}
+    <div class="g4">${[['Baris dibaca', '214'], ['Siap diimpor', '<span style="color:var(--ok)">201</span>'], ['Perlu diperbaiki', '<span style="color:var(--bd)">9</span>'], ['Duplikat (dilewati)', '<span style="color:var(--wr)">4</span>']].map(([a, b]) => `<div class="cd"><div class="cd-b"><div class="sm mu">${a}</div><div class="b num" style="font-size:20px">${b}</div></div></div>`).join('')}</div>
+    ${card(`Pratinjau ${mk(2)}`, tb(['Baris', 'Judul', 'Pengarang', 'Tahun', 'Kategori', 'Eks.', 'Hasil pemeriksaan'], [
+      ['2', 'Negeri 5 Menara', 'A. Fuadi', '2009', 'Fiksi', '3', pill('Siap')],
+      { _c: 'er', v: ['3', 'Sejarah Indonesia Kelas IX', '—', '2021', 'Buku Pelajaran', '40', pill('Pengarang kosong', 'bd')] },
+      { _c: 'er', v: ['7', 'Atlas Dunia', 'Tim Geografi', '20l8', 'Referensi', '2', pill('Tahun tidak valid', 'bd')] },
+      ['9', 'Laskar Pelangi', 'Andrea Hirata', '2005', 'Fiksi', '2', pill('Duplikat — dilewati', 'wr')],
+      ['10', 'Sang Pemimpi', 'Andrea Hirata', '2006', 'Fiksi', '2', pill('Siap')],
+    ]), { fl: 1, r: `${tabs(['Semua', 'Bermasalah <em>9</em>', 'Duplikat <em>4</em>'], 0)}` })}
+    <div style="display:flex;justify-content:space-between">${btn('← Ganti file')}<span style="display:flex;gap:8px">${btn('Unduh daftar bermasalah')}${btn('Impor 201 baris siap', 'p')}</span></div>` }), n: ['Import tiga langkah. Tidak ada data yang tersimpan sebelum petugas menekan tombol Impor.', 'Baris bermasalah ditandai per sel dan dapat diunduh untuk diperbaiki di Excel. Baris yang valid tetap bisa diimpor.'] },
+  { id: 'S-10', t: 'Kategori & klasifikasi', h: 540, html: shell({ nav: 'Kategori & Klasifikasi', crumb: 'Data Master', title: 'Kategori & Klasifikasi', acts: btn('+ Tambah kategori', 'p'), body: `
+    <div class="side">${card('', tb(['Kode', 'Nama kategori', 'DDC', 'Judul', 'Status', ''], [['000', 'Karya Umum', '000–099', '42', pill('Aktif'), btn('Ubah', 'sm')], ['100', 'Filsafat & Psikologi', '100–199', '18', pill('Aktif'), btn('Ubah', 'sm')], ['200', 'Agama', '200–299', '96', pill('Aktif'), btn('Ubah', 'sm')], ['500', 'Sains', '500–599', '211', pill('Aktif'), btn('Ubah', 'sm')], ['800', 'Fiksi', '800–899', '388', pill('Aktif'), btn('Ubah', 'sm')], ['BP', 'Buku Pelajaran', '—', '160', pill('Aktif'), btn('Ubah', 'sm')]]), { fl: 1 })}
+    ${card(`Ubah kategori ${mk(1)}`, `<div style="display:flex;flex-direction:column;gap:10px">${fld('Kode', 'BP', { req: 1 })}${fld('Nama', 'Buku Pelajaran', { req: 1 })}${fld('Rentang DDC', '', { ph: 'Opsional' })}${fld('Deskripsi', 'Buku teks utama & pendamping kurikulum', { k: 'ta' })}<div style="display:flex;justify-content:flex-end;gap:8px">${btn('Batal')}${btn('Simpan', 'p')}</div></div>`)}</div>` }), n: ['Panel edit di samping daftar, tanpa pindah halaman. Kategori bawaan mengikuti kelas utama DDC dan bisa disesuaikan oleh sekolah.'] },
+]);
+
+/* ---------- 04 Anggota ---------- */
+F('04', 'Anggota, kelas & tahun pelajaran', 'Siswa, guru, tenaga kependidikan, dan anggota lain dicatat oleh petugas (tanpa akun login). Kenaikan kelas tidak menghapus riwayat transaksi.', [
+  { id: 'S-11', t: 'Daftar anggota', h: 640, html: shell({ nav: 'Anggota', crumb: 'Data Master', title: 'Data Anggota', acts: `${btn('Import')}${btn('Cetak kartu')}${mk(1)}${btn('+ Tambah anggota', 'p')}`, body: `
+    ${tabs(['Siswa <em>774</em>', 'Guru <em>38</em>', 'Tendik <em>12</em>', 'Lainnya <em>3</em>'], 0)}
+    <div class="fbar">${inp('Cari nama atau NIS…', 'ph')}${inp('Kelas: Semua', 'sel')}${inp('Status: Aktif', 'sel')}</div>
+    ${card('', tb(['NIS', 'Nama', 'Kelas', 'Bergabung', `Pinjaman aktif ${mk(2)}`, 'Status', ''], [['2231', 'Andi Pratama', '8A', '15/07/2025', '2 / 3', pill('Aktif'), btn('Detail', 'sm')], ['2232', 'Siti Aminah', '7B', '15/07/2026', '0 / 3', pill('Aktif'), btn('Detail', 'sm')], ['2105', 'Rafi Hidayat', '9A', '18/07/2024', `1 / 3 ${pill('Terlambat', 'bd')}`, pill('Aktif'), btn('Detail', 'sm')], ['2240', 'Nadia Putri', '7C', '15/07/2026', '1 / 3', pill('Aktif'), btn('Detail', 'sm')], ['1987', 'Yoga Saputra', '—', '20/07/2023', '0 / 3', pill('Lulus', 'nt'), btn('Detail', 'sm')]]) + pg('Menampilkan 1–20 dari 774'), { fl: 1 })}` }), n: ['Kartu anggota berisi QR/barcode nomor anggota untuk pengembangan fitur pindai.', 'Jumlah pinjaman aktif dibanding batas pinjaman, ditambah tanda jika anggota punya pinjaman terlambat.'], rule: 'Nomor induk tidak boleh duplikat dalam satu sekolah.' },
+  { id: 'S-12', t: 'Kenaikan kelas (tahun pelajaran baru)', h: 640, html: shell({ nav: 'Kelas & Tahun Pelajaran', crumb: 'Data Master', title: 'Kenaikan kelas 2026/2027 → 2027/2028', acts: btn('Batal'), body: `
+    ${steps(['Tahun pelajaran baru', 'Petakan kelas', 'Periksa', 'Terapkan'], 1)}
+    <div class="side">${card(`Pemetaan kelas ${mk(1)}`, tb(['Kelas asal', 'Siswa', 'Tujuan'], [['7A', '32', inp('8A', 'sel')], ['7B', '31', inp('8B', 'sel')], ['8A', '30', inp('9A', 'sel')], ['8B', '32', inp('9B', 'sel')], ['9A', '30', inp('Lulus (nonaktifkan)', 'sel')], ['9B', '29', inp('Lulus (nonaktifkan)', 'sel')]]), { fl: 1 })}
+    <div style="display:flex;flex-direction:column;gap:12px">${card('Ringkasan', `<dl class="kv"><dt>Naik kelas</dt><dd class="num">125 siswa</dd><dt>Lulus</dt><dd class="num">59 siswa</dd><dt>Tinggal kelas</dt><dd class="num">2 siswa <span style="color:var(--blue)">(atur)</span></dd></dl>`)}
+    ${al('w', `<div><b>8 siswa lulus masih meminjam buku.</b> Kelulusan tetap diproses; pinjaman mereka tetap muncul di daftar keterlambatan. ${mk(2)}</div>`)}
+    ${al('i', 'Riwayat transaksi tetap memakai kelas lama (snapshot), sehingga laporan tahun lalu tidak berubah.')}${mk(3)}</div></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">${btn('← Kembali')}${btn('Lanjut: periksa', 'p')}</div>` }), n: ['Pemetaan per rombel, bukan per siswa, supaya cepat. Pengecualian (tinggal kelas, pindah) diatur di langkah periksa.', 'Peringatan untuk pinjaman yang belum kembali sebelum siswa dinonaktifkan.', 'Sesuai PRD 5.7: snapshot kelas disimpan pada setiap transaksi.'] },
+]);
+
+/* ---------- 05 Peminjaman ---------- */
+F('05', 'Peminjaman', 'Alur paling sering dipakai, dirancang agar bisa diselesaikan dengan pemindai barcode tanpa mouse: pilih anggota → pindai buku → simpan → cetak bukti (PRD 5.8).', [
+  { id: 'S-13', t: 'Langkah 1 — pilih anggota', h: 600, html: shell({ nav: 'Peminjaman', crumb: 'Transaksi', title: 'Peminjaman baru', body: `
+    ${steps(['Anggota', 'Buku & tanggal', 'Selesai'], 0)}
+    <div class="side"><div style="display:flex;flex-direction:column;gap:10px">
+      <div class="scan"><b>NIS</b> and|${mk(1)}<span style="margin-left:auto" class="sm">Pindai kartu atau ketik nama / nomor induk</span></div>
+      ${card('', tb(['NIS', 'Nama', 'Kelas', 'Pinjaman', ''], [{ _c: 'sel', v: ['2231', '<b>And</b>i Pratama', '8A', '2 / 3', '↵ Pilih'] }, ['2248', '<b>And</b>ini Rahayu', '7A', '0 / 3', ''], ['G-014', 'Ir. <b>And</b>reas Wibowo', 'Guru', '1 / 5', '']]), { fl: 1, r: `<span class="sm mu">3 hasil · ↑↓ untuk memilih ${mk(2)}</span>` })}
+    </div>${card('Anggota terpilih', `<div class="member"><span class="av">AP</span><div><b>Andi Pratama</b><div class="sm mu">Siswa · 8A · NIS 2231</div></div></div><hr style="border:0;border-top:1px solid var(--ln);margin:10px 0"><dl class="kv"><dt>Status</dt><dd>${pill('Aktif')}</dd><dt>Pinjaman aktif</dt><dd>2 dari 3 ${mk(3)}</dd><dt>Terlambat</dt><dd>Tidak ada</dd></dl><div style="margin-top:12px">${btn('Lanjut →', 'p blk')}</div>`)}</div>` }), n: ['Kolom pindai langsung aktif saat halaman dibuka. Pemindai barcode bekerja seperti keyboard dan menekan Enter sendiri.', 'Hasil pencarian bisa dipilih dengan panah dan Enter.', 'Status anggota langsung terlihat. Anggota nonaktif atau sudah mencapai batas pinjaman tidak bisa dilanjutkan, dan alasannya ditampilkan.'] },
+  { id: 'S-14', t: 'Langkah 2 — pindai buku & tanggal', h: 640, arrow: 'Enter / Lanjut', html: shell({ nav: 'Peminjaman', crumb: 'Transaksi', title: 'Peminjaman baru', body: `
+    ${steps(['Anggota', 'Buku & tanggal', 'Selesai'], 1)}
+    <div class="side"><div style="display:flex;flex-direction:column;gap:10px">
+      <div class="scan"><b>BUKU</b>|<span style="margin-left:auto" class="sm">Pindai barcode atau ketik nomor induk / judul</span></div>
+      ${al('e', `<div><b>0533/PUS/2023 — Bumi</b> sedang dipinjam oleh Nadia Putri (7C) sampai 05/12/2026.</div>`)}${mk(1)}
+      ${card('Buku yang dipinjam <span class="mu" style="font-weight:400">· 1 dari sisa kuota 1</span>', tb(['No. induk', 'Judul', 'Rak', ''], [['0412/PUS/2024', 'Laskar Pelangi', 'A-03', '<span class="mu">✕</span>']]), { fl: 1, r: mk(2) })}
+    </div><div style="display:flex;flex-direction:column;gap:12px">
+      ${card('Peminjam', `<div class="member"><span class="av">AP</span><div><b>Andi Pratama</b><div class="sm mu">8A · 2 pinjaman aktif</div></div></div>`)}
+      ${card('Tanggal', `<div style="display:flex;flex-direction:column;gap:10px">${fld('Tanggal pinjam', '02/12/2026')}${fld('Jatuh tempo', '09/12/2026', { h: 'Otomatis 7 hari (aturan peminjaman). Bisa diubah.', m: 3 })}${fld('Catatan', '', { ph: 'Opsional' })}</div>`)}
+      ${btn('Simpan peminjaman (Ctrl+Enter)', 'p lg blk')}</div></div>` }), n: ['Buku yang tidak tersedia ditolak dengan alasan yang jelas (sedang dipinjam siapa, rusak, hilang). Kolom pindai tetap aktif untuk buku berikutnya.', 'Kuota dihitung dari batas pinjaman dikurangi pinjaman aktif. Saat kuota habis, kolom pindai dinonaktifkan.', 'Jatuh tempo dihitung dari pengaturan "Lama pinjam".'], rule: 'Server memeriksa ulang ketersediaan di dalam LockService. Tombol simpan yang tertekan dua kali tidak membuat transaksi ganda (requestId).' },
+  { id: 'S-15', t: 'Langkah 3 — berhasil & bukti peminjaman', h: 620, arrow: 'Simpan', html: shell({ nav: 'Peminjaman', crumb: 'Transaksi', title: 'Peminjaman tersimpan', body: `
+    ${steps(['Anggota', 'Buku & tanggal', 'Selesai'], 3)}
+    <div class="side">${card('', `${al('s', '<div><b>PJ-26-0913 tersimpan.</b> 1 eksemplar berstatus Dipinjam.</div>')}<dl class="kv" style="margin-top:12px"><dt>Anggota</dt><dd>Andi Pratama (8A)</dd><dt>Buku</dt><dd>Laskar Pelangi — 0412/PUS/2024</dd><dt>Dipinjam</dt><dd>Selasa, 02/12/2026</dd><dt>Jatuh tempo</dt><dd><b>Selasa, 09/12/2026</b></dd></dl>
+      <div style="display:flex;gap:8px;margin-top:14px">${btn('+ Peminjaman berikutnya', 'p')}${mk(1)}${btn('Batalkan transaksi', 'dg')}${mk(2)}</div>`)}
+    ${card(`Bukti peminjaman ${mk(3)}`, `<div style="border:1px dashed #b7c0cf;padding:12px;font:11px/1.5 ui-monospace,Consolas,monospace;background:#fcfcfd">PERPUSTAKAAN SMPN 2 CONTOH<br>BUKTI PEMINJAMAN<br>------------------------------<br>No   : PJ-26-0913<br>Nama : Andi Pratama (8A)<br>Tgl  : 02/12/2026<br>Kembali paling lambat:<br><b>09/12/2026</b><br>------------------------------<br>1. Laskar Pelangi<br>   0412/PUS/2024<br>------------------------------<br>Petugas: Rina Kartika</div><div style="display:flex;gap:8px;margin-top:10px">${btn('Cetak', 'p')}${btn('Unduh PDF')}</div>`)}</div>` }), n: ['Tombol utama mengembalikan petugas ke langkah 1 untuk antrean anggota berikutnya.', 'Pembatalan wajib disertai alasan dan tercatat di log. Transaksi tidak dihapus; statusnya menjadi "Batal" (PRD 7.2).', 'Format bukti untuk printer struk 58/80 mm dan kertas A6.'] },
+]);
+
+/* ---------- 06 Pengembalian ---------- */
+F('06', 'Pengembalian', 'Pindai satu eksemplar, lalu sistem menampilkan seluruh transaksinya. Pengembalian sebagian dalam satu transaksi didukung (PRD 5.9).', [
+  { id: 'S-16', t: 'Proses pengembalian', h: 660, html: shell({ nav: 'Pengembalian', crumb: 'Transaksi', title: 'Pengembalian', body: `
+    <div class="scan"><b>BUKU</b>0413/PUS/2024 <span style="margin-left:auto" class="sm">Pindai eksemplar atau cari no. transaksi / nama anggota ${mk(1)}</span></div>
+    <div class="side">${card('PJ-26-0898 · Andi Pratama (8A)', tb([`Kembali ${mk(2)}`, 'No. induk', 'Judul', 'Jatuh tempo', 'Terlambat', `Kondisi kembali ${mk(3)}`, 'Denda'], [
+      { _c: 'sel', v: [chk('', 1), '0413/PUS/2024', 'Laskar Pelangi', '30/11/2026', `<span style="color:var(--bd)" class="b">2 hari</span>`, inp('Baik', 'sel'), 'Rp 1.000'] },
+      { _c: 'sel', v: [chk('', 1), '0761/PUS/2025', 'Sang Pemimpi', '30/11/2026', `<span style="color:var(--bd)" class="b">2 hari</span>`, inp('Rusak ringan', 'sel'), 'Rp 1.000'] },
+      [chk('', 0), '1102/PUS/2026', 'Atlas Indonesia', '30/11/2026', '<span class="mu">belum dikembalikan</span>', '—', '—'],
+    ], { foot: ['', '', '2 dari 3 buku', '', '', '', 'Rp 2.000'] }), { fl: 1, r: `<span class="sm mu">Dipinjam 23/11/2026</span>` })}
+    <div style="display:flex;flex-direction:column;gap:12px">${card('Pengembalian', `<div style="display:flex;flex-direction:column;gap:10px">${fld('Tanggal kembali', '02/12/2026')}${fld('Catatan', 'Sampul Sang Pemimpi sobek di sudut', { k: 'ta' })}
+      ${al('i', `Denda aktif: Rp 500/hari/buku. ${mk(4)}`)}</div>`)}
+      ${btn('Proses 2 buku', 'p lg blk')}</div></div>` }), n: ['Satu kolom pindai untuk semua cara mencari. Memindai eksemplar langsung memilih buku itu di transaksinya.', 'Centang hanya buku yang benar-benar dikembalikan. Sisanya tetap aktif dalam transaksi yang sama.', 'Kondisi selain "Baik" otomatis membuat catatan di riwayat kondisi dan mengubah status eksemplar (mis. Rusak berat → tidak dapat dipinjam).', 'Kolom denda hanya muncul jika denda diaktifkan di Pengaturan. Denda bersifat opsional (PRD 5.10).'] },
+  { id: 'S-17', t: 'Hasil & bukti pengembalian', h: 460, arrow: 'Proses', html: shell({ nav: 'Pengembalian', crumb: 'Transaksi', title: 'Pengembalian', body: `
+    <div class="scan"><b>BUKU</b>|<span style="margin-left:auto" class="sm">Siap untuk pengembalian berikutnya ${mk(1)}</span></div>
+    ${al('s', '<div><b>KB-26-0389 tersimpan.</b> 2 buku dikembalikan · terlambat 2 hari · denda Rp 2.000. Sisa 1 buku dalam PJ-26-0898 masih dipinjam.</div>')}
+    <div class="g2">${card('Ringkasan', `<dl class="kv"><dt>Anggota</dt><dd>Andi Pratama (8A)</dd><dt>Dikembalikan</dt><dd>Laskar Pelangi, Sang Pemimpi</dd><dt>Perubahan kondisi</dt><dd>Sang Pemimpi: Baik → Rusak ringan ${mk(2)}</dd></dl>`)}${card('Bukti', `<div style="display:flex;gap:8px">${btn('Cetak bukti pengembalian', 'p')}${btn('Unduh PDF')}</div>`)}</div>` }), n: ['Kolom pindai kembali kosong dan aktif agar antrean berikutnya cepat diproses.', 'Perubahan kondisi tercatat sebagai jejak inventaris.'] },
+]);
+
+/* ---------- 07 Keterlambatan, riwayat, hilang/rusak ---------- */
+F('07', 'Keterlambatan, riwayat & buku hilang/rusak', 'Daftar tindak lanjut dan riwayat lengkap. Data historis tidak pernah dihapus, hanya diberi status disertai alasan.', [
+  { id: 'S-18', t: 'Keterlambatan', h: 560, html: shell({ nav: 'Keterlambatan', crumb: 'Transaksi', title: 'Keterlambatan', acts: `${btn('Ekspor')}${btn('Cetak daftar', 'p')}`, body: `
+    <div class="fbar">${inp('Kelas: Semua', 'sel')}${inp('Jenis: Semua', 'sel')}${inp('Terlambat: > 0 hari', 'sel')}<span class="sm mu" style="margin-left:auto">17 transaksi · 21 buku ${mk(1)}</span></div>
+    ${card('', tb(['Anggota', 'Kelas', 'No. transaksi', 'Buku', 'Jatuh tempo', 'Terlambat', 'Denda', ''], [['Rafi Hidayat', '9A', 'PJ-26-0871', 'Bumi', '22/11/2026', '<b style="color:var(--bd)">10 hari</b>', 'Rp 5.000', btn('Proses kembali', 'sm') + mk(2)], ['Yoga Saputra', 'Lulus', 'PJ-26-0610', 'Atlas Dunia', '10/06/2026', '<b style="color:var(--bd)">175 hari</b>', 'Rp 50.000', btn('Tandai hilang', 'sm dg')], ['Nadia Putri', '7C', 'PJ-26-0899', 'Sains Seru', '30/11/2026', '<b style="color:var(--bd)">2 hari</b>', 'Rp 1.000', btn('Proses kembali', 'sm')]], { foot: ['', '', '', '', '', '', 'Rp 56.000', ''] }) + pg('Menampilkan 1–17 dari 17', 1), { fl: 1 })}` }), n: ['Diurutkan dari keterlambatan terlama. Bisa difilter per kelas untuk ditindaklanjuti wali kelas.', 'Aksi langsung dari daftar tanpa mencari transaksinya lagi.'], rule: 'Denda maksimum per buku dapat dibatasi di aturan (opsional).' },
+  { id: 'S-19', t: 'Catat buku hilang / rusak', h: 560, html: shell({ nav: 'Hilang / Rusak', crumb: 'Transaksi', title: 'Buku Hilang / Rusak', acts: btn('+ Catat', 'p'), body: card('', tb(['Tanggal', 'No. induk', 'Judul', 'Jenis', 'Anggota', 'Tindak lanjut', 'Status'], [['20/08/2026', '0233', 'Laskar Pelangi', pill('Hilang', 'bd'), 'Rafi H. (9A)', 'Ganti buku sama', pill('Selesai')], ['14/10/2026', '0414', 'Laskar Pelangi', pill('Rusak ringan', 'wr'), '—', 'Perbaikan internal', pill('Proses', 'in')]]), { fl: 1 }), over: dialog('Catat buku hilang / rusak', `${fld('Eksemplar', '0610/PUS/2022 — Atlas Dunia (dipinjam Yoga S.)', { k: 'sel' })}<div class="g2">${fld('Jenis', 'Hilang', { k: 'sel' })}${fld('Tanggal', '02/12/2026')}</div>${fld('Alasan / kronologi', 'Anggota sudah lulus, buku tidak dikembalikan', { req: 1, k: 'ta', m: 1 })}<div class="g2">${fld('Tindak lanjut', 'Ganti buku sama', { k: 'sel', m: 2 })}${fld('Tenggat', '31/12/2026')}</div>${fld('Lampiran foto / surat', '', { ph: 'Pilih file (opsional, maks. 5 MB)' })}`, `${btn('Batal')}${btn('Simpan', 'p')}`, 520) }), n: ['Alasan wajib diisi agar jejak pemeriksaan lengkap.', 'Pilihan tindak lanjut: ganti buku sama, ganti buku setara, ganti uang, dibebaskan, atau perbaikan. Daftar pilihan bisa diatur sekolah.'], rule: 'Status eksemplar berubah menjadi Hilang/Rusak dan pinjaman terkait ditutup dengan status yang sama.' },
+  { id: 'S-20', t: 'Riwayat transaksi & pembatalan', h: 560, html: shell({ nav: 'Riwayat Transaksi', crumb: 'Transaksi', title: 'Riwayat Transaksi', acts: btn('Ekspor'), body: `
+    <div class="fbar">${inp('Cari no. transaksi / anggota / buku…', 'ph')}${inp('01/11/2026 – 02/12/2026')}${inp('Jenis: Semua', 'sel')}${inp('Status: Semua', 'sel')}</div>
+    ${card('', tb(['No.', 'Jenis', 'Tanggal', 'Anggota', 'Buku', 'Petugas', 'Status'], [['PJ-26-0913', 'Pinjam', '02/12 09.12', 'Andi Pratama (8A)', '1', 'Rina K.', pill('Aktif', 'in')], ['KB-26-0389', 'Kembali', '02/12 08.40', 'Andi Pratama (8A)', '2', 'Rina K.', pill('Selesai')], ['PJ-26-0911', 'Pinjam', '01/12 13.05', 'Siti Aminah (7B)', '1', 'Budi S.', pill('Batal', 'nt') + '<div class="sm mu">Salah anggota — Budi S.</div>']]) + pg('Menampilkan 1–20 dari 486'), { fl: 1 })}`, over: dialog('Batalkan PJ-26-0913?', `<p style="margin:0">Status 1 eksemplar dikembalikan menjadi <b>Tersedia</b>. Transaksi tetap tersimpan dengan status <b>Batal</b>.</p>${fld('Alasan pembatalan', 'Salah memilih anggota', { req: 1, k: 'ta foc', m: 1 })}`, `${btn('Tutup')}${btn('Batalkan transaksi', 'd')}`) }), n: ['Aksi berisiko memakai tombol merah, wajib disertai alasan, dan tercatat di LOG_AKTIVITAS.'] },
+]);
+
+/* ---------- 08 Kunjungan ---------- */
+F('08', 'Kunjungan perpustakaan', 'Layar pencatatan cepat yang bisa dibiarkan terbuka di meja depan, ditambah rekap per periode (PRD 5.11).', [
+  { id: 'S-21', t: 'Catat kunjungan', h: 600, html: shell({ nav: 'Kunjungan', crumb: 'Kunjungan', title: 'Catat kunjungan', acts: `${btn('Mode layar penuh')}${mk(1)}${btn('Rekap')}`, body: `
+    <div class="side"><div style="display:flex;flex-direction:column;gap:10px">
+      <div class="scan"><b>ANGGOTA</b>|<span style="margin-left:auto" class="sm">Pindai kartu atau ketik nama / NIS</span></div>
+      <div class="fbar"><span class="sm b">Tujuan:</span>${['Membaca', 'Meminjam', 'Belajar', 'Kegiatan', 'Lainnya'].map((t, i) => `<span class="btn sm ${i === 0 ? 'p' : ''}">${t}</span>`).join('')}${mk(2)}</div>
+      ${al('w', `<div><b>Siti Aminah (7B)</b> sudah tercatat 10 menit lalu. Kunjungan tidak dicatat dua kali. ${mk(3)}</div>`)}
+      ${card('Hari ini · 46 kunjungan', tb(['Jam', 'Nama', 'Kelas', 'Tujuan'], [['09.24', 'Siti Aminah', '7B', 'Membaca'], ['09.20', 'Andi Pratama', '8A', 'Meminjam'], ['09.18', 'Dewi Lestari, S.Pd.', 'Guru', 'Kegiatan'], ['09.05', 'Kelas 7C (32 siswa)', '7C', 'Kegiatan']]), { fl: 1 })}
+    </div><div style="display:flex;flex-direction:column;gap:12px">${card('Hari ini', `<div class="b num" style="font-size:34px">46</div><div class="sm mu">pengunjung · puncak 09.00–10.00</div><hr style="border:0;border-top:1px solid var(--ln);margin:10px 0">${hbar('Membaca', 60, 'var(--blue)', '24')}${hbar('Meminjam', 35, 'var(--teal)', '14')}${hbar('Belajar', 15, '#7c8db5', '6')}${hbar('Kegiatan', 5, '#b4bfd4', '2')}`)}
+    ${card('Kunjungan rombongan', `<p class="sm mu" style="margin:0 0 8px">Catat satu kelas sekaligus untuk kegiatan literasi.</p>${btn('+ Kunjungan kelas')}`)}</div></div>` }), n: ['Mode layar penuh untuk komputer atau tablet di meja depan. Menu disembunyikan dan hanya kolom pindai yang tampil.', 'Tujuan terakhir yang dipilih tetap terpilih untuk pengunjung berikutnya.', 'Pencegahan pencatatan ganda dalam jeda yang diatur (default 30 menit).'] },
+  { id: 'S-22', t: 'Rekap kunjungan', h: 560, html: shell({ nav: 'Kunjungan', crumb: 'Kunjungan', title: 'Rekap kunjungan', acts: `${btn('Ekspor Excel')}${btn('Cetak', 'p')}`, body: `
+    <div class="fbar">${tabs(['Harian', 'Bulanan', 'Semester', 'Tahunan'], 1)}${inp('TP 2026/2027', 'sel')}</div>
+    <div class="side">${card('Kunjungan per bulan', bars([['Jul', 60], ['Agu', 92], ['Sep', 101], ['Okt', 88], ['Nov', 96], ['Des', 18]]))}
+    ${card('Per kelas · Nov 2026', tb(['Kelas', 'Kunjungan', '%'], [['7A', '84', '13%'], ['7B', '77', '12%'], ['8A', '102', '16%'], ['9A', '51', '8%'], ['Guru', '42', '7%']]), { fl: 1 })}</div>` }), n: [] },
+]);
+
+/* ---------- 09 Inventaris ---------- */
+F('09', 'Inventaris & pengadaan', 'Pengadaan → penerimaan → eksemplar baru, ditambah stock opname dan usulan penghapusan. Dokumen dari aplikasi bersifat pendukung, bukan pengganti dokumen resmi (PRD 5.12–5.14).', [
+  { id: 'S-23', t: 'Pengadaan buku', h: 640, html: shell({ nav: 'Pengadaan', crumb: 'Inventaris', title: 'Pengadaan PG-26-005', acts: `${btn('Simpan draf')}${btn('Simpan', 'p')}`, body: `
+    ${al('i', `Catatan pengadaan membantu rekap inventaris dan <b>tidak menggantikan</b> faktur, kuitansi, atau kontrak. ${mk(1)}`)}
+    <div class="g4">${fld('No. pengadaan', 'PG-26-005', { k: 'ro' })}${fld('Tanggal', '02/12/2026', { req: 1 })}${fld('Sumber dana', 'BOSP 2026', { k: 'sel', req: 1 })}${fld('Penyedia / pemberi', 'CV Pustaka Ilmu')}</div>
+    ${card('Daftar buku', tb(['Judul', 'Status katalog', 'Jumlah', 'Harga satuan', 'Subtotal', ''], [['Laskar Pelangi', pill('Sudah ada', 'ok'), '2', 'Rp 89.000', 'Rp 178.000', '✕'], ['Ensiklopedia Tumbuhan Obat', pill('Judul baru', 'in') + mk(2), '1', 'Rp 245.000', 'Rp 245.000', '✕'], ['Matematika SMP Kelas IX', pill('Sudah ada', 'ok'), '30', 'Rp 62.000', 'Rp 1.860.000', '✕']], { foot: ['3 judul', '', '33', '', 'Rp 2.283.000', ''] }) + `<div style="padding:8px 12px">${btn('+ Tambah baris', 'g sm')}</div>`, { fl: 1 })}
+    <div class="g2">${fld('Referensi dokumen', 'Faktur No. 118/CV-PI/XII/2026', { h: 'Opsional — nomor faktur/kuitansi/SPK' })}${fld('Catatan', '', { ph: 'Opsional' })}</div>` }), n: ['Penanda bahwa pencatatan ini bukan dokumen resmi pengadaan (PRD 5.12).', 'Judul yang belum ada di katalog dibuat sebagai buku baru saat penerimaan.'] },
+  { id: 'S-24', t: 'Penerimaan buku', h: 600, html: shell({ nav: 'Penerimaan', crumb: 'Inventaris › PG-26-005', title: 'Penerimaan buku', acts: `${btn('Batal')}${btn('Terima & buat 31 eksemplar', 'p')}${mk(1)}`, body: `
+    <div class="g4">${fld('No. berita acara', 'BA-012/PERPUS/XII/2026', { h: 'Opsional' })}${fld('Tanggal terima', '05/12/2026', { req: 1 })}${fld('Pihak penyerah', 'CV Pustaka Ilmu')}${fld('Pihak penerima', 'Rina Kartika')}</div>
+    ${card('Pemeriksaan barang', tb(['Judul', 'Dipesan', 'Diterima', 'Kondisi', 'No. induk dibuat'], [['Laskar Pelangi', '2', inp('2'), inp('Baik', 'sel'), '1191–1192'], { _c: 'er', v: ['Ensiklopedia Tumbuhan Obat', '1', inp('0', 'err'), inp('—', 'sel'), `<span style="color:var(--bd)">Kurang 1 ${mk(2)}</span>`] }, ['Matematika SMP Kelas IX', '30', inp('29'), inp('Baik', 'sel'), '1193–1221']]), { fl: 1 })}
+    <div class="g2">${card('Lampiran', `<div class="drop">Seret foto barang / scan berita acara ke sini<br><span class="sm">JPG, PNG, PDF · maks. 5 MB · disimpan privat di Drive sekolah</span></div>`)}${al('w', '<div>Jumlah diterima kurang dari dipesan pada 2 judul. Pengadaan tetap berstatus <b>Diterima sebagian</b> dan bisa dilengkapi kemudian.</div>')}</div>` }), n: ['Penerimaan langsung membuat eksemplar dengan nomor induk berurutan, sumber, harga, dan tanggal perolehan dari pengadaan.', 'Selisih dipesan–diterima tetap tercatat dan dapat dilengkapi pada penerimaan berikutnya.'] },
+  { id: 'S-25', t: 'Stock opname — pemeriksaan fisik', h: 640, html: shell({ nav: 'Stock Opname', crumb: 'Inventaris', title: 'Stock Opname Semester Ganjil 2026', acts: `${btn('Jeda')}${btn('Selesaikan pemeriksaan', 'p')}`, body: `
+    <div class="cd"><div class="cd-b" style="display:flex;gap:18px;align-items:center"><div style="flex:1"><div class="sm mu" style="margin-bottom:6px">Progres · 2.703 dari 4.360 eksemplar diperiksa ${mk(1)}</div><div class="prog"><i style="width:62%"></i></div></div>${[['Sesuai', '2.641', 'ok'], ['Rusak', '37', 'wr'], ['Tidak ditemukan', '19', 'bd'], ['Perlu verifikasi', '6', 'in']].map(([a, b, c]) => `<div style="text-align:center"><div class="b num" style="font-size:18px">${b}</div>${pill(a, c)}</div>`).join('')}</div></div>
+    <div class="side"><div style="display:flex;flex-direction:column;gap:10px"><div class="scan"><b>RAK A-03</b>|<span style="margin-left:auto" class="sm">Pindai eksemplar di rak ini ${mk(2)}</span></div>
+      ${card('Rak A-03 · 48 eksemplar', tb(['No. induk', 'Judul', 'Status sistem', 'Hasil'], [['0412/PUS/2024', 'Laskar Pelangi', 'Tersedia', pill('Sesuai')], ['0413/PUS/2024', 'Laskar Pelangi', 'Dipinjam', pill('Dipinjam — dilewati', 'nt')], ['0414/PUS/2024', 'Laskar Pelangi', 'Tersedia', inp('Rusak', 'sel')], ['0897/PUS/2025', 'Laskar Pelangi', 'Tersedia', '<span class="mu">belum dipindai</span>']]), { fl: 1 })}</div>
+    ${card('Per rak', `${hbar('A-01', 100, 'var(--ok)', '52/52')}${hbar('A-02', 100, 'var(--ok)', '61/61')}${hbar('A-03', 40, 'var(--blue)', '19/48')}${hbar('B-01', 0, 'var(--blue)', '0/70')}<p class="sm mu" style="margin:8px 0 0">Beberapa petugas dapat memeriksa rak berbeda secara bersamaan. ${mk(3)}</p>`)}</div>` }), n: ['Daftar diperiksa diambil dari catatan sistem saat sesi dibuat. Progres tersimpan otomatis.', 'Memindai sebuah eksemplar menandainya "Sesuai". Hasil lain dipilih manual.', 'Setiap hasil menyimpan nama petugas pemeriksa dan waktu pemeriksaan.'] },
+  { id: 'S-26', t: 'Laporan selisih & penyesuaian', h: 600, arrow: 'Selesaikan pemeriksaan', html: shell({ nav: 'Stock Opname', crumb: 'Inventaris › Stock Opname', title: 'Selisih hasil pemeriksaan', acts: `${btn('Cetak laporan selisih')}${btn('Terapkan penyesuaian (3)', 'p')}`, body: `
+    ${card('', tb(['', 'No. induk', 'Judul', 'Status sistem', 'Hasil fisik', 'Penyesuaian', 'Alasan'], [{ _c: 'sel', v: [chk('', 1), '0233/PUS/2021', 'Kamus Saku Inggris', 'Tersedia', pill('Tidak ditemukan', 'bd'), '→ Hilang', inp('Tidak ditemukan saat opname 2 kali', '')] }, { _c: 'sel', v: [chk('', 1), '0414/PUS/2024', 'Laskar Pelangi', 'Tersedia', pill('Rusak', 'wr'), '→ Rusak ringan', inp('Halaman 40–48 lepas')] }, { _c: 'sel', v: [chk('', 1), '0551/PUS/2022', 'Atlas Dunia', 'Tersedia', pill('Rusak', 'wr'), '→ Rusak berat', inp('Basah, tidak terbaca')] }, [chk('', 0), '1009/PUS/2025', 'Sains Seru', 'Tersedia', pill('Perlu verifikasi', 'in'), '—', '<span class="mu">Ditunda</span>']]), { fl: 1, r: mk(1) })}`, over: dialog('Terapkan 3 penyesuaian?', `<p style="margin:0">Status 3 eksemplar akan berubah sesuai tabel. Perubahan ini tercatat di log aktivitas dan riwayat kondisi, dan <b>tidak dapat dibatalkan otomatis</b>.</p>${chk('Saya sudah memeriksa ulang data di atas', 1)}${mk(2)}`, `${btn('Batal')}${btn('Terapkan penyesuaian', 'p')}`) }), n: ['Hanya baris yang dicentang dan memiliki alasan yang bisa diterapkan (PRD 5.13).', 'Konfirmasi dua langkah untuk aksi yang mengubah inventaris.'] },
+  { id: 'S-27', t: 'Usulan penghapusan', h: 520, html: shell({ nav: 'Usulan Penghapusan', crumb: 'Inventaris', title: 'Usulan Penghapusan', acts: `${btn('Cetak daftar usulan')}${btn('+ Usulkan', 'p')}`, body: `
+    ${al('i', `Aplikasi hanya mencatat usulan. Penghapusan final mengikuti persetujuan dan prosedur resmi sekolah/instansi. ${mk(1)}`)}
+    ${card('', tb(['Tanggal usul', 'No. induk', 'Judul', 'Alasan', 'Status', 'Dok. persetujuan'], [['05/12/2026', '0551', 'Atlas Dunia', 'Rusak berat', pill('Diusulkan', 'wr'), '—'], ['10/06/2026', '0102', 'IPA Terpadu VII (KTSP)', 'Kurikulum lama', pill('Disetujui', 'ok'), 'SK-07/2026'], ['10/06/2026', '0103', 'IPA Terpadu VII (KTSP)', 'Kurikulum lama', pill('Dihapus', 'nt'), 'SK-07/2026 · BA-03']]), { fl: 1, r: tabs(['Semua', 'Diusulkan', 'Disetujui', 'Dihapus']) })}` }), n: ['Status "Dihapus" hanya bisa dipilih setelah nomor dokumen persetujuan diisi (PRD 5.14).'] },
+]);
+
+/* ---------- 10 Program & kegiatan ---------- */
+F('10', 'Program kerja, kegiatan literasi & evaluasi', 'Administrasi perpustakaan untuk akreditasi dan laporan tahunan (PRD 5.15–5.17).', [
+  { id: 'S-28', t: 'Program kerja', h: 560, html: shell({ nav: 'Program Kerja', crumb: 'Program & Kegiatan', title: 'Program Kerja 2026/2027', acts: btn('+ Program', 'p'), body: card('', tb(['Program', 'Jangka', 'Periode', 'Penanggung jawab', 'Target', `Realisasi ${mk(1)}`, 'Status'], [['Gerakan Literasi 15 Menit', 'Pendek', 'Jul–Des 2026', 'Rina K.', '90% kelas', '<div class="prog" style="width:90px"><i style="width:78%"></i></div><span class="sm">78%</span>', pill('Berjalan', 'in')], ['Pengadaan buku nonteks', 'Pendek', 'Okt–Des 2026', 'Budi S.', '150 judul', '<div class="prog" style="width:90px"><i style="width:22%"></i></div><span class="sm">33 judul</span>', pill('Berjalan', 'in')], ['Pojok baca tiap kelas', 'Panjang', '2026–2028', 'Rina K.', '18 kelas', '<div class="prog" style="width:90px"><i style="width:33%"></i></div><span class="sm">6 kelas</span>', pill('Berjalan', 'in')], ['Stock opname semester', 'Pendek', 'Des 2026', 'Tim', '100%', '<div class="prog" style="width:90px"><i style="width:62%"></i></div><span class="sm">62%</span>', pill('Berjalan', 'in')]]), { fl: 1 }) }), n: ['Realisasi diambil otomatis bila indikatornya terhubung ke data (mis. jumlah judul dari pengadaan), atau diisi manual.'] },
+  { id: 'S-29', t: 'Kegiatan literasi & dokumentasi', h: 680, html: shell({ nav: 'Kegiatan Literasi', crumb: 'Program & Kegiatan', title: 'Lomba Resensi Buku Tingkat Sekolah', acts: `${btn('Cetak laporan kegiatan')}${btn('Simpan', 'p')}`, body: `
+    <div class="side">${card('Data kegiatan', `<div class="g3">${fld('Nama kegiatan', 'Lomba Resensi Buku Tingkat Sekolah', { c: 's2', req: 1 })}${fld('Jenis', 'Lomba literasi', { k: 'sel', m: 1 })}${fld('Tanggal', '18/11/2026')}${fld('Lokasi', 'Perpustakaan & aula')}${fld('Program terkait', 'Gerakan Literasi 15 Menit', { k: 'sel' })}${fld('Sasaran', 'Siswa kelas 7–9')}${fld('Jumlah peserta', '64')}<span></span>${fld('Hasil kegiatan', '64 resensi masuk; 3 juara per jenjang', { c: 's3', k: 'ta' })}${fld('Kendala', 'Waktu penjurian terbatas', { k: 'ta' })}${fld('Tindak lanjut', 'Resensi terbaik dipajang di mading', { c: 's2', k: 'ta' })}</div>`)}
+    ${card(`Dokumentasi ${mk(2)}`, `<div class="thumbs" style="flex-wrap:wrap"><i></i><i></i><i></i><i></i></div><div class="drop" style="margin-top:10px">+ Tambah foto / dokumen</div><p class="sm mu" style="margin:8px 0 0">4 file · disimpan privat di folder Drive sekolah.</p>`)}</div>` }), n: ['Jenis kegiatan dapat diatur sekolah: membaca bersama, kunjungan, pojok baca, lomba, dan lainnya.', 'File disimpan di Drive milik sekolah dan hanya bisa dibuka lewat aplikasi oleh petugas yang login.'] },
+  { id: 'S-30', t: 'Evaluasi & tindak lanjut', h: 520, html: shell({ nav: 'Evaluasi', crumb: 'Program & Kegiatan', title: 'Evaluasi Semester Ganjil 2026/2027', acts: btn('Simpan', 'p'), body: card('', tb(['Program / indikator', 'Target', 'Realisasi', 'Capaian', 'Kendala', 'Rekomendasi', 'PJ · tenggat'], [['Literasi 15 menit · kelas aktif', '18 kelas', '14 kelas', pill('78%', 'wr'), 'Jadwal bentrok ujian', 'Geser ke jam ke-0', 'Rina · Jan 2027'], ['Rata-rata peminjaman / siswa', '4 buku', '4,6 buku', pill('115%', 'ok'), '—', 'Pertahankan', '—'], ['Kunjungan / bulan', '500', '612', pill('122%', 'ok'), '—', '—', '—']]), { fl: 1, r: `<span class="sm mu">Angka realisasi diambil dari data; narasi diisi petugas ${mk(1)}</span>` }) }), n: ['Sistem tidak membuat narasi capaian sendiri. Kolom teks diisi petugas (PRD 6.5).'] },
+]);
+
+/* ---------- 11 Sarana & tenaga ---------- */
+F('11', 'Sarana-prasarana, tenaga & kerja sama', 'Data pendukung profil perpustakaan dan akreditasi. Data ini tidak menggantikan inventaris aset resmi sekolah (PRD 5.18–5.20).', [
+  { id: 'S-31', t: 'Sarana-prasarana', h: 480, html: shell({ nav: 'Sarana-Prasarana', crumb: 'Sarana & Tenaga', title: 'Sarana-Prasarana', acts: btn('+ Tambah', 'p'), body: card('', tb(['Fasilitas', 'Kategori', 'Jumlah', 'Kondisi', 'Lokasi', 'Tahun'], [['Rak buku besi 5 susun', 'Perabot', '18', pill('Baik'), 'Ruang koleksi', '2019'], ['Meja baca', 'Perabot', '12', pill('Baik'), 'Ruang baca', '2021'], ['Komputer katalog', 'TIK', '2', pill('Rusak ringan', 'wr'), 'Meja layanan', '2018'], ['Pemindai barcode', 'TIK', '1', pill('Baik'), 'Meja layanan', '2026']]), { fl: 1 }) }), n: [] },
+  { id: 'S-32', t: 'Petugas, pelatihan & kerja sama', h: 520, html: shell({ nav: 'Petugas & Pelatihan', crumb: 'Sarana & Tenaga', title: 'Petugas & Pelatihan', acts: btn('+ Pelatihan', 'p'), body: `
+    <div class="side">${card('Tenaga perpustakaan', tb(['Nama', 'Jabatan', 'Status', 'Kualifikasi', `Akun ${mk(1)}`], [['Rina Kartika, S.Pd.', 'Kepala perpustakaan', 'Tugas tambahan', 'S1 Pend. B. Indonesia', pill('admin', 'in')], ['Budi Santoso', 'Tenaga perpustakaan', 'Honorer', 'D2 Perpustakaan', pill('petugas', 'in')]]), { fl: 1 })}
+    ${card('Pelatihan terbaru', `<div class="sm" style="display:flex;flex-direction:column;gap:8px"><div><b>Bimtek Pengelolaan Perpustakaan Sekolah</b><div class="mu">Rina K. · Perpusnas · 12/09/2026 · sertifikat ✓</div></div><div><b>Klasifikasi DDC Dasar</b><div class="mu">Budi S. · Dinas Pendidikan · 03/05/2026</div></div></div>`)}</div>
+    ${card('Kerja sama', tb(['Mitra', 'Bentuk', 'Periode', 'Hasil'], [['Perpustakaan Daerah Kab. Contoh', 'Layanan perpustakaan keliling', '2026–2027', '2× kunjungan / semester'], ['Komunitas Baca Pelangi', 'Narasumber kegiatan', 'Nov 2026', 'Workshop menulis resensi']]), { fl: 1 })}` }), n: ['Data tenaga perpustakaan dapat dihubungkan ke akun login (opsional), tetapi keduanya tetap data yang terpisah.'] },
+]);
+
+/* ---------- 12 Laporan ---------- */
+F('12', 'Pusat laporan & dokumen pemeriksaan', 'Semua laporan PRD bagian 6 dikelompokkan menurut kebutuhan. Setiap laporan bisa difilter, dipratinjau, dicetak, dan diekspor.', [
+  { id: 'S-33', t: 'Pusat laporan', h: 620, html: shell({ nav: 'Pusat Laporan', crumb: 'Laporan', title: 'Pusat Laporan', body: `
+    <div class="side-l">${card('Jenis laporan', `<div class="sm" style="display:flex;flex-direction:column;gap:2px">${['<b class="mu" style="font-size:10px;letter-spacing:.06em">INVENTARIS & KOLEKSI</b>', '<span style="background:var(--blue-soft);color:var(--blue);padding:4px 6px;border-radius:4px;font-weight:600">Buku Induk Perpustakaan</span>', 'Daftar Inventaris Eksemplar', 'Rekap Koleksi per Kategori', 'Laporan Pengadaan & Penerimaan', 'Laporan Stock Opname & Selisih', 'Daftar Rusak / Hilang', '<b class="mu" style="font-size:10px;letter-spacing:.06em;margin-top:8px">PELAYANAN</b>', 'Peminjaman & Pengembalian', 'Keterlambatan', 'Rekap per Kelas / Jenis Anggota', 'Buku Paling Sering Dipinjam', 'Statistik Kunjungan', '<b class="mu" style="font-size:10px;letter-spacing:.06em;margin-top:8px">ADMINISTRASI & KEGIATAN</b>', 'Profil Perpustakaan', 'Program Kerja & Evaluasi', 'Rekap Kegiatan Literasi', '<b class="mu" style="font-size:10px;letter-spacing:.06em;margin-top:8px">TAHUNAN</b>', 'Laporan Tahunan Perpustakaan'].map((t) => `<span style="padding:4px 6px">${t}</span>`).join('')}</div>`)}
+    <div style="display:flex;flex-direction:column;gap:12px">${card('Buku Induk Perpustakaan', `<p class="sm mu" style="margin:0 0 12px">Daftar seluruh eksemplar menurut nomor induk, lengkap dengan data bibliografi, sumber, dan tanggal perolehan.</p><div class="g4">${fld('Periode perolehan', '01/01/2024 – 31/12/2026', { c: 's2' })}${fld('Kategori', 'Semua', { k: 'sel' })}${fld('Status', 'Semua kecuali dihapus', { k: 'sel' })}</div>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center">${btn('Pratinjau', 'p')}${btn('Unduh PDF')}${btn('Unduh Excel')}${mk(1)}<span style="margin-left:auto" class="sm">${chk('Simpan ke arsip saat diunduh', 1)}${mk(2)}</span></div>`)}
+    ${card('Pengaturan cetak yang dipakai', `<dl class="kv sm"><dt>Kop</dt><dd>Logo + nama sekolah + alamat (Pengaturan › Cetak)</dd><dt>Penanda tangan</dt><dd>Kepala Perpustakaan & Kepala Sekolah</dd><dt>Nomor dokumen</dt><dd>Otomatis: 421.9/PERPUS/{no}/{tahun}</dd></dl>`)}</div></div>` }), n: ['PDF untuk dokumen siap cetak; Excel/CSV untuk diolah lebih lanjut.', 'Laporan yang diarsipkan menyimpan salinan (snapshot), sehingga isinya tidak berubah walaupun data transaksi berikutnya berubah (PRD 6.7).'] },
+  { id: 'S-34', t: 'Pratinjau cetak (A4)', h: 760, arrow: 'Pratinjau', html: shell({ nav: 'Pusat Laporan', crumb: 'Laporan › Buku Induk', title: 'Pratinjau cetak', acts: `${btn('← Ubah filter')}${btn('Unduh Excel')}${btn('Cetak / PDF', 'p')}`, body: `<div style="background:#d9dee7;padding:18px;border-radius:6px"><div class="paper">
+    <div class="kop"><i></i><div><b style="font-size:13px">PEMERINTAH KABUPATEN CONTOH · DINAS PENDIDIKAN</b><br><b style="font-size:15px">SMP NEGERI 2 CONTOH</b><br>Jl. Pendidikan No. 2, Kec. Contoh · NPSN 20212345</div></div>
+    <h3>Buku Induk Perpustakaan</h3><div style="text-align:center;margin-bottom:10px">Periode perolehan 01/01/2024 – 31/12/2026 · No. 421.9/PERPUS/014/2026 ${mk(1)}</div>
+    ${tb(['No', 'No. induk', 'Tgl perolehan', 'Judul', 'Pengarang', 'Penerbit', 'Thn', 'Sumber', 'Harga'], [['1', '0412/PUS/2024', '12/01/2024', 'Laskar Pelangi', 'Andrea Hirata', 'Bentang', '2005', 'BOSP', 'Rp 89.000'], ['2', '0413/PUS/2024', '12/01/2024', 'Laskar Pelangi', 'Andrea Hirata', 'Bentang', '2005', 'BOSP', 'Rp 89.000'], ['3', '0414/PUS/2024', '12/01/2024', 'Laskar Pelangi', 'Andrea Hirata', 'Bentang', '2005', 'BOSP', 'Rp 89.000'], ['…', '…', '…', '…', '…', '…', '…', '…', '…']], { foot: ['', 'Jumlah', '', '1.874 eksemplar', '', '', '', '', 'Rp 148.320.000'] })}
+    <div class="ttd"><div>Mengetahui,<br>Kepala SMP Negeri 2 Contoh<div></div><b><u>Drs. Hendra Wijaya, M.Pd.</u></b><br>NIP 19700101 199512 1 001</div><div>Contoh, 2 Desember 2026<br>Kepala Perpustakaan<div></div><b><u>Rina Kartika, S.Pd.</u></b><br>NIP 19850505 201001 2 003</div></div>
+    <div class="foot"><span>Dokumen ini adalah rekap dari aplikasi Pustaka Sekolah dan bukan pengganti dokumen sumber resmi (faktur, kuitansi, berita acara, dokumen pengadaan). ${mk(2)}</span><span>Dicetak 02/12/2026 09.40 · Rina K. · hlm 1/38</span></div>
+  </div></div>` }), n: ['Kop, judul, periode, nomor dokumen, tanggal cetak, total, dan kolom tanda tangan sesuai PRD 6.6.', 'Label sumber data dan disclaimer selalu tercetak di setiap halaman.'] },
+  { id: 'S-35', t: 'Laporan tahunan', h: 620, html: shell({ nav: 'Pusat Laporan', crumb: 'Laporan', title: 'Laporan Tahunan 2026/2027', acts: `${btn('Pratinjau')}${btn('Simpan & arsipkan', 'p')}`, body: `
+    <div class="side">${card(`Angka otomatis ${mk(1)}`, tb(['Indikator', 'Nilai', 'Sumber'], [['Koleksi awal periode', '4.112 eks.', 'EKSEMPLAR'], ['Pengadaan / penerimaan', '+ 279 eks.', 'PENERIMAAN'], ['Rusak / hilang / dihapus', '− 31 eks.', 'KONDISI_BUKU'], ['Koleksi akhir periode', '4.360 eks.', 'EKSEMPLAR'], ['Anggota aktif', '812', 'ANGGOTA'], ['Peminjaman', '3.744', 'PEMINJAMAN'], ['Kunjungan', '6.981', 'KUNJUNGAN'], ['Kegiatan terlaksana', '14', 'KEGIATAN']]), { fl: 1 })}
+    ${card(`Narasi (diisi petugas) ${mk(2)}`, `<div style="display:flex;flex-direction:column;gap:10px">${fld('Ringkasan capaian', 'Peminjaman naik 18% dibanding tahun lalu, didorong program pojok baca kelas…', { k: 'ta' })}${fld('Kendala', '', { k: 'ta', ph: 'Tuliskan kendala utama…' })}${fld('Rencana tindak lanjut', '', { k: 'ta', ph: '…' })}</div>`)}</div>` }), n: ['Angka ditarik dari database dan tidak bisa diedit. Setiap angka menunjukkan sheet sumbernya agar dapat ditelusuri (prinsip 6).', 'Bagian narasi kosong secara default. Sistem tidak membuat klaim capaian sendiri.'] },
+  { id: 'S-36', t: 'Arsip laporan', h: 460, html: shell({ nav: 'Arsip Laporan', crumb: 'Laporan', title: 'Arsip Laporan', body: card('', tb(['Dibuat', 'Jenis', 'Periode', 'No. dokumen', 'Oleh', ''], [['02/12/2026 09.40', 'Buku Induk Perpustakaan', '2024–2026', '421.9/PERPUS/014/2026', 'Rina K.', btn('Buka PDF', 'sm')], ['30/06/2026 14.02', 'Laporan Stock Opname', 'Sem. Genap 2025/26', '421.9/PERPUS/009/2026', 'Budi S.', btn('Buka PDF', 'sm')], ['15/06/2026 10.11', 'Laporan Tahunan', '2025/2026', '421.9/PERPUS/008/2026', 'Rina K.', btn('Buka PDF', 'sm')]]), { fl: 1 }) }), n: [] },
+]);
+
+/* ---------- 13 Pengaturan ---------- */
+F('13', 'Pengaturan', 'Profil, aturan, akun petugas, backup, dan log aktivitas. Halaman Profil, Akun, dan Kelola Pengguna sudah ada di fondasi dan akan diselaraskan ke gaya ini.', [
+  { id: 'S-37', t: 'Profil & aturan', h: 600, html: shell({ nav: 'Profil & Aturan', crumb: 'Pengaturan', title: 'Profil & Aturan', acts: btn('Simpan perubahan', 'p'), body: `
+    ${tabs(['Profil sekolah', 'Profil perpustakaan', 'Aturan peminjaman', 'Tahun pelajaran', 'Cetak'], 2)}
+    <div class="side">${card('Aturan peminjaman & kunjungan', `<div class="g2">${fld('Lama pinjam (hari)', '7')}${fld('Maks. buku per anggota (siswa)', '3', { m: 1 })}${fld('Maks. buku per anggota (guru)', '5')}${fld('Denda keterlambatan', 'Diterapkan', { k: 'sel' })}${fld('Denda per hari per buku', 'Rp 500')}${fld('Batas denda per buku', 'Rp 10.000', { h: 'Opsional' })}${fld('Jeda kunjungan ganda (menit)', '30')}</div>`)}
+    ${card('Pratinjau aturan', `<p class="sm" style="margin:0">Siswa boleh meminjam <b>3 buku</b> selama <b>7 hari</b>. Keterlambatan dikenai denda <b>Rp 500/hari/buku</b>, paling banyak Rp 10.000 per buku. ${mk(2)}</p>`)}</div>` }), n: ['Batas pinjaman bisa dibedakan per jenis anggota.', 'Kalimat ringkasan membantu petugas memeriksa ulang aturan sebelum disimpan.'] },
+  { id: 'S-38', t: 'Kelola pengguna', h: 560, html: shell({ nav: 'Kelola Pengguna', crumb: 'Pengaturan', title: 'Kelola Pengguna', acts: btn('+ Tambah akun', 'p'), body: card('', tb(['Nama', 'Username', 'Peran', 'Status', 'Login terakhir', ''], [['Rina Kartika <span class="pill nt">Anda</span>', 'rina.k', 'Admin', pill('Aktif'), '02/12/2026 07.02', ''], ['Budi Santoso', 'budi', 'Petugas', pill('Aktif') + ' ' + pill('Password sementara', 'wr'), '—', btn('Reset password', 'sm') + ' ' + btn('Nonaktifkan', 'sm dg')]]), { fl: 1 }), over: dialog('Password sementara', `<p style="margin:0">Berikan informasi ini kepada pemilik akun. Password <b>hanya ditampilkan sekali</b> dan wajib diganti saat login pertama. ${mk(1)}</p><dl class="kv"><dt>Username</dt><dd><b>budi</b></dd><dt>Password sementara</dt><dd><b style="font:700 16px ui-monospace,monospace;letter-spacing:.06em">cf2ETcAn58</b></dd></dl>`, btn('Sudah saya catat', 'p')) }), n: ['Password tidak pernah dikirim lewat email/WA oleh sistem dan tidak bisa dilihat lagi oleh siapa pun.'] },
+  { id: 'S-39', t: 'Backup & pemulihan', h: 520, html: shell({ nav: 'Backup & Pemulihan', crumb: 'Pengaturan', title: 'Backup & Pemulihan', acts: btn('Buat backup sekarang', 'p'), body: `
+    <div class="side">${card('Riwayat backup', tb(['Waktu', 'Jenis', 'Ukuran', 'Status', ''], [['01/12/2026 02.00', 'Otomatis mingguan', '2,4 MB', pill('Berhasil'), btn('Buka', 'sm')], ['24/11/2026 02.00', 'Otomatis mingguan', '2,3 MB', pill('Berhasil'), btn('Buka', 'sm')], ['20/11/2026 15.10', 'Manual', '2,3 MB', pill('Berhasil'), btn('Buka', 'sm')]]), { fl: 1 })}
+    ${card('Jadwal', `<div style="display:flex;flex-direction:column;gap:10px">${fld('Backup otomatis', 'Setiap Senin 02.00', { k: 'sel' })}${fld('Simpan', '12 backup terakhir', { k: 'sel' })}${al('i', `Pemulihan hanya dapat dilakukan pemilik spreadsheet melalui menu spreadsheet, mengikuti panduan yang sudah diuji. ${mk(1)}`)}</div>`)}</div>` }), n: ['Sesuai PRD 11: backup disimpan di folder Drive privat sekolah. Pemulihan sengaja tidak tersedia dari aplikasi web agar tidak terjadi penimpaan data tanpa sengaja.'] },
+  { id: 'S-40', t: 'Log aktivitas', h: 480, html: shell({ nav: 'Log Aktivitas', crumb: 'Pengaturan', title: 'Log Aktivitas', acts: btn('Ekspor'), body: `<div class="fbar">${inp('Pengguna: Semua', 'sel')}${inp('Aksi: Semua', 'sel')}${inp('01/11/2026 – 02/12/2026')}</div>${card('', tb(['Waktu', 'Pengguna', 'Aksi', 'Data', 'Keterangan'], [['02/12 09.12', 'rina.k', 'loans.create', 'PJ-26-0913', 'Peminjaman 1 buku untuk Andi Pratama'], ['02/12 08.40', 'rina.k', 'returns.process', 'KB-26-0389', '2 buku kembali; 1 kondisi berubah'], ['01/12 13.20', 'budi', 'loans.cancel', 'PJ-26-0911', 'Dibatalkan: salah anggota'], ['28/11 10.02', 'rina.k', 'settings.update', '—', 'Mengubah lamaPinjamHari, dendaAktif']]) + pg('Menampilkan 1–50 dari 2.318'), { fl: 1 })}` }), n: [] },
+]);
+
+/* ---------- 14 Ponsel ---------- */
+F('14', 'Tampilan ponsel', 'Pada layar di bawah 820 px, sidebar diganti menu bawah dengan lima tujuan utama. Tabel berubah menjadi daftar kartu. Semua fitur tetap tersedia lewat tab "Menu".', [
+  { phones: [
+    { id: 'P-01', t: 'Beranda', html: phone({ crumb: 'SMP Negeri 2 Contoh', title: 'Dashboard', nav: 'Beranda', body: `<div class="g2">${[['Dipinjam', '448'], ['Terlambat', '<span style="color:var(--bd)">17</span>'], ['Kunjungan', '46'], ['Tersedia', '3.912']].map(([a, b]) => `<div class="cd"><div class="cd-b"><div class="sm mu">${a}</div><div class="b num" style="font-size:19px">${b}</div></div></div>`).join('')}</div>
+      ${card('Jatuh tempo hari ini', `<div class="li"><span class="av">AP</span><div class="grow"><b>Andi Pratama</b><div class="sm mu">8A · 2 buku</div></div>${pill('Hari ini', 'wr')}</div><div class="li"><span class="av">RH</span><div class="grow"><b>Rafi Hidayat</b><div class="sm mu">9A · 1 buku</div></div>${pill('3 hari', 'bd')}</div>`, { fl: 1 })}
+      ${card('Peminjaman 6 bulan', bars(MONTHS.map(([a, b]) => [a, Math.round(b * .8)])))}` }), n: ['Kartu angka menggantikan baris KPI. Grafik disederhanakan menjadi satu seri.'] },
+    { id: 'P-02', t: 'Peminjaman', html: phone({ crumb: '← Transaksi', title: 'Peminjaman baru', nav: 'Pinjam', body: `${steps(['Anggota', 'Buku', 'Selesai'], 1)}
+      ${card('', `<div class="member"><span class="av">AP</span><div class="grow"><b>Andi Pratama</b><div class="sm mu">8A · NIS 2231 · sisa kuota 1</div></div></div>`)}
+      ${btn('▣ Pindai barcode dengan kamera', 't lg blk')}${inp('atau ketik nomor induk / judul', 'ph')}
+      ${card('1 buku', `<div class="li"><span class="cover"></span><div class="grow"><b class="ell">Laskar Pelangi</b><div class="sm mu">0412/PUS/2024 · A-03</div></div><span class="mu">✕</span></div>`, { fl: 1 })}
+      <div class="sm mu">Jatuh tempo: <b style="color:var(--tx)">Selasa, 09/12/2026</b></div>`, foot: btn('Simpan peminjaman', 'p lg blk') }), n: ['Kamera ponsel dipakai sebagai pemindai (pengembangan; PRD menyebut scan QR sebagai fitur lanjutan).', 'Tombol utama menempel di bawah layar agar mudah dijangkau ibu jari.'] },
+    { id: 'P-03', t: 'Pengembalian', html: phone({ crumb: '← Transaksi', title: 'Pengembalian', nav: 'Kembali', body: `${btn('▣ Pindai buku', 't lg blk')}
+      ${card('PJ-26-0898 · Andi Pratama', `<div class="li">${chk('', 1)}<div class="grow"><b class="ell">Laskar Pelangi</b><div class="sm" style="color:var(--bd)">terlambat 2 hari · Rp 1.000</div></div>${inp('Baik', 'sel')}</div><div class="li">${chk('', 1)}<div class="grow"><b class="ell">Sang Pemimpi</b><div class="sm" style="color:var(--bd)">terlambat 2 hari · Rp 1.000</div></div>${inp('Rusak', 'sel')}</div><div class="li">${chk('', 0)}<div class="grow"><b class="ell">Atlas Indonesia</b><div class="sm mu">belum dikembalikan</div></div></div>`, { fl: 1 })}`, foot: btn('Proses 2 buku · Rp 2.000', 'p lg blk') }), n: ['Tabel pengembalian menjadi daftar dengan kotak centang dan pilihan kondisi per buku.'] },
+    { id: 'P-04', t: 'Kunjungan', html: phone({ crumb: 'Kunjungan', title: 'Catat kunjungan', nav: 'Kunjungan', body: `${inp('Cari nama / NIS…', 'ph')}<div class="fbar">${['Membaca', 'Meminjam', 'Belajar', 'Kegiatan'].map((t, i) => `<span class="btn sm ${i === 0 ? 'p' : ''}">${t}</span>`).join('')}</div>
+      ${al('s', 'Andi Pratama (8A) tercatat · 09.20')}
+      ${card('Hari ini · 46', `<div class="li"><div class="grow"><b>Siti Aminah</b><div class="sm mu">7B · Membaca</div></div><span class="sm mu">09.24</span></div><div class="li"><div class="grow"><b>Andi Pratama</b><div class="sm mu">8A · Meminjam</div></div><span class="sm mu">09.20</span></div><div class="li"><div class="grow"><b>Dewi Lestari, S.Pd.</b><div class="sm mu">Guru · Kegiatan</div></div><span class="sm mu">09.18</span></div>`, { fl: 1 })}` }), n: [] },
+    { id: 'P-05', t: 'Menu lengkap', html: phone({ crumb: 'Rina Kartika · Admin', title: 'Menu', nav: 'Menu', body: NAV.filter((n) => n[1]).map(([g, items]) => `<div><div class="sm mu b" style="text-transform:uppercase;font-size:10px;letter-spacing:.06em;margin:4px 2px">${g}</div><div class="cd">${items.slice(0, 3).map((i) => `<div class="li"><span class="grow">${i}</span><span class="mu">›</span></div>`).join('')}</div></div>`).slice(0, 4).join('') }), n: ['Semua menu sidebar dikelompokkan di sini. Lima tujuan yang paling sering dipakai juga muncul di menu bawah.'] },
+  ] },
+]);
+
+/* ---------- 15 Super admin ---------- */
+const pusatShell = (o) => `<div class="app"><aside class="sb"><div class="logo"><i style="background:#0e9384"></i><div>Pusat Lisensi<small>Pustaka Sekolah</small></div></div>${['Lisensi sekolah', 'Akun pusat', 'Aktivitas', 'Akun saya'].map((t) => `<a class="${t === o.nav ? 'on' : ''}">${t}</a>`).join('')}</aside><div class="ct">
+  <div class="ut"><span class="sch">Panel penyedia aplikasi</span><span class="user"><span class="av" style="background:#0e9384">SA</span>Super Admin</span></div>
+  <div class="tp"><div><div class="crumb">${o.crumb || ''}</div><h1>${o.title}</h1></div><div class="acts">${o.acts || ''}</div></div><div class="mn">${o.body}</div></div></div>${o.over || ''}`;
+F('15', 'Panel super admin (Pusat Lisensi)', 'Khusus penyedia aplikasi, di alamat <code>/pusat/</code>. Panel memakai warna aksen hijau toska agar tidak tertukar dengan aplikasi sekolah. Pusat hanya melihat data lisensi, tidak melihat data perpustakaan.', [
+  { id: 'S-41', t: 'Daftar lisensi sekolah', h: 640, html: pusatShell({ nav: 'Lisensi sekolah', title: 'Lisensi sekolah', acts: btn('+ Buat lisensi', 't'), body: `
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr)">${[['Total lisensi', '128'], ['Aktif', '117'], ['Nonaktif / kedaluwarsa', '11'], ['Dipakai 7 hari terakhir', '109']].map(([a, b]) => `<div class="kpi"><small>${a}</small><div class="v">${b}</div></div>`).join('')}</div>
+    <div class="fbar">${inp('Cari kode, pemegang, sekolah, NPSN…', 'ph')}${inp('Status: Semua', 'sel')}${inp('Pemakaian: Semua', 'sel')}</div>
+    ${card('', tb(['Kode', 'Pemegang', 'Sekolah (terlapor)', 'Status', 'Berlaku', `Pemakaian ${mk(1)}`, ''], [
+      ['<b class="num">PSTK-87SE-6PFA-REBQ-L87J</b>', 'Bu Rina<div class="sm mu">0812-xxxx</div>', 'SMP Negeri 2 Contoh<div class="sm mu">NPSN 20212345</div>', pill('Aktif'), 'Tanpa batas', 'Terpasang · cek 02/12 09.40<div class="sm mu">v0.2.0 · 2 akun</div>', btn('Ubah', 'sm') + ' ' + btn('Nonaktifkan', 'sm dg')],
+      ['<b class="num">PSTK-LPCP-HZHC-44XF-5S84</b>', 'Pak Budi', 'SMA Negeri 3 Contoh', pill('Aktif'), '31/12/2027', '<span class="mu">Belum diaktifkan</span>', btn('Ubah', 'sm') + ' ' + btn('Nonaktifkan', 'sm dg')],
+      ['<b class="num">PSTK-Q2WD-9KMN-XX3R-7TBC</b>', 'Yayasan Al-Ikhlas', 'MI Al-Ikhlas<div class="sm mu">NPSN 60712345</div>', pill('Kedaluwarsa', 'wr'), '30/11/2026', `Terpasang · cek 01/12 08.00<div class="sm mu">v0.1.0 ${pill('versi lama', 'wr')} ${mk(2)}</div>`, btn('Perpanjang', 'sm t')],
+    ]) + pg('Menampilkan 1–20 dari 128'), { fl: 1 })}` }), n: ['Pemakaian dilaporkan sekolah setiap pengecekan lisensi: nama sekolah, NPSN, versi, dan jumlah akun. Data perpustakaan tidak dilaporkan.', 'Penanda versi lama membantu penyedia mengingatkan sekolah untuk memperbarui Code.gs.'] },
+  { id: 'S-42', t: 'Buat lisensi', h: 560, arrow: '+ Buat lisensi', html: pusatShell({ nav: 'Lisensi sekolah', title: 'Lisensi sekolah', body: `<div class="cd"><div class="cd-b" style="height:420px"></div></div>`, over: dialog('Lisensi dibuat', `<p style="margin:0">Kirimkan kode ini kepada <b>Pak Budi</b> bersama tautan salinan template. Kode dimasukkan saat menjalankan menu <i>Siapkan Database</i>. ${mk(1)}</p><div style="display:flex;gap:8px;align-items:center;background:#f7f8fb;border:1px solid var(--ln);border-radius:5px;padding:10px 12px"><b style="font:700 17px ui-monospace,monospace;letter-spacing:.05em;flex:1">PSTK-LPCP-HZHC-44XF-5S84</b>${btn('Salin', 'sm')}</div>${btn('Salin pesan untuk WhatsApp (kode + tautan template + panduan)', 'blk')}${mk(2)}`, btn('Selesai', 't'), 500) }), n: ['Satu kode untuk satu spreadsheet. Jika sekolah pindah akun, gunakan "Lepas ikatan".', 'Pesan siap kirim berisi kode, tautan salin template, dan tautan panduan sekolah (rencana pengembangan).'] },
+]);
+
+/* ---------- 16 Pola & status ---------- */
+F('16', 'Pola status & umpan balik', 'Pola yang sama dipakai di semua layar supaya petugas cepat paham.', [
+  { id: 'S-43', t: 'Kosong, memuat, error, konfirmasi, sukses', h: 560, html: `<div style="padding:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;background:var(--bg);height:100%">
+    ${card('Keadaan kosong', `<div class="empty"><i></i><b style="color:var(--tx)">Belum ada data buku</b><p class="sm" style="margin:6px 0 12px">Tambahkan satu per satu atau import dari Excel.</p><div style="display:flex;gap:8px;justify-content:center">${btn('Import', 'sm')}${btn('+ Tambah buku', 'p sm')}</div></div>`)}
+    ${card('Memuat (kerangka)', `<div style="display:flex;flex-direction:column;gap:10px;padding:6px 0">${[90, 70, 80, 60, 75].map((w) => `<div class="sk" style="width:${w}%"></div>`).join('')}</div><p class="sm mu" style="margin:10px 0 0">Tombol yang sedang diproses berubah menjadi "Memproses…" dan dinonaktifkan.</p>`)}
+    ${card('Koneksi bermasalah', `${al('e', '<div><b>Tidak dapat terhubung ke server sekolah.</b><br>Periksa internet lalu coba lagi. Data yang belum tersimpan tetap ada di formulir.</div>')}<div style="margin-top:10px">${btn('Coba lagi', 'sm')}</div>`)}
+    ${card('Konfirmasi aksi berisiko', `<div class="dlg" style="width:auto;box-shadow:none;border:1px solid var(--ln)"><div class="dh" style="font-size:13.5px">Nonaktifkan akun budi?</div><div class="db">Akun tidak dapat login dan sesinya langsung diakhiri. Riwayat tetap tersimpan.</div><div class="df">${btn('Batal', 'sm')}${btn('Nonaktifkan', 'sm d')}</div></div>`)}
+    ${card('Sukses (toast)', `<div style="position:relative;height:90px"><div class="toast" style="right:0;bottom:0">✓ Peminjaman PJ-26-0913 tersimpan <u>Cetak bukti</u></div></div><p class="sm mu" style="margin:6px 0 0">Muncul 4 detik di kanan bawah, dengan aksi lanjutan jika relevan.</p>`)}
+    ${card('Sesi berakhir', `${al('w', 'Sesi berakhir setelah 8 jam. Silakan login kembali.')}<p class="sm mu" style="margin:8px 0 0">Petugas diarahkan ke login. Isi formulir disimpan sementara di perangkat dan dipulihkan setelah login ${mk(1)}.</p>`)}
+  </div>`, n: ['Rencana: draf formulir panjang (mis. pengadaan) disimpan otomatis di perangkat agar tidak hilang ketika sesi berakhir.'] },
+]);
+
+/* ================= Render ================= */
+const content = document.getElementById('content');
+const toc = document.getElementById('toc');
+let html = `<section class="flow" id="sistem-desain"><div class="flow-head"><span class="no">00</span><h2>Sistem desain B · Formal</h2></div><p class="flow-desc">Token dan komponen yang dipakai di semua layar. Nanti akan diterapkan ke <code>frontend/assets/css/app.css</code>.</p>
+<div class="ds">
+  <div class="box"><h3>Warna</h3><div class="sw">${[['Navy (sidebar)', '#13254A'], ['Navy aktif', '#1E3A73'], ['Biru utama', '#1E4FD8'], ['Biru lembut', '#E8EEFC'], ['Toska (aksi kedua / pusat)', '#0E9384'], ['Latar', '#EEF1F6'], ['Garis', '#D9DEE7'], ['Teks', '#111C2E'], ['Teks redup', '#5B6576']].map(([n, c]) => `<div><i style="background:${c}"></i>${n}<br><code>${c}</code></div>`).join('')}</div></div>
+  <div class="box"><h3>Status</h3><div class="m" style="background:transparent;display:flex;flex-direction:column;gap:8px">
+    <div>${pill('Tersedia')} ${pill('Selesai')} ${pill('Aktif')} <span class="sm mu">— hijau: normal/berhasil</span></div>
+    <div>${pill('Dipinjam', 'in')} ${pill('Proses', 'in')} ${pill('Perlu verifikasi', 'in')} <span class="sm mu">— biru: sedang berjalan</span></div>
+    <div>${pill('Jatuh tempo', 'wr')} ${pill('Rusak ringan', 'wr')} ${pill('Diusulkan', 'wr')} <span class="sm mu">— kuning: perlu perhatian</span></div>
+    <div>${pill('Terlambat', 'bd')} ${pill('Hilang', 'bd')} ${pill('Rusak berat', 'bd')} <span class="sm mu">— merah: masalah</span></div>
+    <div>${pill('Nonaktif', 'nt')} ${pill('Batal', 'nt')} ${pill('Dihapus', 'nt')} <span class="sm mu">— abu: tidak aktif</span></div></div></div>
+  <div class="box"><h3>Tombol & isian</h3><div class="m" style="background:transparent;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${btn('Simpan', 'p')}${btn('Proses kembali', 't')}${btn('Sekunder')}${btn('Tautan', 'g')}${btn('Hapus', 'd')}${btn('Nonaktifkan', 'dg')}</div>
+    <div class="g3">${fld('Normal', 'Laskar Pelangi')}${fld('Fokus', 'Andi', { k: 'foc' })}${fld('Error', '20l8', { k: 'err', h: 'Tahun tidak valid', e: 1 })}</div>
+    <div class="sm mu">Satu tombol utama (biru) per layar. Aksi merusak selalu memakai warna merah dan konfirmasi.</div></div></div>
+  <div class="box"><h3>Tipografi & ukuran</h3><table class="specs"><tr><th>Peran</th><th>Ukuran</th><th>Catatan</th></tr><tr><td>Judul halaman</td><td>18 px / 700</td><td>Satu per layar</td></tr><tr><td>Judul kartu</td><td>12,5 px / 650</td><td>Di header kartu</td></tr><tr><td>Isi & tabel</td><td>12,5–13 px</td><td>Angka tabular, rata kanan</td></tr><tr><td>Label kecil</td><td>10,5 px kapital</td><td>Header tabel, KPI</td></tr><tr><td>Huruf</td><td colspan="2">Huruf sistem (Segoe UI / Roboto / SF) — cepat dimuat, tanpa unduhan</td></tr><tr><td>Sudut</td><td colspan="2">Kartu 6 px · tombol & isian 5 px · status 3 px</td></tr><tr><td>Jarak</td><td colspan="2">Kelipatan 4 px; antar kartu 12 px; padding halaman 20 px (ponsel 12 px)</td></tr><tr><td>Target sentuh</td><td colspan="2">Tombol 32 px (komputer), 40–44 px (ponsel)</td></tr></table></div>
+  <div class="box wide"><h3>Prinsip tata letak</h3><table class="specs"><tr><td><b>Kerangka</b></td><td>Sidebar biru tua 212 px (grup bisa dilipat) · bar utilitas (sekolah, tahun pelajaran, pencarian global Ctrl K, pengguna) · bar judul (breadcrumb, judul, aksi) · konten.</td></tr><tr><td><b>Daftar data</b></td><td>Bar filter → tabel padat dengan header abu muda → paginasi "Menampilkan x–y dari z". Di ponsel, tabel menjadi kartu.</td></tr><tr><td><b>Formulir</b></td><td>Grid 3 kolom di komputer dan 1 kolom di ponsel. Wajib diisi ditandai <span style="color:#b42318">*</span>; opsional diberi keterangan. Validasi muncul di samping isian dan diulang di server.</td></tr><tr><td><b>Transaksi</b></td><td>Stepper + kolom pindai yang selalu fokus. Dapat diselesaikan tanpa mouse (Enter, Ctrl+Enter).</td></tr><tr><td><b>Dokumen cetak</b></td><td>A4 tegak dengan kop sekolah, nomor dokumen, total, tanda tangan, dan disclaimer sumber data di setiap halaman.</td></tr><tr><td><b>Aksesibilitas</b></td><td>Kontras teks ≥ 4,5:1, fokus keyboard terlihat (cincin biru), status tidak hanya dibedakan lewat warna (selalu ada teks).</td></tr></table></div>
+</div></section>`;
+let tocHtml = `<h1>Storyboard</h1><p>B · Formal · Pustaka Sekolah</p><a href="#sistem-desain"><small>00</small> Sistem desain</a>`;
+
+// ?alur=05 → tampilkan satu alur saja (untuk mencetak / meninjau per bagian).
+const only = new URLSearchParams(location.search).get('alur');
+if (only) html = '';
+for (const f of FLOWS) {
+  if (only && f.no !== only) continue;
+  const id = 'alur-' + f.no;
+  tocHtml += `<a href="#${id}"><small>${f.no}</small> ${f.title}</a>`;
+  html += `<section class="flow" id="${id}"><div class="flow-head"><span class="no">${f.no}</span><h2>${f.title}</h2></div><p class="flow-desc">${f.desc}</p>`;
+  for (const s of f.screens) {
+    if (s.phones) {
+      html += `<div class="phones">${s.phones.map((p) => `<div class="phone-wrap"><div class="cap"><b>${p.id}</b><span>${p.t}</span></div><div class="phone"><div class="scr">${p.html}</div></div>${p.n && p.n.length ? `<div class="notes phone-notes"><ol>${p.n.map((x) => `<li>${x}</li>`).join('')}</ol></div>` : ''}</div>`).join('')}</div>`;
+      continue;
+    }
+    if (s.arrow) html += `<div class="arrow">${s.arrow}</div>`;
+    const notes = (s.n && s.n.length) || s.rule ? `<aside class="notes"><h4>Anotasi ${s.id}</h4>${s.n && s.n.length ? `<ol>${s.n.map((x) => `<li>${x}</li>`).join('')}</ol>` : ''}${s.rule ? `<div class="rule"><b>Aturan:</b> ${s.rule}</div>` : ''}</aside>` : '<div></div>';
+    html += `<div class="row"><div><div class="cap"><b>${s.id}</b><span>${s.t}</span></div><div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span>${s.id.startsWith('S-4') && +s.id.slice(2) >= 41 && +s.id.slice(2) <= 42 ? 'pustaka-sekolah.pages.dev/pusat/' : 'pustaka-sekolah.pages.dev'}</span></div><div class="vp" data-w="1200" data-h="${s.h || 640}"><div class="scaler m" style="width:1200px;height:${s.h || 640}px;position:absolute">${s.html}</div></div></div></div>${notes}</div>`;
+  }
+  html += `</section>`;
+}
+content.innerHTML = html;
+toc.innerHTML = tocHtml;
+
+function fit() {
+  document.querySelectorAll('.vp').forEach((vp) => {
+    const w = +vp.dataset.w;
+    const sc = vp.firstElementChild;
+    // Tinggi frame mengikuti isi mockup (minimal tinggi yang ditentukan).
+    const h = Math.max(+vp.dataset.h, sc.scrollHeight);
+    sc.style.height = h + 'px';
+    const scale = Math.min(1, vp.clientWidth / w);
+    sc.style.transform = `scale(${scale})`;
+    vp.style.height = Math.round(h * scale) + 'px';
+  });
+}
+new ResizeObserver(fit).observe(content);
+fit();
+</script>
+</body>
+</html>

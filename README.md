@@ -19,7 +19,9 @@ Aplikasi web untuk petugas perpustakaan SD/SMP/SMA/SMK: koleksi, anggota, peminj
 - Frontend tanpa build: Hubungkan Sekolah, Login, Ganti Password, kerangka navigasi lengkap (menu PRD bagian 4), Dashboard awal, Profil & Aturan, Akun Saya, Kelola Pengguna. Responsif hingga ponsel.
 - 28 tes (backend sekolah, isolasi antar-sekolah, integrasi lisensi) dan dev-server lokal.
 
-**Berikutnya:** storyboard desain UI (arah **B · Formal** terpilih) → Tahap 1 (buku, eksemplar, kategori, anggota, kelas, peminjaman, pengembalian, kunjungan, dashboard).
+**Desain:** storyboard lengkap arah **B · Formal** sudah tersedia.
+
+**Berikutnya:** menerapkan sistem desain B · Formal ke frontend → Tahap 1 (buku, eksemplar, kategori, anggota, kelas, peminjaman, pengembalian, kunjungan, dashboard).
 
 ## Dokumentasi
 
@@ -27,6 +29,7 @@ Aplikasi web untuk petugas perpustakaan SD/SMP/SMA/SMK: koleksi, anggota, peminj
 - [Arsitektur & keamanan](docs/ARSITEKTUR.md) — termasuk penyesuaian terhadap PRD
 - [Kontrak API](docs/API.md)
 - [Skema database](docs/SKEMA_DATABASE.md)
+- [Storyboard B · Formal](design/storyboard.html) — sistem desain + 45 layar (komputer & ponsel) dengan anotasi; `?alur=05` untuk satu alur
 - [Pilihan arah desain](design/pilihan-desain.html)
 
 ## Perintah
