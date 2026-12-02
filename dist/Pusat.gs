@@ -1145,6 +1145,29 @@ function menuSetupPusat() {
   ui.alert('Setup selesai', msg, ui.ButtonSet.OK);
 }
 
+/**
+ * Alternatif tanpa menu: di editor Apps Script pilih fungsi "siapkanPusat" lalu klik Jalankan.
+ * Hasil (termasuk password sementara superadmin) tampil di panel "Log eksekusi".
+ */
+function siapkanPusat() {
+  var r = setupPusat_();
+  installTriggersPusat_();
+  console.log('Pusat Lisensi siap (' + r.sheetsCreated + ' sheet baru, ' + r.columnsAdded + ' kolom baru).');
+  if (r.admin) {
+    console.log('Akun super admin → username: ' + r.admin.username + ' | password sementara: ' + r.admin.tempPassword +
+      ' (wajib diganti saat login pertama di panel /pusat/)');
+  } else {
+    console.log('Akun superadmin sudah ada. Lupa password? Jalankan fungsi "resetPasswordSuperadmin".');
+  }
+  console.log('Langkah berikutnya: Terapkan/Deploy → Deployment baru → Aplikasi web (Execute as: Me, Who has access: Anyone).');
+}
+
+/** Alternatif tanpa menu untuk mereset password akun "superadmin". Hasil tampil di Log eksekusi. */
+function resetPasswordSuperadmin() {
+  var temp = withLock_(function () { return resetPasswordByOwner_('superadmin'); });
+  console.log('Password sementara superadmin: ' + temp);
+}
+
 function menuResetSuperadmin() {
   var ui = SpreadsheetApp.getUi();
   var res = ui.prompt('Reset Password', 'Username (default: superadmin):', ui.ButtonSet.OK_CANCEL);

@@ -53,6 +53,19 @@ test('pusat: setup membuat superadmin; aksi pengelolaan butuh login', () => {
   assert.equal(list.data.summary.total, 0);
 });
 
+test('pusat: siapkanPusat dari editor mencetak kredensial ke log, idempoten', () => {
+  const c = createBackend({ bundle: PUSAT });
+  c.context.siapkanPusat();
+  const log1 = c.logs.map((l) => l[1]).join('\n');
+  assert.match(log1, /username: superadmin \| password sementara: \w{10}/);
+  c.logs.length = 0;
+  c.context.siapkanPusat();
+  assert.match(c.logs.map((l) => l[1]).join('\n'), /sudah ada/);
+  assert.equal(c.ss.getSheetByName('USERS').rowsAsObjects().length, 1);
+  c.context.resetPasswordSuperadmin();
+  assert.match(c.logs.at(-1)[1], /Password sementara superadmin: \w{10}/);
+});
+
 test('kode lisensi berformat PSTK-XXXX-XXXX-XXXX-XXXX dan unik', () => {
   const { c, token } = setupCentral();
   const codes = new Set();
