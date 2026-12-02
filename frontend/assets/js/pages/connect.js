@@ -2,16 +2,14 @@
 import { CONFIG } from '../config.js';
 import { store } from '../store.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError } from '../api.js';
-import { html, mount, $, withBusy, showFormError } from '../ui.js';
+import { html, mount, authLayout, $, withBusy, showFormError } from '../ui.js';
 
 export function renderConnect(root, { navigate }) {
   // Mendukung tautan siap pakai: .../#/hubungkan?api=<URL Web App>
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const prefill = params.get('api') || store.getApiUrl() || '';
 
-  mount(root, html`
-    <div class="auth">
-      <div class="auth-card">
+  mount(root, authLayout(html`
         <div class="auth-brand">
           <img src="assets/img/icon.svg" alt="" width="40" height="40">
           <h1>${CONFIG.APP_NAME}</h1>
@@ -32,8 +30,7 @@ export function renderConnect(root, { navigate }) {
           <b>Sekolah baru?</b> Pasang aplikasi dalam ±2–3 menit dengan panduan langkah demi langkah.
           <a class="btn btn-block" href="pasang/">Pasang aplikasi untuk sekolah saya →</a>
         </div>
-      </div>
-    </div>`);
+`));
 
   const form = $('#connectForm', root);
   const autoConnect = params.get('auto') === '1' && params.get('api');

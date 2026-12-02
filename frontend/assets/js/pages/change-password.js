@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js';
 import { store } from '../store.js';
 import { api, ApiError } from '../api.js';
-import { html, mount, $, withBusy, showFormError, toast } from '../ui.js';
+import { html, mount, authLayout, $, withBusy, showFormError, toast } from '../ui.js';
 
 /** Form ganti password (dipakai di layar wajib ganti & halaman Akun Saya). */
 export function passwordForm({ forced }) {
@@ -53,9 +53,7 @@ export function bindPasswordForm(root, onDone) {
 
 export function renderForcedPasswordChange(root, { navigate }) {
   const session = store.getSession();
-  mount(root, html`
-    <div class="auth">
-      <div class="auth-card">
+  mount(root, authLayout(html`
         <div class="auth-brand">
           <img src="assets/img/icon.svg" alt="" width="40" height="40">
           <h1>${CONFIG.APP_NAME}</h1>
@@ -65,8 +63,7 @@ export function renderForcedPasswordChange(root, { navigate }) {
           Demi keamanan, buat password baru sebelum melanjutkan.</p>
         ${passwordForm({ forced: true })}
         <div class="auth-footer"><button class="link" id="cancel" type="button">Keluar</button></div>
-      </div>
-    </div>`);
+`));
   bindPasswordForm(root, () => navigate('/dashboard'));
   $('#cancel', root).addEventListener('click', async () => {
     try { await api('auth.logout'); } catch { /* abaikan */ }

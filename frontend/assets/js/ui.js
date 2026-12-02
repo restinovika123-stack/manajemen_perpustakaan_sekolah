@@ -31,6 +31,24 @@ export function html(strings, ...values) {
   return new SafeHtml(out);
 }
 
+/**
+ * Tata letak layar masuk dua kolom (storyboard S-01–S-04): panel identitas biru tua + kartu formulir.
+ * opts.icon: path ikon relatif halaman; opts.title/subtitle/headline/lead/foot: teks panel kiri.
+ */
+export function authLayout(card, opts = {}) {
+  return html`
+    <div class="auth">
+      <aside class="auth-side">
+        <div class="auth-logo"><img src="${opts.icon || 'assets/img/icon.svg'}" alt="" width="30" height="30">
+          <div><b>${opts.title || 'Pustaka Sekolah'}</b><small>${opts.subtitle || 'Aplikasi manajemen perpustakaan'}</small></div></div>
+        <div><h2>${opts.headline || 'Administrasi perpustakaan sekolah dalam satu tempat.'}</h2>
+          <p>${opts.lead || 'Koleksi, anggota, peminjaman, kunjungan, inventaris, kegiatan literasi, dan laporan pemeriksaan.'}</p></div>
+        <small>${opts.foot || 'Data tersimpan di Google Spreadsheet milik sekolah Anda.'}</small>
+      </aside>
+      <div class="auth-main"><div class="auth-card">${card}</div></div>
+    </div>`;
+}
+
 export function mount(el, content) {
   el.innerHTML = String(content);
 }

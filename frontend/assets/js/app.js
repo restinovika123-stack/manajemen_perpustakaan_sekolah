@@ -112,11 +112,12 @@ function renderShell(path, session) {
       <div class="content">
         <header class="topbar">
           <button class="btn btn-ghost icon-btn" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
-          <div class="topbar-title">${school.namaPerpustakaan || school.namaSekolah || CONFIG.APP_NAME}</div>
+          <div class="topbar-title">${school.namaSekolah || 'Profil sekolah belum diisi'}${school.namaPerpustakaan ? html` <span class="muted">· ${school.namaPerpustakaan}</span>` : ''}</div>
           <div class="topbar-user">
+            <span class="avatar" aria-hidden="true">${initials(session.user.nama)}</span>
             <span class="user-name">${session.user.nama}</span>
             <span class="user-role">${session.user.role === 'admin' ? 'Admin' : 'Petugas'}</span>
-            <button class="btn btn-ghost" id="logoutBtn">Keluar</button>
+            <button class="btn btn-ghost btn-small" id="logoutBtn">Keluar</button>
           </div>
         </header>
         <main id="main" class="main" tabindex="-1"></main>
@@ -134,6 +135,10 @@ function renderShell(path, session) {
   $('#backdrop').addEventListener('click', () => setOpen(false));
   $all('.nav-link', sidebar).forEach((a) => a.addEventListener('click', () => setOpen(false)));
   $('#logoutBtn').addEventListener('click', logout);
+}
+
+function initials(nama) {
+  return String(nama || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 }
 
 export async function logout() {

@@ -1,14 +1,12 @@
 import { CONFIG } from '../config.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
-import { html, mount, $, withBusy, showFormError, formValues, dialog } from '../ui.js';
+import { html, mount, authLayout, $, withBusy, showFormError, formValues, dialog } from '../ui.js';
 
 export function renderLogin(root, { navigate }) {
   const school = store.getSchool() || {};
 
-  mount(root, html`
-    <div class="auth">
-      <div class="auth-card">
+  mount(root, authLayout(html`
         <div class="auth-brand">
           <img src="assets/img/icon.svg" alt="" width="40" height="40">
           <h1>${CONFIG.APP_NAME}</h1>
@@ -34,8 +32,7 @@ export function renderLogin(root, { navigate }) {
           <button class="link" id="changeSchool" type="button">Ganti sekolah</button>
           <span class="muted">Lupa password? Hubungi admin perpustakaan sekolah.</span>
         </div>
-      </div>
-    </div>`);
+`));
 
   const form = $('#loginForm', root);
   form.elements.username.focus();

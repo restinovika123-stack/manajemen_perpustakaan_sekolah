@@ -2,7 +2,7 @@
 // sesi & URL disimpan dengan kunci berbeda, dan hanya berbicara dengan Web App Pusat.
 import { CONFIG } from '../config.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProblem } from '../api.js';
-import { html, mount, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime } from '../ui.js';
+import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime } from '../ui.js';
 
 const app = document.getElementById('app');
 
@@ -59,12 +59,18 @@ onAuthProblem((err) => {
 });
 
 function authCard(inner) {
-  return html`<div class="auth"><div class="auth-card">
+  return authLayout(html`
     <div class="auth-brand"><img src="../assets/img/icon.svg" alt="" width="40" height="40">
       <h1>Pusat Lisensi</h1></div>
     <p class="school-chip">Khusus penyedia aplikasi</p>
-    ${inner}
-  </div></div>`;
+    ${inner}`, {
+    icon: '../assets/img/icon.svg',
+    title: 'Pusat Lisensi',
+    subtitle: CONFIG.APP_NAME,
+    headline: 'Kelola lisensi sekolah pembeli aplikasi.',
+    lead: 'Buat kode lisensi, pantau pemakaian, nonaktifkan, perpanjang, atau pindahkan lisensi.',
+    foot: 'Pusat tidak menyimpan dan tidak dapat melihat data perpustakaan sekolah.',
+  });
 }
 
 function renderConnect() {

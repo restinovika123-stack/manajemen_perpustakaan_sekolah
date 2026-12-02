@@ -11,12 +11,17 @@ var WEBAPP_URL_PATTERN = /^https:\/\/script\.google\.com\/(macros|a\/macros\/[A-
 
 function menuInstall() {
   var ui = SpreadsheetApp.getUi();
-  if (isSetupComplete_()) {
-    showInstallDialog_(null);
-    return;
-  }
+  // Selalu minta lisensi bila belum aktif — termasuk spreadsheet lama yang baru
+  // diperbarui ke Code.gs berlisensi (setup sudah selesai sebelumnya).
   if (licensingEnabled_() && !hasActiveLicense_()) {
     if (!promptAndActivateLicense_(ui)) return;
+  }
+  if (isSetupComplete_()) {
+    // Spreadsheet lama: pastikan struktur terbaru tanpa membuat admin baru.
+    setupDatabase_();
+    installTriggers_();
+    showInstallDialog_(null);
+    return;
   }
   var result = setupDatabase_();
   installTriggers_();
