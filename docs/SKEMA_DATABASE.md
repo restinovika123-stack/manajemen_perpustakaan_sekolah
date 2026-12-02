@@ -24,11 +24,11 @@ Kolom `createdAt/createdBy/updatedAt/updatedBy` adalah kolom audit.
 | [TAHUN_PELAJARAN](#tahun_pelajaran) | Tahun pelajaran | 10 |
 | [KELAS](#kelas) | Tingkat dan rombongan belajar | 10 |
 | [KATEGORI](#kategori) | Kategori/klasifikasi buku | 10 |
-| [BUKU](#buku) | Data bibliografi judul buku | 20 |
+| [BUKU](#buku) | Data bibliografi judul buku | 22 |
 | [EKSEMPLAR](#eksemplar) | Salinan fisik dan nomor inventaris | 16 |
-| [ANGGOTA](#anggota) | Data anggota (siswa, guru, tendik, lainnya) | 14 |
-| [PEMINJAMAN](#peminjaman) | Header transaksi peminjaman | 18 |
-| [DETAIL_PINJAM](#detail_pinjam) | Eksemplar per transaksi peminjaman | 16 |
+| [ANGGOTA](#anggota) | Data anggota (siswa, guru, tendik, lainnya) | 18 |
+| [PEMINJAMAN](#peminjaman) | Header transaksi peminjaman | 20 |
+| [DETAIL_PINJAM](#detail_pinjam) | Eksemplar per transaksi peminjaman | 19 |
 | [PENGEMBALIAN](#pengembalian) | Data pengembalian | 12 |
 | [KUNJUNGAN](#kunjungan) | Kunjungan perpustakaan | 14 |
 | [PENGADAAN](#pengadaan) | Header pengadaan/perolehan | 15 |
@@ -48,6 +48,24 @@ Kolom `createdAt/createdBy/updatedAt/updatedBy` adalah kolom audit.
 | [KERJA_SAMA](#kerja_sama) | Kerja sama | 13 |
 | [ARSIP_LAPORAN](#arsip_laporan) | Metadata laporan yang diarsipkan | 9 |
 | [BACKUP_LOG](#backup_log) | Catatan backup | 6 |
+| [HARI_LIBUR](#hari_libur) | Kalender hari libur (1.1) | 8 |
+| [DISTRIBUSI_PAKET](#distribusi_paket) | Distribusi buku paket per kelas (1.1) | 18 |
+| [PINJAM_KELAS](#pinjam_kelas) | Peminjaman ke kelas / pojok baca (1.1) | 15 |
+| [DETAIL_PINJAM_KELAS](#detail_pinjam_kelas) | Eksemplar per peminjaman kelas (1.1) | 12 |
+| [PERPANJANGAN](#perpanjangan) | Riwayat perpanjangan pinjaman (1.1) | 8 |
+| [BEBAS_PUSTAKA](#bebas_pustaka) | Surat keterangan bebas pustaka (1.1) | 14 |
+| [BUKU_TAMU](#buku_tamu) | Pengunjung bukan anggota (1.1) | 11 |
+| [BACA_DI_TEMPAT](#baca_di_tempat) | Buku yang dibaca di tempat (1.1) | 9 |
+| [JENIS_KOLEKSI](#jenis_koleksi) | Jenis koleksi (1.1) | 10 |
+| [BERSERI](#berseri) | Judul terbitan berseri (1.1) | 12 |
+| [EDISI_BERSERI](#edisi_berseri) | Kedatangan edisi terbitan berseri (1.1) | 13 |
+| [PERAWATAN](#perawatan) | Perawatan & pelestarian koleksi (1.1) | 16 |
+| [USULAN_BUKU](#usulan_buku) | Usulan judul buku (1.1) | 17 |
+| [DOKUMEN_LEMBAGA](#dokumen_lembaga) | Dokumen kelembagaan (1.1) | 13 |
+| [INDIKATOR_AKREDITASI](#indikator_akreditasi) | Komponen/indikator akreditasi (1.1) | 12 |
+| [BUKTI_AKREDITASI](#bukti_akreditasi) | Bukti per indikator akreditasi (1.1) | 11 |
+| [STANDAR](#standar) | Indikator cek pemenuhan standar (1.1) | 13 |
+| [JURNAL_HARIAN](#jurnal_harian) | Jurnal harian petugas (1.1) | 13 |
 | [LOG_AKTIVITAS](#log_aktivitas) | Jejak aktivitas | 9 |
 
 ## SETTINGS
@@ -172,6 +190,8 @@ Data bibliografi judul buku
 | `deskripsi` | string |
 | `sampulFileId` | string |
 | `status` | string |
+| `jenisKoleksiId` | string |
+| `nomorPanggil` | string |
 | `createdAt` | datetime |
 | `createdBy` | string |
 | `updatedAt` | datetime |
@@ -216,6 +236,10 @@ Data anggota (siswa, guru, tendik, lainnya)
 | `kontak` | string |
 | `tanggalBergabung` | date |
 | `status` | string |
+| `nisn` | string |
+| `sumberData` | string |
+| `tanggalKeluar` | date |
+| `alasanKeluar` | string |
 | `createdAt` | datetime |
 | `createdBy` | string |
 | `updatedAt` | datetime |
@@ -241,6 +265,8 @@ Header transaksi peminjaman
 | `catatan` | string |
 | `alasanBatal` | string |
 | `requestId` | string |
+| `jenisPinjam` | string |
+| `distribusiId` | string |
 | `createdAt` | datetime |
 | `createdBy` | string |
 | `updatedAt` | datetime |
@@ -264,6 +290,9 @@ Eksemplar per transaksi peminjaman
 | `hariTerlambat` | number |
 | `denda` | number |
 | `pengembalianId` | string |
+| `jatuhTempo` | date |
+| `jumlahPerpanjangan` | number |
+| `dendaStatus` | string |
 | `createdAt` | datetime |
 | `createdBy` | string |
 | `updatedAt` | datetime |
@@ -652,6 +681,357 @@ Catatan backup
 | `status` | string |
 | `keterangan` | string |
 | `createdBy` | string |
+
+## HARI_LIBUR
+
+Kalender hari libur (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `liburId` | string |
+| `tanggal` | date |
+| `keterangan` | string |
+| `jenis` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## DISTRIBUSI_PAKET
+
+Distribusi buku paket per kelas (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `distribusiId` | string |
+| `nomor` | string |
+| `tahunId` | string |
+| `semester` | string |
+| `kelasId` | string |
+| `kelasSnapshot` | string |
+| `tanggalDistribusi` | date |
+| `jatuhTempo` | date |
+| `judulBuku` | json |
+| `jumlahSiswa` | number |
+| `jumlahEksemplar` | number |
+| `penanggungJawab` | string |
+| `status` | string |
+| `catatan` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## PINJAM_KELAS
+
+Peminjaman ke kelas / pojok baca (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `pinjamKelasId` | string |
+| `nomor` | string |
+| `kelasId` | string |
+| `kelasSnapshot` | string |
+| `penanggungJawab` | string |
+| `tujuan` | string |
+| `tanggalPinjam` | date |
+| `jatuhTempo` | date |
+| `jumlahEksemplar` | number |
+| `status` | string |
+| `catatan` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## DETAIL_PINJAM_KELAS
+
+Eksemplar per peminjaman kelas (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `detailId` | string |
+| `pinjamKelasId` | string |
+| `eksemplarId` | string |
+| `judulSnapshot` | string |
+| `nomorIndukSnapshot` | string |
+| `status` | string |
+| `tanggalKembali` | date |
+| `kondisiKembali` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## PERPANJANGAN
+
+Riwayat perpanjangan pinjaman (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `perpanjanganId` | string |
+| `detailId` | string |
+| `pinjamId` | string |
+| `jatuhTempoLama` | date |
+| `jatuhTempoBaru` | date |
+| `alasan` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+
+## BEBAS_PUSTAKA
+
+Surat keterangan bebas pustaka (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `bebasPustakaId` | string |
+| `nomorSurat` | string |
+| `anggotaId` | string |
+| `namaSnapshot` | string |
+| `kelasSnapshot` | string |
+| `keperluan` | string |
+| `tanggal` | date |
+| `hasilPemeriksaan` | json |
+| `status` | string |
+| `arsipFileId` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## BUKU_TAMU
+
+Pengunjung bukan anggota (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `tamuId` | string |
+| `tanggal` | date |
+| `waktu` | datetime |
+| `nama` | string |
+| `instansi` | string |
+| `keperluan` | string |
+| `catatan` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## BACA_DI_TEMPAT
+
+Buku yang dibaca di tempat (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `bacaId` | string |
+| `tanggal` | date |
+| `waktu` | datetime |
+| `eksemplarId` | string |
+| `bukuId` | string |
+| `judulSnapshot` | string |
+| `anggotaId` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+
+## JENIS_KOLEKSI
+
+Jenis koleksi (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `jenisKoleksiId` | string |
+| `kode` | string |
+| `nama` | string |
+| `kelompok` | string |
+| `urutan` | number |
+| `status` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## BERSERI
+
+Judul terbitan berseri (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `berseriId` | string |
+| `judul` | string |
+| `penerbit` | string |
+| `issn` | string |
+| `frekuensi` | string |
+| `sumber` | string |
+| `bolehDipinjam` | bool |
+| `status` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## EDISI_BERSERI
+
+Kedatangan edisi terbitan berseri (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `edisiId` | string |
+| `berseriId` | string |
+| `volume` | string |
+| `nomor` | string |
+| `tanggalTerbit` | date |
+| `tanggalTerima` | date |
+| `eksemplarId` | string |
+| `status` | string |
+| `catatan` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## PERAWATAN
+
+Perawatan & pelestarian koleksi (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `perawatanId` | string |
+| `tanggal` | date |
+| `jenisTindakan` | string |
+| `sasaran` | string |
+| `eksemplarId` | string |
+| `lokasi` | string |
+| `uraian` | string |
+| `biaya` | number |
+| `fotoSebelumId` | string |
+| `fotoSesudahId` | string |
+| `jadwalBerikut` | date |
+| `status` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## USULAN_BUKU
+
+Usulan judul buku (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `usulanId` | string |
+| `tanggal` | date |
+| `judul` | string |
+| `pengarang` | string |
+| `isbn` | string |
+| `pengusul` | string |
+| `jenisPengusul` | string |
+| `mataPelajaran` | string |
+| `alasan` | string |
+| `prioritas` | string |
+| `status` | string |
+| `alasanTolak` | string |
+| `pengadaanId` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## DOKUMEN_LEMBAGA
+
+Dokumen kelembagaan (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `dokumenId` | string |
+| `jenis` | string |
+| `judul` | string |
+| `nomor` | string |
+| `tanggal` | date |
+| `berlakuSampai` | date |
+| `fileId` | string |
+| `keterangan` | string |
+| `status` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## INDIKATOR_AKREDITASI
+
+Komponen/indikator akreditasi (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `indikatorId` | string |
+| `instrumen` | string |
+| `komponen` | string |
+| `kode` | string |
+| `uraian` | string |
+| `buktiDisarankan` | string |
+| `urutan` | number |
+| `status` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## BUKTI_AKREDITASI
+
+Bukti per indikator akreditasi (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `buktiId` | string |
+| `indikatorId` | string |
+| `jenisBukti` | string |
+| `referensi` | string |
+| `fileId` | string |
+| `keterangan` | string |
+| `status` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## STANDAR
+
+Indikator cek pemenuhan standar (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `standarId` | string |
+| `kode` | string |
+| `uraian` | string |
+| `rumus` | string |
+| `ambang` | number |
+| `satuan` | string |
+| `sumberAturan` | string |
+| `nilaiManual` | string |
+| `aktif` | bool |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
+## JURNAL_HARIAN
+
+Jurnal harian petugas (1.1)
+
+| Kolom | Tipe |
+|---|---|
+| `jurnalId` | string |
+| `tanggal` | date |
+| `userId` | string |
+| `namaSnapshot` | string |
+| `kategori` | string |
+| `uraian` | string |
+| `volume` | number |
+| `satuan` | string |
+| `otomatis` | bool |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
 
 ## LOG_AKTIVITAS
 

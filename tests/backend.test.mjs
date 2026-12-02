@@ -48,6 +48,10 @@ test('setup membuat semua sheet + admin, dan idempoten', () => {
   assert.equal(b.ss.getSheetByName('USERS').rowsAsObjects().length, 1);
   const keys = b.ss.getSheetByName('SETTINGS').rowsAsObjects().map((r) => r.key);
   assert.equal(new Set(keys).size, keys.length, 'SETTINGS tidak duplikat');
+  assert.equal(b.ss.getSheetByName('JENIS_KOLEKSI').rowsAsObjects().length, 8, 'jenis koleksi bawaan sekali saja');
+  for (const n of ['HARI_LIBUR', 'DISTRIBUSI_PAKET', 'BEBAS_PUSTAKA', 'BUKTI_AKREDITASI', 'JURNAL_HARIAN']) {
+    assert.ok(b.ss.getSheetByName(n), `sheet revisi 1.1 ${n} ada`);
+  }
   assert.equal(b.context.checkSchema_().problems.length, 0);
 });
 
@@ -63,6 +67,26 @@ test('setup menambah kolom yang hilang tanpa menghapus data', () => {
   const r = b.context.setupDatabase_();
   assert.equal(r.columnsAdded, 1);
   assert.equal(sheet.data[1][2], 'Umum');
+});
+
+test('upgrade skema v1 → v2: sheet & kolom baru ditambahkan, data lama utuh', () => {
+  const b = createBackend();
+  b.context.setupDatabase_();
+  // Simulasikan database versi 1: hapus sheet baru dan kolom tambahan BUKU.
+  b.ss.sheets.delete('HARI_LIBUR');
+  b.ss.sheets.delete('JURNAL_HARIAN');
+  const buku = b.ss.getSheetByName('BUKU');
+  const header = buku.data[0];
+  const cut = header.indexOf('jenisKoleksiId');
+  buku.data[0] = header.slice(0, cut);
+  buku.data.push(['BK-1', '899', '978-1', 'Laskar Pelangi']);
+  const r = b.context.setupDatabase_();
+  assert.equal(r.sheetsCreated, 2);
+  const s = b.context.getSchema_();
+  const removed = header.length - cut; // kolom 1.1 + kolom audit yang ada setelahnya
+  assert.equal(r.columnsAdded, removed + s.HARI_LIBUR.length + s.JURNAL_HARIAN.length, 'kolom BUKU + header 2 sheet baru');
+  assert.equal(buku.data[1][3], 'Laskar Pelangi');
+  assert.equal(b.context.checkSchema_().problems.length, 0);
 });
 
 test('password tidak disimpan sebagai teks; token tidak disimpan mentah', () => {

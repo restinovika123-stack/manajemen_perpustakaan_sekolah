@@ -2,14 +2,37 @@
 
 # Aplikasi Manajemen Perpustakaan Sekolah
 
-**Versi:** 1.0\
-**Status:** Draft spesifikasi awal untuk pengembangan\
+**Versi:** 1.1\
+**Status:** Draft spesifikasi pengembangan (revisi fitur pelengkap)\
 **Target jenjang:** SD/MI, SMP/MTs, SMA/MA/SMK\
 **Model penggunaan:** Multi-sekolah (multi-tenant)\
 **Pengguna operasional:** Petugas perpustakaan\
 **Teknologi utama:** Frontend berbasis GitHub, Cloudflare Pages,
 Cloudflare Worker sebagai API proxy, Google Apps Script, dan Google
 Sheets.
+
+------------------------------------------------------------------------
+
+## Riwayat Revisi
+
+  -----------------------------------------------------------------------
+  Versi     Perubahan
+  --------- -------------------------------------------------------------
+  1.0       Spesifikasi awal.
+
+  1.1       (a) **Model distribusi** mengikuti implementasi fondasi: setiap
+            sekolah memakai salinan template spreadsheet berisi
+            `Code.gs` dan men-deploy Web App sendiri; penyedia mengelola
+            hak pakai melalui **Pusat Lisensi** dan panel super admin
+            (lihat `docs/ARSITEKTUR.md`). Ketentuan Master Spreadsheet
+            dan Cloudflare Worker pada bagian 2, 7.1, dan 8 dibaca
+            dengan penyesuaian tersebut.
+            (b) **Fitur pelengkap** hasil kajian standar perpustakaan
+            sekolah, instrumen akreditasi Perpusnas, dan aplikasi
+            sejenis (SLiMS, INLISLite): bagian 5.21--5.39, tambahan
+            laporan di bagian 6, sheet baru di 7.1, dan pembagian ke
+            tahapan pada bagian 13.
+  -----------------------------------------------------------------------
 
 ------------------------------------------------------------------------
 
@@ -150,48 +173,68 @@ dengan kewenangan yang sah.
 
 ## 4. Struktur Navigasi dan Menu
 
+Item bertanda (1.1) adalah tambahan revisi 1.1.
+
 1.  Dashboard
 2.  Data Master
     -   Data Buku
     -   Data Eksemplar
-    -   Kategori dan Klasifikasi
-    -   Data Anggota
+    -   Terbitan Berseri (1.1)
+    -   Kategori, Klasifikasi, dan Jenis Koleksi (1.1: jenis koleksi)
+    -   Data Anggota (1.1: import format Dapodik)
     -   Data Kelas
+    -   Cetak Label dan Kartu (1.1)
 3.  Transaksi
-    -   Peminjaman
+    -   Peminjaman (1.1: perpanjangan)
     -   Pengembalian
+    -   Distribusi Buku Paket per Kelas (1.1)
+    -   Peminjaman ke Kelas / Pojok Baca (1.1)
     -   Riwayat Transaksi
     -   Keterlambatan
     -   Buku Hilang/Rusak
-4.  Kunjungan
+    -   Surat Bebas Pustaka (1.1)
+4.  Kunjungan dan Layanan
+    -   Kunjungan Anggota
+    -   Buku Tamu (1.1)
+    -   Baca di Tempat (1.1)
 5.  Inventaris dan Pengadaan
+    -   Usulan Buku (1.1)
     -   Pengadaan Buku
     -   Penerimaan Buku
     -   Stock Opname
-    -   Kondisi Koleksi
+    -   Kondisi dan Perawatan Koleksi (1.1: perawatan/pelestarian)
     -   Penghapusan/Usulan Penghapusan
 6.  Program dan Kegiatan
     -   Program Kerja
     -   Kegiatan Literasi
     -   Dokumentasi Kegiatan
     -   Evaluasi dan Tindak Lanjut
+    -   Peringkat Pembaca dan Kelas (1.1)
 7.  Sarana dan Tenaga
     -   Sarana-Prasarana
     -   Data Petugas
     -   Pelatihan/Pengembangan Kompetensi
+    -   Jurnal Harian Petugas (1.1)
     -   Kerja Sama
-8.  Pusat Laporan
+8.  Akreditasi (1.1)
+    -   Dokumen Kelembagaan
+    -   Bukti Akreditasi
+    -   Cek Pemenuhan Standar
+9.  Pusat Laporan
     -   Laporan Inventaris
     -   Laporan Pengadaan dan Penerimaan
     -   Laporan Pelayanan
     -   Laporan Kegiatan
     -   Laporan Pengelolaan dan Evaluasi
+    -   Laporan Bulanan dan Semester (1.1)
+    -   Ekspor Pendataan Perpustakaan / IPLM (1.1)
     -   Arsip Laporan
-9.  Pengaturan
+10. Pengaturan
     -   Profil Sekolah
     -   Profil Perpustakaan
     -   Aturan Peminjaman
     -   Tahun Pelajaran
+    -   Kalender Hari Libur (1.1)
     -   Pengaturan Cetak
     -   Backup dan Pemulihan
     -   Akun dan Keamanan
@@ -433,6 +476,212 @@ sistem inventaris aset resmi sekolah/daerah.
 -   Dokumen pendukung (opsional).
 -   Hasil kerja sama.
 
+### Fitur pelengkap revisi 1.1
+
+Fitur pada bagian 5.21--5.39 dikelompokkan menurut prioritas:
+**P1** operasional harian (Tahap 1), **P2** inventaris dan pengembangan
+koleksi (Tahap 2), **P3** akreditasi dan pelaporan (Tahap 3--4).
+
+### 5.21 Distribusi buku paket per kelas (P1)
+
+Buku pelajaran dibagikan ke satu kelas sekaligus pada awal tahun atau
+semester dan dikembalikan pada akhir periode.
+
+-   Petugas memilih kelas, tahun pelajaran, dan satu atau lebih judul
+    buku paket.
+-   Sistem menyiapkan daftar siswa aktif di kelas tersebut; petugas
+    memindai atau memilih eksemplar untuk setiap siswa, atau
+    menggunakan pembagian otomatis dari eksemplar tersedia.
+-   Jatuh tempo mengikuti akhir semester/tahun pelajaran, bukan lama
+    pinjam harian.
+-   Setiap siswa tetap memiliki catatan pinjaman pribadi, sehingga
+    keterlambatan, kehilangan, dan bebas pustaka tetap terlacak per
+    siswa.
+-   Pengembalian massal per kelas dengan daftar centang dan pemindaian.
+-   Pinjaman buku paket tidak dihitung dalam batas maksimal buku
+    pinjaman harian (dapat dikonfigurasi).
+-   Mencetak daftar serah terima per kelas untuk ditandatangani wali
+    kelas.
+
+### 5.22 Peminjaman ke kelas / pojok baca (P1)
+
+-   Koleksi dipinjamkan atas nama kelas dengan penanggung jawab wali
+    kelas atau guru.
+-   Masa pinjam panjang (mis. satu semester) dan jumlah eksemplar
+    banyak.
+-   Status eksemplar menjadi "Di kelas" sehingga tidak tersedia untuk
+    peminjaman perorangan, tetapi tercatat sebagai koleksi yang
+    dimanfaatkan.
+-   Rotasi koleksi pojok baca dicatat sebagai pengembalian dan
+    peminjaman baru.
+
+### 5.23 Perpanjangan pinjaman (P1)
+
+-   Petugas dapat memperpanjang jatuh tempo per buku.
+-   Jumlah maksimal perpanjangan dan lama perpanjangan dapat
+    dikonfigurasi.
+-   Perpanjangan ditolak bila pinjaman sudah terlambat (dapat
+    dikonfigurasi) atau buku sedang dibutuhkan untuk distribusi.
+-   Riwayat perpanjangan tersimpan pada detail pinjaman.
+
+### 5.24 Kalender hari libur dan perhitungan keterlambatan (P1)
+
+-   Petugas mengatur hari tutup mingguan (mis. Minggu) dan tanggal
+    libur (libur nasional, libur semester, kegiatan sekolah).
+-   Jatuh tempo yang jatuh pada hari libur digeser ke hari layanan
+    berikutnya.
+-   Jumlah hari terlambat dan denda hanya menghitung hari layanan.
+-   Tersedia impor daftar libur nasional sebagai titik awal yang dapat
+    disunting.
+
+### 5.25 Surat keterangan bebas pustaka (P1)
+
+-   Dipakai untuk siswa lulus, pindah, atau guru/tendik yang mutasi.
+-   Sistem memeriksa: tidak ada pinjaman aktif (termasuk buku paket),
+    tidak ada denda belum lunas (jika denda aktif), dan tidak ada
+    kewajiban penggantian buku hilang/rusak.
+-   Jika ada kewajiban, sistem menampilkan rinciannya dan surat tidak
+    dapat diterbitkan.
+-   Surat memiliki nomor otomatis, tanda tangan kepala perpustakaan,
+    dan tercatat dalam arsip.
+-   Mendukung penerbitan massal untuk satu angkatan kelulusan dengan
+    daftar siswa yang belum memenuhi syarat.
+
+### 5.26 Cetak label buku, barcode, dan kartu anggota (P1)
+
+-   Label punggung buku berisi nomor panggil: nomor klasifikasi, tiga
+    huruf pertama nama pengarang, dan satu huruf pertama judul.
+-   Label barcode/QR nomor induk eksemplar.
+-   Kartu anggota dengan foto (opsional), identitas, dan barcode/QR
+    nomor anggota.
+-   Ukuran label dan tata letak lembar dapat dipilih (mis. label
+    siap-tempel A4/Letter, kartu ukuran KTP).
+-   Pencetakan dapat dipilih per eksemplar, per penerimaan, per rak,
+    atau per kelas.
+
+### 5.27 Buku tamu dan baca di tempat (P1)
+
+-   Buku tamu untuk pengunjung bukan anggota (orang tua, tamu dinas,
+    siswa sekolah lain): nama, instansi, keperluan, waktu.
+-   Pencatatan buku yang dibaca di tempat (tidak dipinjam) dengan
+    memindai eksemplar sebelum dikembalikan ke rak.
+-   Kedua data masuk ke statistik pemanfaatan perpustakaan.
+
+### 5.28 Import anggota dari Dapodik (P1)
+
+-   Template import yang menerima kolom hasil ekspor data peserta
+    didik dan PTK dari Dapodik/EMIS.
+-   Pemetaan rombel Dapodik ke data kelas aplikasi.
+-   Pembaruan data yang sudah ada berdasarkan NISN/NIS/NIP tanpa
+    membuat duplikat.
+-   Hanya kolom yang dibutuhkan perpustakaan yang disimpan (PRD 9.15).
+
+### 5.29 Jenis koleksi dan komposisi (P2)
+
+-   Setiap judul memiliki jenis koleksi yang terpisah dari kategori DDC:
+    buku teks pelajaran, buku pengayaan/nonteks, referensi, fiksi,
+    terbitan berseri, audio-visual, digital, muatan lokal, dan jenis
+    lain yang dapat ditambahkan sekolah.
+-   Dashboard dan laporan menampilkan komposisi koleksi per jenis,
+    jenjang pembaca, dan bahasa.
+
+### 5.30 Terbitan berseri (P2)
+
+-   Data judul majalah, koran, buletin, atau jurnal dengan frekuensi
+    terbit.
+-   Pencatatan kedatangan per edisi/nomor, termasuk edisi yang belum
+    datang.
+-   Edisi dapat dijadikan eksemplar yang bisa dipinjam atau hanya baca
+    di tempat.
+
+### 5.31 Perawatan dan pelestarian koleksi (P2)
+
+-   Pencatatan tindakan perawatan: perbaikan, penjilidan ulang,
+    penyampulan, pembersihan, fumigasi, pengendalian kelembapan
+    (kapur barus/silica gel), dan alih media.
+-   Data: tanggal, eksemplar atau rak/ruang terkait, tindakan, petugas,
+    biaya (opsional), dan foto sebelum/sesudah (opsional).
+-   Eksemplar yang sedang diperbaiki berstatus "Dalam perbaikan".
+-   Jadwal perawatan berkala (mis. fumigasi tahunan) dengan pengingat
+    di dashboard.
+
+### 5.32 Usulan buku (P2)
+
+-   Petugas mencatat usulan judul dari guru, siswa, atau hasil analisis
+    koleksi: judul, pengarang, alasan, pengusul, mata pelajaran,
+    prioritas.
+-   Status usulan: diusulkan, disetujui, dibeli (terhubung ke
+    pengadaan), ditolak dengan alasan.
+-   Usulan yang disetujui dapat ditarik langsung ke formulir pengadaan.
+
+### 5.33 Dokumen kelembagaan (P3)
+
+-   Penyimpanan metadata dan file privat untuk: SK pendirian
+    perpustakaan, SK kepala/tenaga perpustakaan, struktur organisasi,
+    visi dan misi, tata tertib, kebijakan pengembangan koleksi,
+    rencana anggaran perpustakaan, dan dokumen lain.
+-   Masa berlaku dokumen dan pengingat bila perlu diperbarui.
+
+### 5.34 Pusat bukti akreditasi (P3)
+
+-   Daftar komponen dan indikator akreditasi perpustakaan sekolah yang
+    dapat dikonfigurasi (komponen Koleksi, Sarana dan Prasarana,
+    Pelayanan, Tenaga, Penyelenggaraan, Pengelolaan, serta komponen
+    pendukung bila berlaku untuk jenjang tersebut).
+-   Setiap indikator dapat ditautkan ke bukti: laporan aplikasi, file
+    dokumen, foto, atau catatan.
+-   Menampilkan indikator yang belum memiliki bukti.
+-   Daftar indikator disediakan sebagai template yang dapat disunting,
+    karena instrumen akreditasi dapat berubah; aplikasi tidak menjamin
+    hasil akreditasi.
+
+### 5.35 Cek pemenuhan standar (P3)
+
+-   Indikator hitung otomatis, misalnya rasio judul atau eksemplar per
+    peserta didik, pertumbuhan koleksi per tahun, komposisi jenis
+    koleksi, jumlah tenaga, dan luas ruang (diisi manual).
+-   Nilai ambang setiap indikator dapat dikonfigurasi dan diberi
+    keterangan sumber aturan. Nilai bawaan harus diverifikasi terhadap
+    Standar Nasional Perpustakaan Sekolah/Madrasah yang berlaku
+    (Peraturan Perpusnas Nomor 4 Tahun 2024) sebelum dirilis.
+-   Status per indikator: memenuhi, belum memenuhi, atau data belum
+    lengkap.
+
+### 5.36 Ekspor pendataan perpustakaan / IPLM (P3)
+
+-   Rekap data yang umum diminta dinas perpustakaan daerah untuk
+    pendataan perpustakaan dan pengukuran IPLM: jumlah koleksi
+    (judul/eksemplar), anggota, kunjungan harian rata-rata, tenaga
+    perpustakaan, kegiatan, dan sarana.
+-   Ekspor Excel/CSV dengan periode yang dipilih.
+-   Format kolom dapat disesuaikan karena format pendataan dapat
+    berbeda per daerah dan per tahun.
+
+### 5.37 Laporan bulanan dan semester (P3)
+
+-   Laporan rutin kepada kepala sekolah berisi ringkasan koleksi,
+    pengadaan, peminjaman, kunjungan, kegiatan, kendala, dan rencana
+    bulan/semester berikutnya.
+-   Angka ditarik otomatis; narasi diisi petugas (aturan PRD 6.5
+    berlaku).
+
+### 5.38 Jurnal harian petugas (P3)
+
+-   Catatan kegiatan harian tenaga perpustakaan: tanggal, uraian
+    kegiatan, volume/hasil, kategori tugas (pengolahan, layanan,
+    pembinaan, administrasi).
+-   Sebagian entri dapat diisi otomatis dari aktivitas aplikasi
+    (mis. jumlah buku diolah, transaksi dilayani) lalu disunting.
+-   Rekap bulanan untuk laporan kinerja.
+
+### 5.39 Peringkat pembaca dan kelas (P3)
+
+-   Peringkat anggota dan kelas berdasarkan jumlah peminjaman,
+    kunjungan, atau buku dibaca pada periode tertentu.
+-   Dapat dicetak sebagai sertifikat/apresiasi untuk program literasi.
+-   Tampilan data pribadi mengikuti kebijakan sekolah; peringkat dapat
+    disembunyikan atau hanya menampilkan inisial.
+
 ------------------------------------------------------------------------
 
 ## 6. Pusat Laporan dan Dokumen Pemeriksaan
@@ -455,6 +704,10 @@ datanya.
 10. Daftar Buku Rusak/Hilang.
 11. Daftar Usulan Penghapusan.
 12. Riwayat perubahan data inventaris.
+13. Komposisi Koleksi per Jenis, Jenjang Pembaca, dan Bahasa (1.1).
+14. Laporan Perawatan dan Pelestarian Koleksi (1.1).
+15. Rekap Usulan Buku dan Realisasinya (1.1).
+16. Rekap Terbitan Berseri per Edisi (1.1).
 
 ### 6.2 Laporan pelayanan
 
@@ -467,6 +720,11 @@ datanya.
 7.  Rekap Peminjaman per Jenis Anggota.
 8.  Buku Paling Sering Dipinjam.
 9.  Statistik Kunjungan.
+10. Daftar Serah Terima dan Rekap Distribusi Buku Paket per Kelas (1.1).
+11. Rekap Peminjaman ke Kelas / Pojok Baca (1.1).
+12. Statistik Buku Tamu dan Baca di Tempat (1.1).
+13. Rekap Surat Bebas Pustaka (1.1).
+14. Peringkat Pembaca dan Kelas Teraktif (1.1).
 
 ### 6.3 Laporan administrasi dan pengelolaan
 
@@ -479,6 +737,12 @@ datanya.
 7.  Data Sarana-Prasarana.
 8.  Data Pelatihan Petugas.
 9.  Data Kerja Sama.
+10. Laporan Bulanan dan Laporan Semester (1.1).
+11. Rekap Jurnal Harian Petugas (1.1).
+12. Daftar Dokumen Kelembagaan (1.1).
+13. Rekap Bukti Akreditasi per Komponen dan Hasil Cek Pemenuhan
+    Standar (1.1).
+14. Ekspor Data Pendataan Perpustakaan / IPLM (1.1).
 
 ### 6.4 Laporan kegiatan
 
@@ -525,6 +789,17 @@ acara resmi, atau dokumen pengadaan.
 -   Laporan yang diarsipkan tidak berubah ketika data transaksi
     berikutnya berubah; laporan harus menyimpan snapshot atau file hasil
     cetak.
+
+### 6.8 Dokumen layanan yang diterbitkan (1.1)
+
+Selain laporan, aplikasi menerbitkan dokumen layanan dengan nomor
+otomatis dan format cetak bagian 6.6:
+
+-   Bukti peminjaman, pengembalian, dan perpanjangan.
+-   Daftar serah terima buku paket per kelas.
+-   Surat keterangan bebas pustaka.
+-   Label buku, label barcode, dan kartu anggota.
+-   Sertifikat apresiasi pembaca.
 
 ------------------------------------------------------------------------
 
@@ -574,6 +849,24 @@ pengelolaan tenant.
   PELATIHAN             Data pelatihan petugas
   KERJA_SAMA            Data kerja sama
   LOG_AKTIVITAS         Jejak aktivitas
+  HARI_LIBUR            Kalender hari libur (1.1)
+  DISTRIBUSI_PAKET      Header distribusi buku paket per kelas (1.1)
+  PINJAM_KELAS          Peminjaman ke kelas / pojok baca (1.1)
+  DETAIL_PINJAM_KELAS   Eksemplar per peminjaman kelas (1.1)
+  PERPANJANGAN          Riwayat perpanjangan pinjaman (1.1)
+  BEBAS_PUSTAKA         Surat keterangan bebas pustaka (1.1)
+  BUKU_TAMU             Pengunjung bukan anggota (1.1)
+  BACA_DI_TEMPAT        Buku yang dibaca di tempat (1.1)
+  JENIS_KOLEKSI         Daftar jenis koleksi (1.1)
+  BERSERI               Judul terbitan berseri (1.1)
+  EDISI_BERSERI         Kedatangan edisi terbitan berseri (1.1)
+  PERAWATAN             Tindakan perawatan dan pelestarian (1.1)
+  USULAN_BUKU           Usulan judul dari guru/siswa (1.1)
+  DOKUMEN_LEMBAGA       Dokumen kelembagaan (1.1)
+  INDIKATOR_AKREDITASI  Komponen/indikator akreditasi (template) (1.1)
+  BUKTI_AKREDITASI      Tautan bukti ke indikator (1.1)
+  STANDAR               Indikator & ambang cek pemenuhan standar (1.1)
+  JURNAL_HARIAN         Jurnal harian petugas (1.1)
 
 ### 7.2 Aturan desain data
 
@@ -661,7 +954,14 @@ Contoh operasi: - `auth.login` - `auth.logout` - `auth.me` -
 `loans.create`, `loans.list` - `returns.process` - `visits.create`,
 `visits.list` - `inventory.stocktake.create`,
 `inventory.stocktake.submit` - `reports.generate` -
-`reports.archive.list`
+`reports.archive.list` - (1.1) `loans.renew`, `holidays.list`,
+`holidays.update`, `textbooks.distribute`, `textbooks.collect`,
+`classLoans.create`, `classLoans.return`, `clearance.check`,
+`clearance.issue`, `labels.generate`, `guests.create`,
+`inLibraryUse.create`, `members.importDapodik`, `serials.*`,
+`maintenance.*`, `suggestions.*`, `institutionDocs.*`,
+`accreditation.evidence.*`, `standards.check`, `reports.export.iplm`,
+`dailyLog.*`, `rankings.list`
 
 Setiap operasi memiliki validasi input, pemeriksaan sesi, pemeriksaan
 tenant, dan respons error yang terstandar.
@@ -785,6 +1085,23 @@ Aplikasi dianggap memenuhi versi awal apabila:
 17. Perubahan data penting tercatat dalam log.
 18. Backup dapat dibuat dan dipulihkan melalui prosedur yang diuji.
 
+Tambahan revisi 1.1 (berlaku sesuai tahap fiturnya):
+
+19. Petugas dapat mendistribusikan dan menarik kembali buku paket satu
+    kelas, dan setiap siswa tetap memiliki catatan pinjaman pribadi.
+20. Keterlambatan dan denda tidak menghitung hari libur yang diatur.
+21. Petugas dapat memperpanjang pinjaman sesuai aturan.
+22. Surat bebas pustaka hanya terbit bila tidak ada pinjaman, denda,
+    atau kewajiban penggantian yang tersisa.
+23. Petugas dapat mencetak label nomor panggil, label barcode, dan
+    kartu anggota.
+24. Buku tamu dan baca di tempat masuk ke statistik pemanfaatan.
+25. Data anggota dapat diimpor dari format ekspor Dapodik tanpa
+    duplikasi.
+26. Bukti akreditasi dapat dikumpulkan per indikator dan indikator
+    tanpa bukti terlihat.
+27. Data pendataan perpustakaan dapat diekspor ke Excel/CSV.
+
 ------------------------------------------------------------------------
 
 ## 13. Tahapan Pengembangan
@@ -807,6 +1124,12 @@ Aplikasi dianggap memenuhi versi awal apabila:
 -   Data anggota dan kelas.
 -   Peminjaman dan pengembalian.
 -   Kunjungan.
+-   (1.1, P1) Kalender hari libur dan perpanjangan pinjaman.
+-   (1.1, P1) Distribusi buku paket per kelas dan peminjaman ke kelas.
+-   (1.1, P1) Surat bebas pustaka.
+-   (1.1, P1) Cetak label buku, barcode, dan kartu anggota.
+-   (1.1, P1) Buku tamu dan baca di tempat.
+-   (1.1, P1) Import anggota format Dapodik.
 
 ### Tahap 2 --- Inventaris dan pemeriksaan
 
@@ -816,6 +1139,10 @@ Aplikasi dianggap memenuhi versi awal apabila:
 -   Buku rusak/hilang.
 -   Usulan penghapusan.
 -   Laporan inventaris dan pelayanan.
+-   (1.1, P2) Jenis koleksi dan komposisi koleksi.
+-   (1.1, P2) Terbitan berseri.
+-   (1.1, P2) Perawatan dan pelestarian koleksi.
+-   (1.1, P2) Usulan buku.
 
 ### Tahap 3 --- Administrasi perpustakaan
 
@@ -826,9 +1153,15 @@ Aplikasi dianggap memenuhi versi awal apabila:
 -   Sarana-prasarana.
 -   Tenaga perpustakaan dan pelatihan.
 -   Kerja sama.
+-   (1.1, P3) Dokumen kelembagaan.
+-   (1.1, P3) Jurnal harian petugas.
+-   (1.1, P3) Peringkat pembaca dan kelas.
 
 ### Tahap 4 --- Laporan dan penyempurnaan
 
+-   (1.1, P3) Laporan bulanan dan semester.
+-   (1.1, P3) Pusat bukti akreditasi dan cek pemenuhan standar.
+-   (1.1, P3) Ekspor pendataan perpustakaan / IPLM.
 -   Laporan tahunan.
 -   Template PDF/Excel.
 -   Arsip laporan.
@@ -849,7 +1182,18 @@ Integrasi otomatis dengan sistem akreditasi. - Aplikasi Android/iOS
 native.
 
 Fitur tersebut dapat dipertimbangkan setelah versi operasional inti
-stabil.
+stabil. Kandidat pertama setelah versi 1 (1.1):
+
+-   **Katalog publik baca-saja (OPAC)** untuk siswa dan guru: pencarian
+    judul dan ketersediaan tanpa data anggota, melalui endpoint publik
+    terpisah yang hanya membaca data katalog.
+-   **Pesan pengingat siap-salin** untuk WhatsApp: aplikasi menyusun
+    teks pengingat jatuh tempo, petugas menyalin dan mengirim sendiri
+    (bukan notifikasi otomatis).
+
+Pengisian otomatis ke aplikasi akreditasi atau pendataan Perpusnas
+tetap di luar ruang lingkup; aplikasi hanya menyediakan rekap dan
+ekspor (5.34--5.36).
 
 ------------------------------------------------------------------------
 

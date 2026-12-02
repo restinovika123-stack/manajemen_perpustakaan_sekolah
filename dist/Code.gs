@@ -28,7 +28,7 @@ var APP = {
   VERSION: '0.2.0',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
-  SCHEMA_VERSION: 1,
+  SCHEMA_VERSION: 2,
 
   TIMEZONE: 'Asia/Jakarta',
 
@@ -975,7 +975,8 @@ function getSchema_() {
     BUKU: withAudit_([
       'bukuId', 'nomorKlasifikasi', 'isbn', 'judul', 'pengarang', 'editorPenerjemah',
       'penerbit', 'kotaTerbit', 'tahunTerbit:number', 'edisi', 'bahasa', 'kategoriId',
-      'jenjangPembaca', 'deskripsi', 'sampulFileId', 'status'
+      'jenjangPembaca', 'deskripsi', 'sampulFileId', 'status',
+      'jenisKoleksiId', 'nomorPanggil'                       // 1.1
     ]),
 
     EKSEMPLAR: withAudit_([
@@ -986,19 +987,22 @@ function getSchema_() {
 
     ANGGOTA: withAudit_([
       'anggotaId', 'nomorInduk', 'nama', 'jenisAnggota', 'kelasId', 'kelasSnapshot',
-      'angkatan', 'kontak', 'tanggalBergabung:date', 'status'
+      'angkatan', 'kontak', 'tanggalBergabung:date', 'status',
+      'nisn', 'sumberData', 'tanggalKeluar:date', 'alasanKeluar'  // 1.1 (Dapodik, bebas pustaka)
     ]),
 
     PEMINJAMAN: withAudit_([
       'pinjamId', 'nomorTransaksi', 'anggotaId', 'anggotaNamaSnapshot', 'kelasSnapshot',
       'jenisAnggotaSnapshot', 'tahunId', 'tanggalPinjam:date', 'jatuhTempo:date',
-      'jumlahBuku:number', 'status', 'catatan', 'alasanBatal', 'requestId'
+      'jumlahBuku:number', 'status', 'catatan', 'alasanBatal', 'requestId',
+      'jenisPinjam', 'distribusiId'                          // 1.1: reguler | paket
     ]),
 
     DETAIL_PINJAM: withAudit_([
       'detailId', 'pinjamId', 'eksemplarId', 'bukuId', 'judulSnapshot', 'nomorIndukSnapshot',
       'status', 'tanggalKembali:date', 'kondisiKembali', 'hariTerlambat:number',
-      'denda:number', 'pengembalianId'
+      'denda:number', 'pengembalianId',
+      'jatuhTempo:date', 'jumlahPerpanjangan:number', 'dendaStatus'  // 1.1
     ]),
 
     PENGEMBALIAN: withAudit_([
@@ -1100,10 +1104,108 @@ function getSchema_() {
       'backupId', 'waktu:datetime', 'fileId', 'status', 'keterangan', 'createdBy'
     ],
 
+    // ---------- Revisi 1.1: fitur pelengkap (PRD 5.21–5.39) ----------
+
+    HARI_LIBUR: withAudit_([
+      'liburId', 'tanggal:date', 'keterangan', 'jenis'              // nasional | sekolah | semester
+    ]),
+
+    DISTRIBUSI_PAKET: withAudit_([
+      'distribusiId', 'nomor', 'tahunId', 'semester', 'kelasId', 'kelasSnapshot',
+      'tanggalDistribusi:date', 'jatuhTempo:date', 'judulBuku:json', 'jumlahSiswa:number',
+      'jumlahEksemplar:number', 'penanggungJawab', 'status', 'catatan'
+    ]),
+
+    PINJAM_KELAS: withAudit_([
+      'pinjamKelasId', 'nomor', 'kelasId', 'kelasSnapshot', 'penanggungJawab', 'tujuan',
+      'tanggalPinjam:date', 'jatuhTempo:date', 'jumlahEksemplar:number', 'status', 'catatan'
+    ]),
+
+    DETAIL_PINJAM_KELAS: withAudit_([
+      'detailId', 'pinjamKelasId', 'eksemplarId', 'judulSnapshot', 'nomorIndukSnapshot',
+      'status', 'tanggalKembali:date', 'kondisiKembali'
+    ]),
+
+    PERPANJANGAN: [
+      'perpanjanganId', 'detailId', 'pinjamId', 'jatuhTempoLama:date', 'jatuhTempoBaru:date',
+      'alasan', 'createdAt:datetime', 'createdBy'
+    ],
+
+    BEBAS_PUSTAKA: withAudit_([
+      'bebasPustakaId', 'nomorSurat', 'anggotaId', 'namaSnapshot', 'kelasSnapshot',
+      'keperluan', 'tanggal:date', 'hasilPemeriksaan:json', 'status', 'arsipFileId'
+    ]),
+
+    BUKU_TAMU: withAudit_([
+      'tamuId', 'tanggal:date', 'waktu:datetime', 'nama', 'instansi', 'keperluan', 'catatan'
+    ]),
+
+    BACA_DI_TEMPAT: [
+      'bacaId', 'tanggal:date', 'waktu:datetime', 'eksemplarId', 'bukuId', 'judulSnapshot',
+      'anggotaId', 'createdAt:datetime', 'createdBy'
+    ],
+
+    JENIS_KOLEKSI: withAudit_([
+      'jenisKoleksiId', 'kode', 'nama', 'kelompok', 'urutan:number', 'status'
+    ]),
+
+    BERSERI: withAudit_([
+      'berseriId', 'judul', 'penerbit', 'issn', 'frekuensi', 'sumber', 'bolehDipinjam:bool', 'status'
+    ]),
+
+    EDISI_BERSERI: withAudit_([
+      'edisiId', 'berseriId', 'volume', 'nomor', 'tanggalTerbit:date', 'tanggalTerima:date',
+      'eksemplarId', 'status', 'catatan'
+    ]),
+
+    PERAWATAN: withAudit_([
+      'perawatanId', 'tanggal:date', 'jenisTindakan', 'sasaran', 'eksemplarId', 'lokasi',
+      'uraian', 'biaya:number', 'fotoSebelumId', 'fotoSesudahId', 'jadwalBerikut:date', 'status'
+    ]),
+
+    USULAN_BUKU: withAudit_([
+      'usulanId', 'tanggal:date', 'judul', 'pengarang', 'isbn', 'pengusul', 'jenisPengusul',
+      'mataPelajaran', 'alasan', 'prioritas', 'status', 'alasanTolak', 'pengadaanId'
+    ]),
+
+    DOKUMEN_LEMBAGA: withAudit_([
+      'dokumenId', 'jenis', 'judul', 'nomor', 'tanggal:date', 'berlakuSampai:date',
+      'fileId', 'keterangan', 'status'
+    ]),
+
+    INDIKATOR_AKREDITASI: withAudit_([
+      'indikatorId', 'instrumen', 'komponen', 'kode', 'uraian', 'buktiDisarankan', 'urutan:number', 'status'
+    ]),
+
+    BUKTI_AKREDITASI: withAudit_([
+      'buktiId', 'indikatorId', 'jenisBukti', 'referensi', 'fileId', 'keterangan', 'status'
+    ]),
+
+    STANDAR: withAudit_([
+      'standarId', 'kode', 'uraian', 'rumus', 'ambang:number', 'satuan', 'sumberAturan', 'nilaiManual', 'aktif:bool'
+    ]),
+
+    JURNAL_HARIAN: withAudit_([
+      'jurnalId', 'tanggal:date', 'userId', 'namaSnapshot', 'kategori', 'uraian',
+      'volume:number', 'satuan', 'otomatis:bool'
+    ]),
+
     LOG_AKTIVITAS: c.LOG_AKTIVITAS
   };
   return SCHOOL_SCHEMA_CACHE_;
 }
+
+/** Jenis koleksi bawaan (PRD 5.29). Dibuat saat setup bila sheet masih kosong; dapat diubah sekolah. */
+var DEFAULT_JENIS_KOLEKSI = [
+  ['TEKS', 'Buku teks pelajaran', 'Buku teks'],
+  ['NONTEKS', 'Buku pengayaan / nonteks', 'Buku nonteks'],
+  ['REF', 'Referensi', 'Buku nonteks'],
+  ['FIKSI', 'Fiksi', 'Buku nonteks'],
+  ['BERSERI', 'Terbitan berseri', 'Nonbuku'],
+  ['AV', 'Audio-visual', 'Nonbuku'],
+  ['DIGITAL', 'Koleksi digital', 'Nonbuku'],
+  ['MULOK', 'Muatan lokal', 'Buku nonteks']
+];
 
 /** Nilai awal SETTINGS. Kunci di luar SETTING_RULES ditolak oleh settings.update. */
 var DEFAULT_SETTINGS = {
@@ -1489,6 +1591,16 @@ function setupDatabase_() {
     defaults.schemaVersion = String(APP.SCHEMA_VERSION);
     if (!current.setupAt) defaults.setupAt = now;
     writeSettings_(defaults, 'setup');
+
+    var jenis = Table_('JENIS_KOLEKSI');
+    if (!jenis.all().length) {
+      jenis.insertMany(DEFAULT_JENIS_KOLEKSI.map(function (j, i) {
+        return {
+          jenisKoleksiId: newId_('JK'), kode: j[0], nama: j[1], kelompok: j[2], urutan: i + 1, status: 'aktif',
+          createdAt: now, createdBy: 'setup', updatedAt: now, updatedBy: 'setup'
+        };
+      }));
+    }
 
     var admin = createFirstAccountIfNone_('admin', 'Admin Perpustakaan', ROLES.ADMIN);
 

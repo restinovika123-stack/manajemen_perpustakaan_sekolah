@@ -135,6 +135,16 @@ function setupDatabase_() {
     if (!current.setupAt) defaults.setupAt = now;
     writeSettings_(defaults, 'setup');
 
+    var jenis = Table_('JENIS_KOLEKSI');
+    if (!jenis.all().length) {
+      jenis.insertMany(DEFAULT_JENIS_KOLEKSI.map(function (j, i) {
+        return {
+          jenisKoleksiId: newId_('JK'), kode: j[0], nama: j[1], kelompok: j[2], urutan: i + 1, status: 'aktif',
+          createdAt: now, createdBy: 'setup', updatedAt: now, updatedBy: 'setup'
+        };
+      }));
+    }
+
     var admin = createFirstAccountIfNone_('admin', 'Admin Perpustakaan', ROLES.ADMIN);
 
     PropertiesService.getScriptProperties().setProperty('SETUP_COMPLETE', 'true');
