@@ -81,11 +81,13 @@ apps-script/          Backend SEKOLAH (→ dist/Code.gs)
   License.gs          Aktivasi & pengecekan lisensi ke pusat
   Settings.gs         Profil sekolah & aturan
   Setup.gs            Menu spreadsheet, setup database, reset admin, trigger
+  Install.gs          Menu "Pasang Otomatis" + dialog panduan deploy & tombol "Buka aplikasi"
 central-script/       Backend PUSAT LISENSI (→ dist/Pusat.gs, ditambah modul bertanda *)
   Config.gs, Schema.gs, Licenses.gs, Routes.gs, Setup.gs
 frontend/             Aplikasi web statis (tanpa build)
   index.html          Aplikasi sekolah
   pusat/index.html    Panel super admin
+  pasang/index.html   Installer terpandu untuk sekolah (±2–3 menit)
   assets/js/          config, api, store, ui, menu, app (router), pages/*, pusat/app.js
 dist/                 Hasil build: Code.gs (template sekolah), Pusat.gs
 build.config.json     URL Pusat Lisensi yang ditanam ke Code.gs saat build

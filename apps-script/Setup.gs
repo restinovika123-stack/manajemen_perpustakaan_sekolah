@@ -3,7 +3,7 @@
  *
  * Alur sekolah:
  *   1. Buat salinan template dari penyedia aplikasi (sudah berisi Code.gs).
- *   2. Menu "Pustaka Sekolah" > "1. Siapkan Database" → masukkan kode lisensi,
+ *   2. Menu "Pustaka Sekolah" > "▶ Pasang Otomatis" → masukkan kode lisensi,
  *      lalu semua sheet + akun admin dibuat.
  *   3. Deploy sebagai Web App (Execute as: Me, Who has access: Anyone).
  *   4. Tempel URL Web App di aplikasi (layar Hubungkan Sekolah), lalu login.
@@ -12,9 +12,11 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu(APP.NAME)
-    .addItem('1. Siapkan Database', 'menuSetup')
-    .addItem('2. Reset Password Admin', 'menuResetAdmin')
+    .addItem('▶ Pasang Otomatis (mulai di sini)', 'menuInstall')
+    .addItem('Buka Aplikasi / Info Pemasangan', 'menuInstallStatus')
+    .addItem('Reset Password Admin', 'menuResetAdmin')
     .addSeparator()
+    .addItem('Perbarui Struktur Database', 'menuSetup')
     .addItem('Aktivasi / Ganti Kode Lisensi', 'menuLicense')
     .addItem('Periksa Struktur Database', 'menuCheckSchema')
     .addItem('Info Deployment & Versi', 'menuInfo')
@@ -96,7 +98,7 @@ function menuCheckSchema() {
     ui.alert('Struktur database', 'Semua ' + report.checked + ' sheet sesuai skema versi ' + APP.SCHEMA_VERSION + '.', ui.ButtonSet.OK);
   } else {
     ui.alert('Struktur database perlu diperbarui',
-      report.problems.join('\n') + '\n\nJalankan menu "1. Siapkan Database" untuk memperbaiki (data tidak dihapus).', ui.ButtonSet.OK);
+      report.problems.join('\n') + '\n\nJalankan menu "Perbarui Struktur Database" untuk memperbaiki (data tidak dihapus).', ui.ButtonSet.OK);
   }
 }
 

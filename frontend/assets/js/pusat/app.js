@@ -283,7 +283,7 @@ async function pageLicenses(main, s) {
         await dialog({
           title: 'Lisensi dibuat',
           body: html`<p>Kirimkan kode ini kepada <strong>${r.license.namaPemegang}</strong> bersama tautan salinan template.
-            Kode dimasukkan saat menjalankan menu <em>Siapkan Database</em>.</p>
+            Kode dimasukkan saat menjalankan menu <em>Pasang Otomatis</em> (atau langsung di halaman /pasang/).</p>
             <p><code class="big">${r.license.kodeLisensi}</code></p>`,
           confirmText: 'Selesai', hideCancel: true,
         });

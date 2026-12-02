@@ -12,11 +12,11 @@ sequenceDiagram
   participant S as Sekolah
   participant T as Salinan template (Code.gs)
   P->>Pusat: Buat lisensi → PSTK-XXXX-…
-  P->>S: Kirim kode + tautan salin template
-  S->>T: Buat salinan, menu "Siapkan Database", masukkan kode
+  P->>S: Kirim kode + alamat installer /pasang/
+  S->>T: Installer /pasang/ → buat salinan, menu "Pasang Otomatis", masukkan kode
   T->>Pusat: license.check (kode, instanceId)
   Pusat-->>T: aktif → kode terikat ke spreadsheet ini
-  S->>T: Deploy Web App, tempel URL di aplikasi, login
+  S->>T: Deploy Web App → tombol "Buka aplikasi" → login
   loop setiap 12 jam
     T->>Pusat: license.check
   end
@@ -49,24 +49,26 @@ Repositori: `restinovika123-stack/manajemen_perpustakaan_sekolah`.
 6. Masukkan URL itu di dua tempat:
    - `build.config.json` → `"licenseServerUrl": "<URL /exec Pusat>"`
    - `frontend/assets/js/config.js` → `CENTRAL_API_URL: '<URL /exec Pusat>'`
+   - `build.config.json` → `"frontendUrl": "https://<proyek>.pages.dev"` (alamat aplikasi, untuk tombol **Buka aplikasi** di dialog pemasangan)
 7. Commit dan push. Buka `/pusat/`, login sebagai `superadmin`, lalu ganti password.
 
 ### A3. Template spreadsheet untuk sekolah
 
-1. Jalankan `node tools/build-gs.mjs`. Pastikan outputnya menulis `lisensi: aktif`. Artinya URL Pusat sudah tertanam di `dist/Code.gs`.
+1. Jalankan `node tools/build-gs.mjs`. Pastikan outputnya menulis `lisensi: aktif` dan `tombol "Buka aplikasi": https://…`. Artinya URL Pusat dan alamat aplikasi sudah tertanam di `dist/Code.gs`.
 2. Buat Google Spreadsheet baru, mis. **"Pustaka Sekolah — Database (Template)"**.
 3. **Ekstensi → Apps Script** → hapus isi `Code.gs` → tempel seluruh isi `dist/Code.gs` → Simpan.
 4. Project Settings → *Time zone*: **(GMT+07:00) Jakarta**.
-5. **Jangan jalankan menu Siapkan Database di template.** Biarkan kosong.
+5. **Jangan jalankan menu Pasang Otomatis di template.** Biarkan kosong.
 6. Share → *General access: Anyone with the link — Viewer*. Tautan untuk pembeli:
    `https://docs.google.com/spreadsheets/d/<ID_TEMPLATE>/copy`
+7. Isi tautan itu di `frontend/assets/js/config.js` → `TEMPLATE_COPY_URL`, lalu commit dan push. Installer `/pasang/` memakai tautan ini.
 
 Saat sekolah membuat salinan, Google ikut menyalin kodenya, tetapi **tidak** menyalin Script Properties. Karena itu setiap salinan mendapat identitas (`instanceId`), pepper password, dan status lisensinya sendiri.
 
 ### A4. Menjual / memberikan akses ke sekolah baru
 
 1. Panel `/pusat/` → **Buat lisensi baru**: nama pembeli, kontak, nama sekolah, tanggal berlaku (opsional).
-2. Kirim ke pembeli: **kode lisensi** dan **tautan salin template**, beserta bagian **B** panduan ini.
+2. Kirim ke pembeli: **kode lisensi** dan alamat installer **`https://<proyek>.pages.dev/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
 3. Pantau kolom **Pemakaian**. Setelah sekolah melakukan aktivasi, kolom ini menampilkan "Terpasang", tanggal cek terakhir, versi, dan jumlah akun.
 
 Tindakan lain di panel:
@@ -93,33 +95,39 @@ Tindakan lain di panel:
 
 Gunakan akun Google milik perpustakaan/sekolah, bukan akun pribadi petugas yang bisa berganti.
 
-### B1. Buat salinan template
+### B1. Cara cepat: installer (±2–3 menit, disarankan)
 
-Buka tautan salin dari penyedia → **Buat salinan**. Kode aplikasi (`Code.gs`) sudah terpasang di dalamnya.
+Buka **`https://<alamat-aplikasi>/pasang/`** dan ikuti 4 langkah:
 
-### B2. Siapkan database
+| Langkah | Yang dilakukan | Waktu |
+|---|---|---|
+| 1. Kode lisensi | Masukkan kode `PSTK-…`; installer memeriksa keabsahannya tanpa mengikatnya | ±20 detik |
+| 2. Salin template | Klik **Buat salinan template** → **Buat salinan** di Google | ±20 detik |
+| 3. Pasang Otomatis | Di spreadsheet: menu **Pustaka Sekolah → ▶ Pasang Otomatis**, izinkan akses Google, tempel kode lisensi. Database, akun admin, dan lisensi disiapkan sekaligus | ±40 detik |
+| 4. Aktifkan & buka | Di jendela pemasangan: **Buka editor Apps Script** → **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*) → kembali, klik **Saya sudah deploy — cek sekarang** → **Buka aplikasi** | ±60 detik |
 
-1. Buka salinan spreadsheet. Tunggu menu **Pustaka Sekolah** muncul (muat ulang halaman jika belum).
-2. **Pustaka Sekolah → 1. Siapkan Database.** Saat pertama kali, Google meminta izin: pilih akun → *Advanced* → *Go to … (unsafe)* → *Allow*. Peringatan ini muncul karena script belum diverifikasi Google. Izin yang diminta hanya untuk spreadsheet ini dan untuk menghubungi server lisensi.
-3. Masukkan **kode lisensi** (`PSTK-XXXX-XXXX-XXXX-XXXX`).
-4. Catat **username `admin`** dan **password sementara** yang ditampilkan.
+Tombol **Buka aplikasi** langsung menghubungkan aplikasi ke database sekolah dan membuka halaman login, sehingga URL tidak perlu disalin manual. Jika tombol tidak muncul, tempel URL Web App di langkah 4 installer.
 
-### B3. Deploy Web App
+> Peringatan "Google belum memverifikasi aplikasi ini" saat memberi izin itu normal: script dibuat khusus untuk spreadsheet sekolah dan hanya meminta akses ke spreadsheet tersebut serta ke server lisensi.
 
-1. **Ekstensi → Apps Script → Deploy → New deployment.**
-2. Klik ikon roda → **Web app**: *Execute as: **Me***, *Who has access: **Anyone***.
-3. **Deploy**, izinkan akses bila diminta, lalu salin **Web app URL** (berakhiran `/exec`).
+### B2. Cara manual (tanpa installer)
+
+1. Buka tautan salin template → **Buat salinan**.
+2. Di salinan: menu **Pustaka Sekolah → ▶ Pasang Otomatis** (izinkan akses, masukkan kode lisensi). Catat **username `admin`** dan **password sementara**.
+3. **Ekstensi → Apps Script → Deploy → New deployment** → ikon roda → **Web app** (*Execute as: **Me***, *Who has access: **Anyone***) → **Deploy** → salin URL `/exec`.
+4. Buka alamat aplikasi dan tempel URL tersebut di layar **Hubungkan ke database sekolah**.
+
+Menu **Buka Aplikasi / Info Pemasangan** dapat dibuka kapan saja untuk menampilkan ulang tautan aplikasi sekolah.
 
 ### B4. Memperbarui ke versi baru
 
 1. Buka Apps Script, ganti seluruh isi `Code.gs` dengan versi terbaru dari penyedia, lalu Simpan.
 2. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.** URL tidak berubah.
-3. Jalankan **Pustaka Sekolah → 1. Siapkan Database** untuk menambah sheet/kolom baru. Data lama tidak dihapus.
+3. Jalankan **Pustaka Sekolah → Perbarui Struktur Database** untuk menambah sheet/kolom baru. Data lama tidak dihapus.
 
 ### B5. Mulai memakai aplikasi
 
-1. Buka alamat aplikasi, lalu tempel URL Web App di layar **Hubungkan ke database sekolah**.
-   Tautan siap pakai untuk petugas: `https://<alamat-aplikasi>/#/hubungkan?api=<URL Web App>`
+1. Petugas lain cukup membuka tautan dari menu **Buka Aplikasi / Info Pemasangan** (bentuknya `https://<alamat-aplikasi>/#/hubungkan?api=<URL Web App>&auto=1`), atau menempel URL Web App di layar **Hubungkan ke database sekolah**.
 2. Login dengan `admin` + password sementara, lalu buat password baru.
 3. Isi **Pengaturan → Profil & Aturan**. Buat akun petugas lain di **Kelola Pengguna** bila perlu.
 

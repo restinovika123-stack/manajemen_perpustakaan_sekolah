@@ -197,3 +197,6 @@ input[aria-invalid="true"] { border-color: var(--c-danger); }
 .list-head input { max-width: 300px; }
 .table tr[hidden] { display: none !important; }
 @media (max-width: 960px) { .span-2 { grid-column: auto; } }
+
+/* ---------- Ajakan pasang (layar Hubungkan) ---------- */
+.install-cta { margin-top: 1.25rem; padding: 12px 14px; border: 1px dashed var(--c-border); border-radius: 8px; font-size: .9rem; display: flex; flex-direction: column; gap: .6rem; }

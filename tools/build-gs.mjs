@@ -60,6 +60,16 @@ if (!/LICENSE_SERVER_URL: ''/.test(cfg.text)) {
   process.exit(1);
 }
 cfg.text = cfg.text.replace("LICENSE_SERVER_URL: ''", `LICENSE_SERVER_URL: '${licenseUrl}'`);
+const frontendUrl = String(buildConfig.frontendUrl || '').replace(/\/+$/, '');
+if (frontendUrl && !/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~\/-]*)?$/.test(frontendUrl)) {
+  console.error('build.config.json: frontendUrl harus alamat https aplikasi, mis. https://pustaka-sekolah.pages.dev');
+  process.exit(1);
+}
+if (!/APP_URL: ''/.test(cfg.text)) {
+  console.error("apps-script/Config.gs harus berisi APP_URL: '' (diisi saat build).");
+  process.exit(1);
+}
+cfg.text = cfg.text.replace("APP_URL: ''", `APP_URL: '${frontendUrl}'`);
 const code = bundle('Pustaka Sekolah — backend sekolah', schoolSources,
   'Cara pasang: buat salinan template dari penyedia aplikasi (kode ini sudah terpasang),\n * lalu menu "Pustaka Sekolah" → "1. Siapkan Database".');
 
@@ -75,5 +85,5 @@ fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'Code.gs'), code);
 fs.writeFileSync(path.join(OUT, 'Pusat.gs'), pusat);
 fs.copyFileSync(path.join(SCHOOL, 'appsscript.json'), path.join(OUT, 'appsscript.json'));
-console.log(`dist/Code.gs  (${schoolSources.length} modul, ${(code.length / 1024).toFixed(1)} KB) — lisensi: ${licenseUrl ? 'aktif' : 'TIDAK DIPERIKSA (licenseServerUrl kosong)'}`);
+console.log(`dist/Code.gs  (${schoolSources.length} modul, ${(code.length / 1024).toFixed(1)} KB) — lisensi: ${licenseUrl ? 'aktif' : 'TIDAK DIPERIKSA (licenseServerUrl kosong)'} · tombol "Buka aplikasi": ${frontendUrl || 'NONAKTIF (frontendUrl kosong)'}`);
 console.log(`dist/Pusat.gs (${centralSources.length} modul, ${(pusat.length / 1024).toFixed(1)} KB)`);

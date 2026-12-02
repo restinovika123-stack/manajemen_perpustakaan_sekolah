@@ -158,6 +158,41 @@ test('peran operator: kelola lisensi, tetapi tidak bisa kelola akun atau melepas
   assert.equal(c.call('activity.list', {}, token).ok, true);
 });
 
+test('license.peek (installer): cek kode tanpa mengikat dan tanpa membocorkan data pemegang', () => {
+  const { c, token } = setupCentral();
+  const lic = createLicense(c, token);
+  const before = JSON.stringify(c.ss.getSheetByName('LISENSI').data);
+  const peek = c.call('license.peek', { kodeLisensi: ' ' + lic.kodeLisensi.toLowerCase() + ' ' });
+  assert.equal(peek.ok, true);
+  assert.equal(peek.data.status, 'aktif');
+  assert.equal(peek.data.terpakai, false);
+  assert.ok(!('namaPemegang' in peek.data) && !('kontak' in peek.data));
+  assert.equal(JSON.stringify(c.ss.getSheetByName('LISENSI').data), before, 'peek tidak mengubah data');
+  assert.equal(c.call('license.peek', { kodeLisensi: 'PSTK-AAAA-AAAA-AAAA-AAAA' }).data.status, 'tidak_dikenal');
+  assert.equal(c.call('license.peek', { kodeLisensi: 'asal' }).data.status, 'tidak_dikenal');
+
+  const school = newSchool(c);
+  school.s.context.activateLicense_(lic.kodeLisensi);
+  assert.equal(c.call('license.peek', { kodeLisensi: lic.kodeLisensi }).data.terpakai, true);
+});
+
+test('installer sekolah: tautan "Buka aplikasi" dan status pemasangan', () => {
+  const { c } = setupCentral();
+  const school = newSchool(c);
+  const ctx = school.s.context;
+  ctx.APP.APP_URL = 'https://pustaka-sekolah.pages.dev/';
+  const url = 'https://script.google.com/macros/s/AKfycbTes1234567890abcdef/exec';
+  assert.equal(ctx.buildAppLink_(url), 'https://pustaka-sekolah.pages.dev/#/hubungkan?api=' + encodeURIComponent(url) + '&auto=1');
+  assert.equal(ctx.buildAppLink_('https://script.google.com/macros/s/AKfycbTes1234567890abcdef/dev'), '', 'URL /dev ditolak');
+  assert.equal(ctx.buildAppLink_('https://evil.example/exec'), '');
+  const st = ctx.installerStatus();
+  assert.equal(st.setupComplete, true);
+  assert.equal(st.webAppUrl, '', 'belum di-deploy di mock');
+  const html = ctx.installDialogHtml_({ username: 'admin', tempPassword: 'Ab3<x>' }, 'SCRIPT_ID');
+  assert.ok(html.includes('Ab3&lt;x&gt;'), 'password di-escape');
+  assert.ok(html.includes('/home/projects/SCRIPT_ID/edit'));
+});
+
 test('data yang dikirim sekolah ke pusat terbatas (tanpa data perpustakaan)', () => {
   const { c, token } = setupCentral();
   const lic = createLicense(c, token);

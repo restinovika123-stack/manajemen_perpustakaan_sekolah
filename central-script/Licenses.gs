@@ -98,6 +98,30 @@ function licenseCheck_(payload) {
   return { status: status, berlakuSampai: lic.berlakuSampai || '', pesan: pesan };
 }
 
+/**
+ * Cek kode dari halaman installer (/pasang/) TANPA mengikat ke spreadsheet dan tanpa
+ * mengubah data. Hanya mengembalikan status ringkas yang aman ditampilkan ke pemegang kode.
+ */
+function licensePeek_(payload) {
+  var kode = String(payload.kodeLisensi || '').trim().toUpperCase().replace(/\s+/g, '');
+  var unknown = { status: 'tidak_dikenal', pesan: 'Kode lisensi tidak dikenal. Periksa kembali kode dari penyedia aplikasi.' };
+  if (!/^PSTK(-[A-Z0-9]{4}){4}$/.test(kode)) return unknown;
+  var lic = Table_('LISENSI').findOne('kodeLisensi', kode);
+  if (!lic) return unknown;
+  var status = effectiveLicenseStatus_(lic);
+  var pesan = status === 'aktif'
+    ? (lic.instanceId ? 'Kode sudah dipakai di sebuah spreadsheet. Lanjutkan hanya jika Anda memasang ulang di spreadsheet yang sama.' : 'Kode valid dan siap dipakai.')
+    : status === 'kedaluwarsa' ? 'Masa berlaku lisensi berakhir pada ' + lic.berlakuSampai + '.'
+    : 'Lisensi dinonaktifkan. Hubungi penyedia aplikasi.';
+  return {
+    status: status,
+    terpakai: !!lic.instanceId,
+    namaSekolah: lic.namaSekolah || '',
+    berlakuSampai: lic.berlakuSampai || '',
+    pesan: pesan
+  };
+}
+
 // ---------- Super admin / operator ----------
 
 function licensesList_(payload, ctx) {

@@ -7,6 +7,8 @@ export const CONFIG = {
   REQUEST_TIMEOUT_MS: 30000,
   // URL Web App Pusat Lisensi (panel super admin di /pusat/). Kosong = diminta saat membuka panel.
   CENTRAL_API_URL: '',
+  // Tautan "buat salinan" template spreadsheet sekolah (…/spreadsheets/d/<ID>/copy). Dipakai installer /pasang/.
+  TEMPLATE_COPY_URL: '',
   // Link panduan untuk sekolah (ganti dengan URL dokumentasi Anda di GitHub).
   GUIDE_URL: 'https://github.com/',
 };

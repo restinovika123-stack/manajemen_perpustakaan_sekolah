@@ -28,21 +28,15 @@ export function renderConnect(root, { navigate }) {
           </label>
           <button class="btn btn-primary btn-block" type="submit">Hubungkan</button>
         </form>
-        <details class="help">
-          <summary>Belum punya URL Web App?</summary>
-          <ol>
-            <li>Buat salinan template spreadsheet dari penyedia aplikasi.</li>
-            <li>Buka salinan, pilih menu <strong>${CONFIG.APP_NAME} → 1. Siapkan Database</strong>, masukkan kode lisensi, lalu catat password admin sementara.</li>
-            <li>Buka <strong>Ekstensi → Apps Script → Deploy → New deployment</strong>, pilih jenis <em>Web app</em>,
-              <em>Execute as: Me</em>, <em>Who has access: Anyone</em>.</li>
-            <li>Salin URL yang berakhiran <code>/exec</code> dan tempel di atas.</li>
-          </ol>
-          <p><a href="${CONFIG.GUIDE_URL}" target="_blank" rel="noopener">Panduan lengkap</a></p>
-        </details>
+        <div class="install-cta">
+          <b>Sekolah baru?</b> Pasang aplikasi dalam ±2–3 menit dengan panduan langkah demi langkah.
+          <a class="btn btn-block" href="pasang/">Pasang aplikasi untuk sekolah saya →</a>
+        </div>
       </div>
     </div>`);
 
   const form = $('#connectForm', root);
+  const autoConnect = params.get('auto') === '1' && params.get('api');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]');
@@ -56,11 +50,14 @@ export function renderConnect(root, { navigate }) {
     await withBusy(btn, async () => {
       try {
         const info = await api('system.info', {}, { url, token: null });
+        if (info.kind === 'pusat') {
+          throw new ApiError('WRONG_KIND', 'URL ini milik Pusat Lisensi, bukan database sekolah. Gunakan URL Web App dari spreadsheet sekolah.', { field: 'apiUrl' });
+        }
         if (info.apiVersion !== CONFIG.API_VERSION) {
           throw new ApiError('VERSION', `Versi backend sekolah (API v${info.apiVersion}) tidak cocok dengan aplikasi (API v${CONFIG.API_VERSION}). Perbarui kode Apps Script sesuai panduan.`);
         }
         if (!info.setupComplete) {
-          throw new ApiError('NOT_SETUP', 'Terhubung, tetapi database belum disiapkan. Buka spreadsheet lalu jalankan menu "1. Siapkan Database".');
+          throw new ApiError('NOT_SETUP', 'Terhubung, tetapi database belum disiapkan. Buka spreadsheet lalu jalankan menu "▶ Pasang Otomatis".');
         }
         if (store.getApiUrl() !== url) store.clearSession();
         store.setApiUrl(url);
@@ -76,4 +73,7 @@ export function renderConnect(root, { navigate }) {
       }
     });
   });
+
+  // Tautan dari installer / dialog "Pasang Otomatis" (…#/hubungkan?api=…&auto=1): hubungkan langsung.
+  if (autoConnect) form.requestSubmit();
 }

@@ -35,6 +35,10 @@ var APP = {
   LICENSE_RETRY_MINUTES: 30,      // jika pusat tidak terjangkau, coba lagi 30 menit kemudian
   LICENSE_GRACE_DAYS: 7,          // tetap boleh dipakai selama ini bila pusat tidak terjangkau
 
+  // Alamat aplikasi web (frontend), mis. https://pustaka-sekolah.pages.dev — diisi saat build
+  // dari build.config.json. Dipakai dialog "Pasang Otomatis" untuk tombol "Buka aplikasi".
+  APP_URL: '',
+
   MAX_REQUEST_BYTES: 1024 * 1024,
   LOCK_WAIT_MS: 20000,
   IDEMPOTENCY_TTL_SECONDS: 600

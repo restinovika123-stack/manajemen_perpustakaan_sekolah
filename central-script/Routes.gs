@@ -6,6 +6,8 @@ function getRoutes_() {
 
     // Dipanggil oleh Code.gs sekolah (server ke server).
     'license.check': { handler: licenseCheck_, public: true, lock: true },
+    // Dipanggil halaman installer /pasang/ — hanya membaca.
+    'license.peek': { handler: licensePeek_, public: true },
 
     'auth.login': { handler: authLogin_, public: true, lock: true },
     'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },

@@ -37,7 +37,7 @@ HTTP status selalu 200 (keterbatasan `ContentService`); gunakan `ok` dan `error.
 | `CONFLICT` | Duplikat (mis. username) atau melanggar aturan (admin terakhir) |
 | `LOCKED` | Akun dikunci sementara setelah 5 kali gagal login |
 | `BUSY` | Gagal memperoleh lock dalam 20 detik; coba lagi |
-| `NOT_SETUP` | Menu *Siapkan Database* belum dijalankan / struktur sheet kurang |
+| `NOT_SETUP` | Menu *Pasang Otomatis* belum dijalankan / struktur sheet kurang |
 | `LICENSE_REQUIRED` | (Sekolah) Kode lisensi belum diaktifkan di spreadsheet |
 | `LICENSE_INACTIVE` | (Sekolah) Lisensi dinonaktifkan, kedaluwarsa, terpasang di spreadsheet lain, atau tidak terverifikasi > 7 hari |
 | `INTERNAL` | Kesalahan tak terduga (detail hanya di log eksekusi Apps Script) |
@@ -75,6 +75,7 @@ Format request/response sama. Aksi `auth.*` dan `users.*` identik dengan backend
 |---|---|---|---|
 | `system.info` | ✓ | | `{}` → `{ app, kind: "pusat", version, apiVersion, setupComplete }` |
 | `license.check` | ✓ | | Dipanggil `Code.gs` sekolah: `{ kodeLisensi, instanceId, namaSekolah, npsn, version, jumlahAkun }` → `{ status: "aktif"\|"nonaktif"\|"kedaluwarsa"\|"terikat_lain"\|"tidak_dikenal", berlakuSampai, pesan }` |
+| `license.peek` | ✓ | | Dipanggil installer `/pasang/`: `{ kodeLisensi }` → `{ status, terpakai, namaSekolah, berlakuSampai, pesan }` (hanya membaca, tidak mengikat) |
 | `licenses.list` | | superadmin, operator | `{}` → `{ items: [license], summary: { total, aktif, nonaktif, kedaluwarsa, belumDipakai, aktif7Hari } }` |
 | `licenses.create` | | superadmin, operator | `{ namaPemegang, kontak?, namaSekolah?, berlakuSampai?, catatan? }` → `{ license }` |
 | `licenses.update` | | superadmin, operator | `{ lisensiId, namaPemegang?, kontak?, namaSekolah?, status?, berlakuSampai?, catatan? }` → `{ license }` |

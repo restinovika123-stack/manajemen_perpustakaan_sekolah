@@ -5,7 +5,7 @@ Aplikasi web untuk petugas perpustakaan SD/SMP/SMA/SMK: koleksi, anggota, peminj
 ## Model
 
 - **Frontend** (repositori ini, folder `frontend/`) di-host di Cloudflare Pages. Semua sekolah memakai alamat yang sama.
-- **Sekolah** mendapat **salinan template spreadsheet** yang sudah berisi `Code.gs`. Mereka menjalankan Setup dengan kode lisensi, lalu men-deploy Web App dengan akun Google sekolah sendiri. Data setiap sekolah tetap di Drive sekolah tersebut.
+- **Sekolah** memasang lewat installer **`/pasang/`** (±2–3 menit): mendapat **salinan template spreadsheet** yang sudah berisi `Code.gs`. Mereka menjalankan Setup dengan kode lisensi, lalu men-deploy Web App dengan akun Google sekolah sendiri. Data setiap sekolah tetap di Drive sekolah tersebut.
 - **Super admin (penyedia)** mengelola lisensi sekolah di **Pusat Lisensi** (`dist/Pusat.gs`) melalui panel `/pusat/`: membuat kode, menonaktifkan, memperpanjang, dan memindahkan lisensi. Pusat tidak melihat data perpustakaan sekolah.
 
 ## Status
@@ -25,7 +25,7 @@ Aplikasi web untuk petugas perpustakaan SD/SMP/SMA/SMK: koleksi, anggota, peminj
 
 ## Dokumentasi
 
-- [Panduan deploy](docs/PANDUAN_DEPLOY.md) — penyedia (Pusat, template, lisensi) dan sekolah
+- [Panduan deploy](docs/PANDUAN_DEPLOY.md) — penyedia (Pusat, template, lisensi) dan sekolah (installer `/pasang/` ±2–3 menit)
 - [Arsitektur & keamanan](docs/ARSITEKTUR.md) — termasuk penyesuaian terhadap PRD
 - [Kontrak API](docs/API.md)
 - [Skema database](docs/SKEMA_DATABASE.md)
