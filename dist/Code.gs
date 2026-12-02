@@ -1,0 +1,1478 @@
+/**
+ * Pustaka Sekolah — backend Apps Script v0.1.0
+ * File gabungan hasil build (tools/build-gs.mjs). Jangan diedit langsung;
+ * ubah file di folder apps-script/ lalu build ulang.
+ *
+ * Cara pasang: Spreadsheet → Ekstensi → Apps Script → hapus isi Code.gs →
+ * tempel seluruh isi file ini → Simpan → muat ulang spreadsheet →
+ * menu "Pustaka Sekolah" → "1. Siapkan Database".
+ */
+
+// ============================================================
+// Config.gs
+// ============================================================
+
+/**
+ * @OnlyCurrentDoc
+ * (Anotasi di atas membatasi izin script hanya ke spreadsheet ini, bukan seluruh Google Drive.)
+ */
+
+/**
+ * Konfigurasi aplikasi (backend).
+ *
+ * Satu spreadsheet = satu sekolah. Script ini terikat (bound) ke spreadsheet
+ * template yang disalin oleh setiap sekolah, lalu di-deploy sebagai Web App
+ * oleh akun Google sekolah tersebut.
+ */
+var APP = {
+  NAME: 'Pustaka Sekolah',
+  VERSION: '0.1.0',
+  // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
+  API_VERSION: 1,
+  SCHEMA_VERSION: 1,
+
+  TIMEZONE: 'Asia/Jakarta',
+
+  SESSION_HOURS: 8,
+  SESSION_CACHE_SECONDS: 600,
+
+  // PBKDF2-HMAC-SHA256. Disimpan per akun sehingga bisa dinaikkan tanpa merusak akun lama.
+  PASSWORD_ITERATIONS: 1000,
+  PASSWORD_MIN_LENGTH: 8,
+  MAX_FAILED_LOGIN: 5,
+  LOCK_MINUTES: 15,
+
+  MAX_REQUEST_BYTES: 1024 * 1024,
+  LOCK_WAIT_MS: 20000,
+  IDEMPOTENCY_TTL_SECONDS: 600
+};
+
+var ROLES = {
+  ADMIN: 'admin',     // petugas utama: juga mengelola akun petugas lain
+  PETUGAS: 'petugas'
+};
+
+var STATUS_AKUN = {
+  AKTIF: 'aktif',
+  NONAKTIF: 'nonaktif'
+};
+
+// ============================================================
+// Auth.gs
+// ============================================================
+
+/**
+ * Autentikasi dan sesi.
+ *
+ * Password: PBKDF2-HMAC-SHA256 (salt acak per akun + pepper di Script Properties).
+ * Sesi: token acak dikirim ke frontend; yang disimpan di sheet hanya SHA-256 token.
+ */
+
+var PEPPER_PROPERTY = 'PASSWORD_PEPPER';
+
+function getPepper_() {
+  var props = PropertiesService.getScriptProperties();
+  var pepper = props.getProperty(PEPPER_PROPERTY);
+  if (!pepper) {
+    pepper = randomToken_();
+    props.setProperty(PEPPER_PROPERTY, pepper);
+  }
+  return pepper;
+}
+
+function utf8Bytes_(text) {
+  return Utilities.newBlob(String(text)).getBytes();
+}
+
+/** PBKDF2-HMAC-SHA256, satu blok (32 byte). Salt efektif = salt + pepper. */
+function pbkdf2Sha256Hex_(password, salt, iterations) {
+  var key = utf8Bytes_(password);
+  var msg = utf8Bytes_(salt).concat([0, 0, 0, 1]);
+  var u = Utilities.computeHmacSha256Signature(msg, key);
+  var t = u.slice();
+  for (var i = 1; i < iterations; i++) {
+    u = Utilities.computeHmacSha256Signature(u, key);
+    for (var j = 0; j < t.length; j++) t[j] ^= u[j];
+  }
+  return bytesToHex_(t);
+}
+
+function hashPassword_(password, salt, iterations) {
+  return pbkdf2Sha256Hex_(password, salt + getPepper_(), iterations);
+}
+
+function makePasswordRecord_(password) {
+  var salt = randomToken_().slice(0, 32);
+  var iterations = APP.PASSWORD_ITERATIONS;
+  return { passwordHash: hashPassword_(password, salt, iterations), salt: salt, iterations: iterations };
+}
+
+function validateNewPassword_(password) {
+  if (typeof password !== 'string' || password.length < APP.PASSWORD_MIN_LENGTH) {
+    throw AppError_(ERR.VALIDATION, 'Password minimal ' + APP.PASSWORD_MIN_LENGTH + ' karakter.', { field: 'newPassword' });
+  }
+  if (password.length > 128) {
+    throw AppError_(ERR.VALIDATION, 'Password terlalu panjang (maksimal 128 karakter).', { field: 'newPassword' });
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw AppError_(ERR.VALIDATION, 'Password harus mengandung huruf dan angka.', { field: 'newPassword' });
+  }
+}
+
+function normalizeUsername_(username) {
+  return String(username || '').trim().toLowerCase();
+}
+
+function publicUser_(u) {
+  return {
+    userId: u.userId,
+    username: u.username,
+    nama: u.nama,
+    role: u.role,
+    status: u.status,
+    mustChangePassword: !!u.mustChangePassword,
+    lastLoginAt: u.lastLoginAt || ''
+  };
+}
+
+// ---------- Handler ----------
+
+function authLogin_(payload, ctx) {
+  var username = normalizeUsername_(requireString_(payload, 'username', { label: 'Username', max: 64 }));
+  var password = payload && typeof payload.password === 'string' ? payload.password : '';
+  if (!password) throw AppError_(ERR.VALIDATION, 'Password wajib diisi.', { field: 'password' });
+  if (password.length > 128) throw AppError_(ERR.VALIDATION, 'Username atau password salah.');
+
+  var users = Table_('USERS');
+  var user = users.findOne('username', username);
+  var genericError = AppError_(ERR.UNAUTHENTICATED, 'Username atau password salah.');
+
+  if (!user) {
+    // Samakan waktu respons dengan akun yang ada agar username tidak mudah ditebak.
+    hashPassword_(password, 'dummy-salt', APP.PASSWORD_ITERATIONS);
+    throw genericError;
+  }
+  if (user.status !== STATUS_AKUN.AKTIF) {
+    throw AppError_(ERR.FORBIDDEN, 'Akun tidak aktif. Hubungi admin perpustakaan sekolah.');
+  }
+  if (user.lockedUntil && user.lockedUntil > nowIso_()) {
+    throw AppError_(ERR.LOCKED, 'Akun dikunci sementara karena terlalu banyak percobaan gagal. Coba lagi setelah ' + APP.LOCK_MINUTES + ' menit.');
+  }
+
+  var hash = hashPassword_(password, user.salt, user.iterations || APP.PASSWORD_ITERATIONS);
+  if (!constantTimeEquals_(hash, user.passwordHash)) {
+    var failed = (user.failedAttempts || 0) + 1;
+    var patch = { failedAttempts: failed };
+    if (failed >= APP.MAX_FAILED_LOGIN) {
+      patch.failedAttempts = 0;
+      patch.lockedUntil = addMinutesIso_(APP.LOCK_MINUTES);
+      logActivity_({ user: user }, 'auth.locked', 'USERS', user.userId, 'Akun dikunci sementara setelah ' + failed + ' kali gagal login');
+    }
+    users.update(user._row, patch);
+    throw genericError;
+  }
+
+  var now = nowIso_();
+  users.update(user._row, { failedAttempts: 0, lockedUntil: '', lastLoginAt: now });
+
+  var session = createSession_(user, payload.userAgent);
+  logActivity_({ user: user }, 'auth.login', 'USERS', user.userId, 'Login berhasil');
+
+  user.lastLoginAt = now;
+  return {
+    token: session.token,
+    expiresAt: session.expiresAt,
+    user: publicUser_(user),
+    mustChangePassword: !!user.mustChangePassword
+  };
+}
+
+function createSession_(user, userAgent) {
+  var token = randomToken_();
+  var tokenHash = sha256Hex_(token);
+  var now = nowIso_();
+  var expiresAt = addMinutesIso_(APP.SESSION_HOURS * 60);
+  var row = {
+    sessionId: newId_('SES'),
+    tokenHash: tokenHash,
+    userId: user.userId,
+    createdAt: now,
+    expiresAt: expiresAt,
+    lastSeenAt: now,
+    revokedAt: '',
+    userAgent: String(userAgent || '').slice(0, 200)
+  };
+  Table_('SESSIONS').insert(row);
+  cacheSession_(tokenHash, row);
+  return { token: token, expiresAt: expiresAt, sessionId: row.sessionId };
+}
+
+function cacheSession_(tokenHash, row) {
+  CacheService.getScriptCache().put('sess:' + tokenHash, JSON.stringify({
+    sessionId: row.sessionId, userId: row.userId, expiresAt: row.expiresAt, revokedAt: row.revokedAt || ''
+  }), APP.SESSION_CACHE_SECONDS);
+}
+
+/**
+ * Validasi token dan kembalikan konteks { user, session }.
+ * Dipanggil router untuk setiap route non-publik.
+ */
+function requireSession_(token, route) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) {
+    throw AppError_(ERR.UNAUTHENTICATED, 'Sesi tidak valid. Silakan login kembali.');
+  }
+  var tokenHash = sha256Hex_(token);
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('sess:' + tokenHash);
+  var session = cached ? JSON.parse(cached) : null;
+
+  if (!session) {
+    var row = Table_('SESSIONS').findOne('tokenHash', tokenHash);
+    if (!row) throw AppError_(ERR.UNAUTHENTICATED, 'Sesi tidak ditemukan. Silakan login kembali.');
+    session = { sessionId: row.sessionId, userId: row.userId, expiresAt: row.expiresAt, revokedAt: row.revokedAt || '' };
+    cacheSession_(tokenHash, session);
+  }
+  if (session.revokedAt) throw AppError_(ERR.UNAUTHENTICATED, 'Sesi sudah berakhir. Silakan login kembali.');
+  if (session.expiresAt <= nowIso_()) throw AppError_(ERR.UNAUTHENTICATED, 'Sesi kedaluwarsa. Silakan login kembali.');
+
+  var user = Table_('USERS').findOne('userId', session.userId);
+  if (!user || user.status !== STATUS_AKUN.AKTIF) {
+    throw AppError_(ERR.UNAUTHENTICATED, 'Akun tidak aktif. Silakan hubungi admin perpustakaan.');
+  }
+  if (user.mustChangePassword && !(route && route.allowWhenPasswordChangeRequired)) {
+    throw AppError_(ERR.PASSWORD_CHANGE_REQUIRED, 'Anda harus mengganti password sementara terlebih dahulu.');
+  }
+  session.tokenHash = tokenHash;
+  return { user: user, session: session };
+}
+
+function revokeSessionByHash_(tokenHash) {
+  var sessions = Table_('SESSIONS');
+  var rowNumber = sessions.findRowNumber('tokenHash', tokenHash);
+  if (rowNumber) sessions.update(rowNumber, { revokedAt: nowIso_() });
+  CacheService.getScriptCache().remove('sess:' + tokenHash);
+}
+
+/** Cabut semua sesi aktif milik user, kecuali tokenHash yang dikecualikan. */
+function revokeUserSessions_(userId, exceptTokenHash) {
+  var sessions = Table_('SESSIONS');
+  var cache = CacheService.getScriptCache();
+  var now = nowIso_();
+  sessions.all().forEach(function (s) {
+    if (s.userId !== userId || s.revokedAt || s.tokenHash === exceptTokenHash) return;
+    sessions.update(s._row, { revokedAt: now });
+    cache.remove('sess:' + s.tokenHash);
+  });
+}
+
+function authLogout_(payload, ctx) {
+  revokeSessionByHash_(ctx.session.tokenHash);
+  logActivity_(ctx, 'auth.logout', 'USERS', ctx.user.userId, 'Logout');
+  return { loggedOut: true };
+}
+
+function authMe_(payload, ctx) {
+  return { user: publicUser_(ctx.user), expiresAt: ctx.session.expiresAt };
+}
+
+function authChangePassword_(payload, ctx) {
+  var oldPassword = payload && typeof payload.oldPassword === 'string' ? payload.oldPassword : '';
+  var newPassword = payload ? payload.newPassword : '';
+  var user = ctx.user;
+
+  var oldHash = hashPassword_(oldPassword, user.salt, user.iterations || APP.PASSWORD_ITERATIONS);
+  if (!constantTimeEquals_(oldHash, user.passwordHash)) {
+    throw AppError_(ERR.VALIDATION, 'Password lama salah.', { field: 'oldPassword' });
+  }
+  validateNewPassword_(newPassword);
+  if (newPassword === oldPassword) {
+    throw AppError_(ERR.VALIDATION, 'Password baru harus berbeda dari password lama.', { field: 'newPassword' });
+  }
+
+  var rec = makePasswordRecord_(newPassword);
+  Table_('USERS').update(user._row, {
+    passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+    mustChangePassword: false, updatedAt: nowIso_(), updatedBy: user.userId
+  });
+  revokeUserSessions_(user.userId, ctx.session.tokenHash);
+  logActivity_(ctx, 'auth.changePassword', 'USERS', user.userId, 'Password diganti; sesi lain dicabut');
+  user.mustChangePassword = false;
+  return { user: publicUser_(user) };
+}
+
+function authLogoutAll_(payload, ctx) {
+  revokeUserSessions_(ctx.user.userId, ctx.session.tokenHash);
+  logActivity_(ctx, 'auth.logoutAll', 'USERS', ctx.user.userId, 'Semua sesi lain dicabut');
+  return { done: true };
+}
+
+/** Hapus baris sesi yang sudah kedaluwarsa/dicabut lebih dari 7 hari. Dijalankan trigger harian. */
+function cleanupSessions() {
+  withLock_(function () {
+    var sessions = Table_('SESSIONS');
+    var cutoff = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    var rows = sessions.all().filter(function (s) {
+      return (s.revokedAt && s.revokedAt < cutoff) || (s.expiresAt && s.expiresAt < cutoff);
+    });
+    // Hapus dari bawah agar nomor baris di atasnya tidak bergeser.
+    rows.sort(function (a, b) { return b._row - a._row; }).forEach(function (s) {
+      sessions.sheet.deleteRow(s._row);
+    });
+  });
+}
+
+// ============================================================
+// Db.gs
+// ============================================================
+
+/**
+ * Lapisan akses data Google Sheets.
+ *
+ * - Kolom dipetakan dari baris header (baris 1), sehingga urutan kolom bebas.
+ * - Nilai dikonversi sesuai tipe di SCHEMA saat dibaca dan ditulis.
+ * - Baca/tulis memakai operasi batch (getValues/setValues).
+ * - Penulisan yang mengubah stok/status harus dibungkus withLock_() (router
+ *   melakukannya otomatis untuk route bertanda lock: true).
+ */
+
+var DB_CACHE_ = {}; // cache header per eksekusi
+
+function getSpreadsheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function getSheet_(name) {
+  var sheet = getSpreadsheet_().getSheetByName(name);
+  if (!sheet) {
+    throw AppError_(ERR.NOT_SETUP, 'Sheet "' + name + '" belum ada. Jalankan menu Setup pada spreadsheet.');
+  }
+  return sheet;
+}
+
+function Table_(name) {
+  if (DB_CACHE_[name]) return DB_CACHE_[name];
+  var specs = getTableSpec_(name);
+  var typeByName = {};
+  specs.forEach(function (s) { typeByName[s.name] = s.type; });
+
+  var sheet = getSheet_(name);
+  var lastCol = sheet.getLastColumn();
+  var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+  var indexByName = {};
+  headers.forEach(function (h, i) { if (h) indexByName[h] = i; });
+  specs.forEach(function (s) {
+    if (indexByName[s.name] === undefined) {
+      throw AppError_(ERR.NOT_SETUP, 'Kolom "' + s.name + '" tidak ada di sheet ' + name + '. Jalankan menu Setup untuk memperbarui struktur.');
+    }
+  });
+
+  var table = {
+    name: name,
+    sheet: sheet,
+    headers: headers,
+    width: headers.length,
+    typeOf: function (field) { return typeByName[field] || 'string'; },
+    col: function (field) {
+      var i = indexByName[field];
+      if (i === undefined) throw AppError_(ERR.INTERNAL, 'Kolom tidak dikenal: ' + name + '.' + field);
+      return i + 1;
+    },
+
+    /** Semua baris sebagai objek. Setiap objek punya properti _row (nomor baris saat dibaca). */
+    all: function () {
+      var lastRow = sheet.getLastRow();
+      if (lastRow < 2) return [];
+      var values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+      var out = [];
+      for (var r = 0; r < values.length; r++) {
+        var row = values[r];
+        if (isEmptyRow_(row)) continue;
+        out.push(rowToObject_(table, row, r + 2));
+      }
+      return out;
+    },
+
+    /** Cari baris pertama dengan field === value. Hanya membaca satu kolom untuk pencarian. */
+    findOne: function (field, value) {
+      var row = table.findRowNumber(field, value);
+      return row ? table.getRow(row) : null;
+    },
+
+    findRowNumber: function (field, value) {
+      var lastRow = sheet.getLastRow();
+      if (lastRow < 2) return 0;
+      var colValues = sheet.getRange(2, table.col(field), lastRow - 1, 1).getValues();
+      var needle = String(value);
+      for (var i = 0; i < colValues.length; i++) {
+        if (String(colValues[i][0]) === needle) return i + 2;
+      }
+      return 0;
+    },
+
+    getRow: function (rowNumber) {
+      var row = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
+      return rowToObject_(table, row, rowNumber);
+    },
+
+    insert: function (obj) {
+      return table.insertMany([obj])[0];
+    },
+
+    insertMany: function (objs) {
+      if (!objs.length) return [];
+      var start = sheet.getLastRow() + 1;
+      ensureRows_(sheet, start + objs.length - 1);
+      var rows = objs.map(function (o) { return objectToRow_(table, o); });
+      var range = sheet.getRange(start, 1, rows.length, headers.length);
+      range.setNumberFormats(rows.map(function () { return numberFormatsFor_(table); }));
+      range.setValues(rows);
+      return objs.map(function (o, i) {
+        var copy = shallowCopy_(o);
+        copy._row = start + i;
+        return copy;
+      });
+    },
+
+    /** Perbarui sebagian field pada baris tertentu. Hanya menulis kolom yang berubah. */
+    update: function (rowNumber, patch) {
+      Object.keys(patch).forEach(function (field) {
+        if (field === '_row') return;
+        var cell = sheet.getRange(rowNumber, table.col(field));
+        cell.setValue(toCell_(table.typeOf(field), patch[field]));
+      });
+    }
+  };
+
+  DB_CACHE_[name] = table;
+  return table;
+}
+
+function isEmptyRow_(row) {
+  for (var i = 0; i < row.length; i++) {
+    if (row[i] !== '' && row[i] !== null) return false;
+  }
+  return true;
+}
+
+function rowToObject_(table, row, rowNumber) {
+  var obj = { _row: rowNumber };
+  for (var i = 0; i < table.headers.length; i++) {
+    var h = table.headers[i];
+    if (!h) continue;
+    obj[h] = fromCell_(table.typeOf(h), row[i]);
+  }
+  return obj;
+}
+
+function objectToRow_(table, obj) {
+  return table.headers.map(function (h) {
+    return toCell_(table.typeOf(h), obj[h]);
+  });
+}
+
+function numberFormatsFor_(table) {
+  return table.headers.map(function (h) {
+    var t = table.typeOf(h);
+    return (t === 'number' || t === 'bool') ? 'General' : '@';
+  });
+}
+
+function toCell_(type, value) {
+  if (value === undefined || value === null) return '';
+  switch (type) {
+    case 'number':
+      if (value === '') return '';
+      var n = Number(value);
+      return isFinite(n) ? n : '';
+    case 'bool':
+      return value === true || value === 'true' || value === 'TRUE';
+    case 'json':
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    case 'date':
+      if (value instanceof Date) return Utilities.formatDate(value, APP.TIMEZONE, 'yyyy-MM-dd');
+      return String(value);
+    case 'datetime':
+      if (value instanceof Date) return value.toISOString();
+      return String(value);
+    default:
+      return String(value);
+  }
+}
+
+function fromCell_(type, value) {
+  switch (type) {
+    case 'number':
+      if (value === '' || value === null) return null;
+      var n = Number(value);
+      return isFinite(n) ? n : null;
+    case 'bool':
+      return value === true || value === 'TRUE' || value === 'true';
+    case 'json':
+      if (value === '' || value === null) return null;
+      try { return JSON.parse(value); } catch (e) { return null; }
+    case 'date':
+      // Jika sel terlanjur berformat tanggal (diedit manual), kembalikan ke YYYY-MM-DD.
+      if (value instanceof Date) return Utilities.formatDate(value, APP.TIMEZONE, 'yyyy-MM-dd');
+      return value === null ? '' : String(value);
+    case 'datetime':
+      if (value instanceof Date) return value.toISOString();
+      return value === null ? '' : String(value);
+    default:
+      if (value instanceof Date) return value.toISOString();
+      return value === null ? '' : String(value);
+  }
+}
+
+function ensureRows_(sheet, neededLastRow) {
+  var maxRows = sheet.getMaxRows();
+  if (neededLastRow > maxRows) {
+    sheet.insertRowsAfter(maxRows, Math.max(neededLastRow - maxRows, 100));
+  }
+}
+
+function shallowCopy_(o) {
+  var out = {};
+  Object.keys(o).forEach(function (k) { out[k] = o[k]; });
+  return out;
+}
+
+/** Jalankan fn dalam kunci script (mencegah transaksi bersamaan merusak data). */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(APP.LOCK_WAIT_MS);
+  } catch (e) {
+    throw AppError_(ERR.BUSY, 'Server sedang sibuk memproses permintaan lain. Coba lagi beberapa detik lagi.');
+  }
+  try {
+    return fn();
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
+/** Kosongkan cache header (dipakai setelah setup mengubah struktur sheet). */
+function resetDbCache_() {
+  DB_CACHE_ = {};
+}
+
+// ============================================================
+// Log.gs
+// ============================================================
+
+/** Jejak aktivitas (LOG_AKTIVITAS). Jangan pernah mencatat password atau token mentah. */
+
+function logActivity_(ctx, aksi, entitas, entitasId, ringkasan, data) {
+  try {
+    var user = ctx && ctx.user ? ctx.user : null;
+    Table_('LOG_AKTIVITAS').insert({
+      logId: newId_('LOG'),
+      waktu: nowIso_(),
+      userId: user ? user.userId : (ctx && ctx.systemActor) || 'sistem',
+      username: user ? user.username : (ctx && ctx.systemActor) || 'sistem',
+      aksi: aksi,
+      entitas: entitas || '',
+      entitasId: entitasId || '',
+      ringkasan: ringkasan || '',
+      data: data ? sanitizeForLog_(data) : ''
+    });
+  } catch (e) {
+    // Kegagalan log tidak boleh menggagalkan transaksi utama, tetapi harus terlihat di log eksekusi.
+    console.error('Gagal menulis LOG_AKTIVITAS: ' + e.message);
+  }
+}
+
+// ============================================================
+// Router.gs
+// ============================================================
+
+/**
+ * Titik masuk Web App.
+ *
+ * Request  (POST, body JSON, Content-Type text/plain agar tidak memicu CORS preflight):
+ *   { "action": "auth.login", "token": "...", "requestId": "...", "payload": { ... } }
+ * Response:
+ *   { "ok": true,  "data": { ... }, "meta": { "apiVersion": 1, "serverTime": "..." } }
+ *   { "ok": false, "error": { "code": "VALIDATION", "message": "...", "details": {...} }, "meta": {...} }
+ *
+ * Opsi route:
+ *   public  — tanpa sesi.
+ *   roles   — daftar role yang diizinkan (default: semua role yang login).
+ *   lock    — jalankan di dalam LockService (wajib untuk operasi yang mengubah data).
+ *   idempotent — jika requestId dikirim, respons di-cache sehingga kiriman ganda
+ *                (mis. tombol ditekan dua kali / jaringan putus) tidak diproses dua kali.
+ *   allowWhenPasswordChangeRequired — tetap boleh diakses walau password sementara belum diganti.
+ */
+// Dibangun lewat fungsi (bukan variabel global) karena urutan pemuatan file .gs
+// tidak dijamin: handler di file lain mungkin belum terdefinisi saat file ini dimuat.
+function getRoutes_() {
+  return {
+    'system.info': { handler: systemInfo_, public: true },
+
+    'auth.login': { handler: authLogin_, public: true, lock: true },
+    'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },
+    'auth.logoutAll': { handler: authLogoutAll_, lock: true },
+    'auth.me': { handler: authMe_, allowWhenPasswordChangeRequired: true },
+    'auth.changePassword': { handler: authChangePassword_, lock: true, allowWhenPasswordChangeRequired: true },
+
+    'settings.get': { handler: settingsGet_ },
+    'settings.update': { handler: settingsUpdate_, lock: true, idempotent: true },
+
+    'users.list': { handler: usersList_, roles: [ROLES.ADMIN] },
+    'users.create': { handler: usersCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'users.update': { handler: usersUpdate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
+  };
+}
+
+function doPost(e) {
+  return jsonOutput_(handleRequest_(e && e.postData ? e.postData.contents : ''));
+}
+
+/** GET hanya untuk cek koneksi dari browser (tanpa data sensitif). */
+function doGet(e) {
+  return jsonOutput_(envelope_(true, { app: APP.NAME, version: APP.VERSION, apiVersion: APP.API_VERSION, message: 'Gunakan POST untuk mengakses API.' }));
+}
+
+function jsonOutput_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function envelope_(ok, dataOrError) {
+  var res = { ok: ok, meta: { apiVersion: APP.API_VERSION, serverTime: nowIso_() } };
+  if (ok) res.data = dataOrError; else res.error = dataOrError;
+  return res;
+}
+
+function handleRequest_(raw) {
+  try {
+    resetDbCache_();
+    if (typeof raw !== 'string' || !raw) throw AppError_(ERR.BAD_REQUEST, 'Permintaan kosong.');
+    if (raw.length > APP.MAX_REQUEST_BYTES) throw AppError_(ERR.BAD_REQUEST, 'Ukuran permintaan terlalu besar.');
+
+    var req;
+    try { req = JSON.parse(raw); } catch (e) { throw AppError_(ERR.BAD_REQUEST, 'Format permintaan bukan JSON yang valid.'); }
+    if (!req || typeof req !== 'object') throw AppError_(ERR.BAD_REQUEST, 'Format permintaan tidak valid.');
+
+    var action = String(req.action || '');
+    var routes = getRoutes_();
+    var route = Object.prototype.hasOwnProperty.call(routes, action) ? routes[action] : null;
+    if (!route) throw AppError_(ERR.NOT_FOUND, 'Aksi "' + action.slice(0, 60) + '" tidak dikenal.');
+
+    var payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
+    var requestId = typeof req.requestId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(req.requestId) ? req.requestId : '';
+
+    var run = function () {
+      var ctx = { requestId: requestId };
+      if (!route.public) {
+        if (!isSetupComplete_()) throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan.');
+        var auth = requireSession_(req.token, route);
+        ctx.user = auth.user;
+        ctx.session = auth.session;
+        if (route.roles && route.roles.indexOf(ctx.user.role) < 0) {
+          throw AppError_(ERR.FORBIDDEN, 'Anda tidak memiliki akses untuk aksi ini.');
+        }
+      } else if (action !== 'system.info' && !isSetupComplete_()) {
+        throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan. Jalankan menu Setup pada spreadsheet.');
+      }
+
+      var idemKey = route.idempotent && requestId && ctx.user ? 'idem:' + ctx.user.userId + ':' + requestId : '';
+      if (idemKey) {
+        var prev = CacheService.getScriptCache().get(idemKey);
+        if (prev) return JSON.parse(prev);
+      }
+      var data = route.handler(payload, ctx);
+      var res = envelope_(true, data);
+      if (idemKey) {
+        var str = JSON.stringify(res);
+        if (str.length < 90000) CacheService.getScriptCache().put(idemKey, str, APP.IDEMPOTENCY_TTL_SECONDS);
+      }
+      return res;
+    };
+
+    return route.lock ? withLock_(run) : run();
+  } catch (err) {
+    if (err && err.isAppError) {
+      return envelope_(false, { code: err.code, message: err.message, details: err.details });
+    }
+    console.error('INTERNAL: ' + (err && err.stack ? err.stack : err));
+    return envelope_(false, { code: ERR.INTERNAL, message: 'Terjadi kesalahan pada server. Coba lagi; jika berulang, hubungi pengelola aplikasi.' });
+  }
+}
+
+function isSetupComplete_() {
+  return PropertiesService.getScriptProperties().getProperty('SETUP_COMPLETE') === 'true';
+}
+
+/** Info publik untuk layar "Hubungkan Sekolah". Tidak memuat data pribadi. */
+function systemInfo_() {
+  var info = {
+    app: APP.NAME,
+    version: APP.VERSION,
+    apiVersion: APP.API_VERSION,
+    setupComplete: isSetupComplete_(),
+    namaSekolah: '',
+    namaPerpustakaan: '',
+    jenjang: ''
+  };
+  if (info.setupComplete) {
+    var s = readSettings_();
+    info.namaSekolah = s.namaSekolah;
+    info.namaPerpustakaan = s.namaPerpustakaan;
+    info.jenjang = s.jenjang;
+  }
+  return info;
+}
+
+// ============================================================
+// Schema.gs
+// ============================================================
+
+/**
+ * Skema database Google Sheets.
+ *
+ * Format kolom: 'namaKolom' (string) atau 'namaKolom:tipe'.
+ * Tipe: string | number | bool | date (YYYY-MM-DD) | datetime (ISO 8601 UTC) | json
+ *
+ * Aturan:
+ * - Kolom diakses berdasarkan nama header, bukan posisi. Kolom baru boleh
+ *   ditambahkan di kanan; jangan mengganti nama kolom yang sudah dipakai.
+ * - ID tidak pernah memakai nomor baris.
+ * - Kolom string/date/datetime/json diformat sebagai teks biasa ('@') agar
+ *   Sheets tidak mengubah nilainya (mis. ISBN, tanggal, atau teks diawali '=').
+ */
+var AUDIT_COLS = ['createdAt:datetime', 'createdBy', 'updatedAt:datetime', 'updatedBy'];
+
+function withAudit_(cols) {
+  return cols.concat(AUDIT_COLS);
+}
+
+var SCHEMA = {
+  SETTINGS: ['key', 'value', 'updatedAt:datetime', 'updatedBy'],
+
+  USERS: withAudit_([
+    'userId', 'username', 'nama', 'role', 'status',
+    'passwordHash', 'salt', 'iterations:number', 'mustChangePassword:bool',
+    'failedAttempts:number', 'lockedUntil:datetime', 'lastLoginAt:datetime'
+  ]),
+
+  SESSIONS: [
+    'sessionId', 'tokenHash', 'userId', 'createdAt:datetime', 'expiresAt:datetime',
+    'lastSeenAt:datetime', 'revokedAt:datetime', 'userAgent'
+  ],
+
+  TAHUN_PELAJARAN: withAudit_([
+    'tahunId', 'nama', 'tanggalMulai:date', 'tanggalSelesai:date', 'semesterAktif', 'isAktif:bool'
+  ]),
+
+  KELAS: withAudit_([
+    'kelasId', 'tahunId', 'tingkat', 'namaRombel', 'waliKelas', 'status'
+  ]),
+
+  KATEGORI: withAudit_([
+    'kategoriId', 'kode', 'nama', 'nomorKlasifikasi', 'deskripsi', 'status'
+  ]),
+
+  BUKU: withAudit_([
+    'bukuId', 'nomorKlasifikasi', 'isbn', 'judul', 'pengarang', 'editorPenerjemah',
+    'penerbit', 'kotaTerbit', 'tahunTerbit:number', 'edisi', 'bahasa', 'kategoriId',
+    'jenjangPembaca', 'deskripsi', 'sampulFileId', 'status'
+  ]),
+
+  EKSEMPLAR: withAudit_([
+    'eksemplarId', 'bukuId', 'nomorInduk', 'kodeBarcode', 'tanggalPerolehan:date',
+    'sumberPerolehan', 'hargaPerolehan:number', 'pengadaanId', 'lokasiRak', 'kondisi',
+    'status', 'catatan'
+  ]),
+
+  ANGGOTA: withAudit_([
+    'anggotaId', 'nomorInduk', 'nama', 'jenisAnggota', 'kelasId', 'kelasSnapshot',
+    'angkatan', 'kontak', 'tanggalBergabung:date', 'status'
+  ]),
+
+  PEMINJAMAN: withAudit_([
+    'pinjamId', 'nomorTransaksi', 'anggotaId', 'anggotaNamaSnapshot', 'kelasSnapshot',
+    'jenisAnggotaSnapshot', 'tahunId', 'tanggalPinjam:date', 'jatuhTempo:date',
+    'jumlahBuku:number', 'status', 'catatan', 'alasanBatal', 'requestId'
+  ]),
+
+  DETAIL_PINJAM: withAudit_([
+    'detailId', 'pinjamId', 'eksemplarId', 'bukuId', 'judulSnapshot', 'nomorIndukSnapshot',
+    'status', 'tanggalKembali:date', 'kondisiKembali', 'hariTerlambat:number',
+    'denda:number', 'pengembalianId'
+  ]),
+
+  PENGEMBALIAN: withAudit_([
+    'pengembalianId', 'pinjamId', 'tanggalKembali:date', 'jumlahBuku:number',
+    'totalHariTerlambat:number', 'totalDenda:number', 'catatan', 'requestId'
+  ]),
+
+  KUNJUNGAN: withAudit_([
+    'kunjunganId', 'anggotaId', 'namaSnapshot', 'kelasSnapshot', 'jenisAnggotaSnapshot',
+    'tahunId', 'tanggal:date', 'waktuKunjungan:datetime', 'tujuan', 'catatan'
+  ]),
+
+  PENGADAAN: withAudit_([
+    'pengadaanId', 'nomorPengadaan', 'tanggal:date', 'sumberDana', 'penyedia',
+    'referensiDokumen', 'totalJudul:number', 'totalEksemplar:number', 'totalHarga:number',
+    'status', 'catatan'
+  ]),
+
+  DETAIL_PENGADAAN: withAudit_([
+    'detailId', 'pengadaanId', 'bukuId', 'judulSnapshot', 'jumlahDipesan:number',
+    'hargaSatuan:number', 'subtotal:number', 'catatan'
+  ]),
+
+  PENERIMAAN: withAudit_([
+    'penerimaanId', 'pengadaanId', 'detailPengadaanId', 'bukuId', 'nomorReferensi',
+    'tanggalTerima:date', 'pihakPenyerah', 'pihakPenerima', 'jumlahDipesan:number',
+    'jumlahDiterima:number', 'kondisi', 'lampiranFileId', 'catatan'
+  ]),
+
+  STOCK_OPNAME: withAudit_([
+    'opnameId', 'nama', 'tanggalMulai:date', 'tanggalSelesai:date', 'status', 'pemeriksa',
+    'totalEksemplar:number', 'totalSesuai:number', 'totalSelisih:number', 'catatan'
+  ]),
+
+  DETAIL_STOCK_OPNAME: withAudit_([
+    'detailId', 'opnameId', 'eksemplarId', 'nomorIndukSnapshot', 'judulSnapshot',
+    'statusSistem', 'hasil', 'kondisiFisik', 'diperiksaOleh', 'diperiksaAt:datetime',
+    'catatan', 'penyesuaianDilakukan:bool', 'alasanPenyesuaian'
+  ]),
+
+  KONDISI_BUKU: [
+    'riwayatId', 'eksemplarId', 'kondisiLama', 'kondisiBaru', 'statusLama', 'statusBaru',
+    'tanggal:date', 'alasan', 'sumber', 'referensiId', 'lampiranFileId',
+    'createdAt:datetime', 'createdBy'
+  ],
+
+  PENGHAPUSAN: withAudit_([
+    'penghapusanId', 'eksemplarId', 'tanggalUsulan:date', 'alasan', 'status',
+    'nomorDokumenPersetujuan', 'tanggalKeputusan:date', 'catatan'
+  ]),
+
+  PROGRAM_KERJA: withAudit_([
+    'programId', 'nama', 'tujuan', 'sasaran', 'jenisPeriode', 'periodeMulai:date',
+    'periodeSelesai:date', 'penanggungJawab', 'indikator', 'target', 'rencanaWaktu',
+    'anggaran:number', 'status'
+  ]),
+
+  KEGIATAN: withAudit_([
+    'kegiatanId', 'programId', 'nama', 'jenis', 'tanggal:date', 'lokasi', 'sasaran',
+    'jumlahPeserta:number', 'deskripsi', 'hasil', 'kendala', 'tindakLanjut', 'status'
+  ]),
+
+  DOKUMENTASI: [
+    'dokumentasiId', 'refTipe', 'refId', 'namaFile', 'driveFileId', 'mimeType',
+    'ukuran:number', 'keterangan', 'createdAt:datetime', 'createdBy'
+  ],
+
+  EVALUASI: withAudit_([
+    'evaluasiId', 'periode', 'programId', 'indikator', 'target', 'realisasi', 'capaian',
+    'kendala', 'rekomendasi', 'tindakLanjut', 'penanggungJawab', 'tenggat:date', 'status'
+  ]),
+
+  SARPRAS: withAudit_([
+    'sarprasId', 'nama', 'kategori', 'jumlah:number', 'kondisi', 'lokasi',
+    'tahunPerolehan:number', 'catatan', 'fotoFileId', 'status'
+  ]),
+
+  // Data tenaga perpustakaan (bisa berbeda dari akun login di USERS).
+  TENAGA: withAudit_([
+    'tenagaId', 'nama', 'jabatan', 'statusPenugasan', 'kualifikasi', 'userId', 'status'
+  ]),
+
+  PELATIHAN: withAudit_([
+    'pelatihanId', 'tenagaId', 'namaPelatihan', 'tanggal:date', 'penyelenggara',
+    'sertifikatFileId', 'catatan'
+  ]),
+
+  KERJA_SAMA: withAudit_([
+    'kerjaSamaId', 'mitra', 'bentuk', 'tujuan', 'periodeMulai:date', 'periodeSelesai:date',
+    'dokumenFileId', 'hasil', 'status'
+  ]),
+
+  ARSIP_LAPORAN: [
+    'arsipId', 'jenisLaporan', 'judul', 'periodeMulai:date', 'periodeSelesai:date',
+    'parameter:json', 'snapshotFileId', 'createdAt:datetime', 'createdBy'
+  ],
+
+  BACKUP_LOG: [
+    'backupId', 'waktu:datetime', 'fileId', 'status', 'keterangan', 'createdBy'
+  ],
+
+  LOG_AKTIVITAS: [
+    'logId', 'waktu:datetime', 'userId', 'username', 'aksi', 'entitas', 'entitasId',
+    'ringkasan', 'data:json'
+  ]
+};
+
+/** Nilai awal SETTINGS. Kunci di luar daftar ini ditolak oleh settings.update. */
+var DEFAULT_SETTINGS = {
+  // Profil sekolah
+  namaSekolah: '',
+  npsn: '',
+  jenjang: '',            // SD | SMP | SMA | SMK (dan sederajat)
+  alamat: '',
+  kabupatenKota: '',
+  provinsi: '',
+  kepalaSekolah: '',
+  nipKepalaSekolah: '',
+  // Profil perpustakaan
+  namaPerpustakaan: '',
+  kepalaPerpustakaan: '',
+  nipKepalaPerpustakaan: '',
+  // Aturan peminjaman
+  lamaPinjamHari: '7',
+  maksPinjamPerAnggota: '3',
+  dendaAktif: 'false',
+  dendaPerHari: '0',
+  jedaKunjunganMenit: '30',
+  // Lain-lain
+  tahunPelajaranAktif: '',
+  schemaVersion: '',      // diisi saat setup
+  setupAt: ''
+};
+
+/** Kunci SETTINGS yang hanya boleh diubah oleh sistem. */
+var SYSTEM_SETTING_KEYS = ['schemaVersion', 'setupAt', 'tahunPelajaranAktif'];
+
+function parseColumnSpec_(spec) {
+  var parts = String(spec).split(':');
+  return { name: parts[0], type: parts[1] || 'string' };
+}
+
+function getTableSpec_(sheetName) {
+  var cols = SCHEMA[sheetName];
+  if (!cols) throw new Error('Tabel tidak dikenal: ' + sheetName);
+  return cols.map(parseColumnSpec_);
+}
+
+// ============================================================
+// Settings.gs
+// ============================================================
+
+/** Pengaturan sekolah (sheet SETTINGS, format key-value). */
+
+var SETTING_RULES = {
+  namaSekolah: { max: 150 },
+  npsn: { max: 8, pattern: /^[0-9]{8}$/, patternMessage: 'NPSN harus 8 digit angka.' },
+  jenjang: { oneOf: ['SD', 'SMP', 'SMA', 'SMK'] },
+  alamat: { max: 300 },
+  kabupatenKota: { max: 100 },
+  provinsi: { max: 100 },
+  kepalaSekolah: { max: 100 },
+  nipKepalaSekolah: { max: 30 },
+  namaPerpustakaan: { max: 150 },
+  kepalaPerpustakaan: { max: 100 },
+  nipKepalaPerpustakaan: { max: 30 },
+  lamaPinjamHari: { integer: [1, 90] },
+  maksPinjamPerAnggota: { integer: [1, 20] },
+  dendaAktif: { oneOf: ['true', 'false'] },
+  dendaPerHari: { integer: [0, 100000] },
+  jedaKunjunganMenit: { integer: [0, 1440] }
+};
+
+function readSettings_() {
+  var out = {};
+  Object.keys(DEFAULT_SETTINGS).forEach(function (k) { out[k] = DEFAULT_SETTINGS[k]; });
+  Table_('SETTINGS').all().forEach(function (r) {
+    if (r.key) out[r.key] = r.value;
+  });
+  return out;
+}
+
+function settingsGet_(payload, ctx) {
+  return { settings: readSettings_() };
+}
+
+function settingsUpdate_(payload, ctx) {
+  var values = payload && payload.values;
+  if (!values || typeof values !== 'object' || Array.isArray(values)) {
+    throw AppError_(ERR.VALIDATION, 'Data pengaturan tidak valid.');
+  }
+  var clean = {};
+  Object.keys(values).forEach(function (key) {
+    var rule = SETTING_RULES[key];
+    if (!rule) throw AppError_(ERR.VALIDATION, 'Pengaturan "' + key + '" tidak dapat diubah.', { field: key });
+    var v = values[key];
+    if (typeof v === 'boolean') v = String(v);
+    if (rule.integer) {
+      var n = Number(v);
+      if (!isFinite(n) || Math.floor(n) !== n || n < rule.integer[0] || n > rule.integer[1]) {
+        throw AppError_(ERR.VALIDATION, 'Nilai "' + key + '" harus bilangan bulat ' + rule.integer[0] + '–' + rule.integer[1] + '.', { field: key });
+      }
+      clean[key] = String(n);
+    } else {
+      clean[key] = optionalString_(values, key, {
+        max: rule.max || 50, pattern: rule.pattern, patternMessage: rule.patternMessage, oneOf: rule.oneOf
+      });
+      if (key === 'dendaAktif' && v === '') clean[key] = 'false';
+    }
+  });
+
+  writeSettings_(clean, ctx.user.userId);
+  logActivity_(ctx, 'settings.update', 'SETTINGS', '', 'Mengubah pengaturan: ' + Object.keys(clean).join(', '), clean);
+  return { settings: readSettings_() };
+}
+
+/** Tulis beberapa key sekaligus (update jika ada, tambah jika belum). */
+function writeSettings_(values, actor) {
+  var table = Table_('SETTINGS');
+  var existing = {};
+  table.all().forEach(function (r) { existing[r.key] = r._row; });
+  var now = nowIso_();
+  var inserts = [];
+  Object.keys(values).forEach(function (key) {
+    if (existing[key]) {
+      table.update(existing[key], { value: values[key], updatedAt: now, updatedBy: actor });
+    } else {
+      inserts.push({ key: key, value: values[key], updatedAt: now, updatedBy: actor });
+    }
+  });
+  table.insertMany(inserts);
+}
+
+// ============================================================
+// Setup.gs
+// ============================================================
+
+/**
+ * Menu & setup database pada spreadsheet sekolah.
+ *
+ * Alur sekolah:
+ *   1. Buat salinan template (File > Buat salinan / link .../copy).
+ *   2. Menu "Pustaka Sekolah" > "1. Siapkan Database" → membuat semua sheet + akun admin.
+ *   3. Deploy sebagai Web App (Execute as: Me, Who has access: Anyone).
+ *   4. Tempel URL Web App di aplikasi (layar Hubungkan Sekolah), lalu login.
+ */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu(APP.NAME)
+    .addItem('1. Siapkan Database', 'menuSetup')
+    .addItem('2. Reset Password Admin', 'menuResetAdmin')
+    .addSeparator()
+    .addItem('Periksa Struktur Database', 'menuCheckSchema')
+    .addItem('Info Deployment & Versi', 'menuInfo')
+    .addToUi();
+}
+
+function menuSetup() {
+  var ui = SpreadsheetApp.getUi();
+  var confirm = ui.alert(
+    'Siapkan Database',
+    'Langkah ini membuat/memperbarui semua sheet yang dibutuhkan. Data yang sudah ada TIDAK dihapus.\n\nLanjutkan?',
+    ui.ButtonSet.YES_NO
+  );
+  if (confirm !== ui.Button.YES) return;
+
+  var result = setupDatabase_();
+  installTriggers_();
+
+  var msg = 'Database siap (' + result.sheetsCreated + ' sheet baru, ' + result.columnsAdded + ' kolom baru).';
+  if (result.admin) {
+    msg += '\n\nAkun admin dibuat:\n  Username : ' + result.admin.username +
+      '\n  Password sementara : ' + result.admin.tempPassword +
+      '\n\nCatat sekarang — password ini tidak ditampilkan lagi dan wajib diganti saat login pertama.';
+  }
+  msg += '\n\nLangkah berikutnya: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone), lalu tempel URL Web App di aplikasi.';
+  ui.alert('Setup selesai', msg, ui.ButtonSet.OK);
+}
+
+function menuResetAdmin() {
+  var ui = SpreadsheetApp.getUi();
+  var res = ui.prompt('Reset Password Admin', 'Masukkan username akun yang akan direset (default: admin):', ui.ButtonSet.OK_CANCEL);
+  if (res.getSelectedButton() !== ui.Button.OK) return;
+  var username = normalizeUsername_(res.getResponseText() || 'admin');
+  try {
+    var temp = withLock_(function () { return resetPasswordByOwner_(username); });
+    ui.alert('Password direset',
+      'Username : ' + username + '\nPassword sementara : ' + temp +
+      '\n\nAkun juga diaktifkan dan dibuka kuncinya. Semua sesi login akun ini dicabut.', ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('Gagal', e.message, ui.ButtonSet.OK);
+  }
+}
+
+function menuCheckSchema() {
+  var report = checkSchema_();
+  var ui = SpreadsheetApp.getUi();
+  if (!report.problems.length) {
+    ui.alert('Struktur database', 'Semua ' + report.checked + ' sheet sesuai skema versi ' + APP.SCHEMA_VERSION + '.', ui.ButtonSet.OK);
+  } else {
+    ui.alert('Struktur database perlu diperbarui',
+      report.problems.join('\n') + '\n\nJalankan menu "1. Siapkan Database" untuk memperbaiki (data tidak dihapus).', ui.ButtonSet.OK);
+  }
+}
+
+function menuInfo() {
+  var url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
+  SpreadsheetApp.getUi().alert('Info ' + APP.NAME,
+    'Versi backend : ' + APP.VERSION + '\nVersi API : ' + APP.API_VERSION + '\nVersi skema : ' + APP.SCHEMA_VERSION +
+    '\nSetup selesai : ' + (isSetupComplete_() ? 'ya' : 'belum') +
+    '\n\nURL Web App : ' + (url || '(belum di-deploy)') +
+    '\n\nCatatan: setelah memperbarui kode, buat versi deployment baru (Deploy > Manage deployments > Edit > New version) agar URL tetap sama.',
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+// ---------- Logika setup (tanpa UI, dapat diuji) ----------
+
+/**
+ * Buat sheet yang belum ada, tambahkan kolom yang belum ada (di kanan),
+ * isi SETTINGS default, dan buat akun admin pertama jika belum ada akun.
+ * Idempoten: aman dijalankan berulang kali.
+ */
+function setupDatabase_() {
+  return withLock_(function () {
+    var ss = getSpreadsheet_();
+    var sheetsCreated = 0;
+    var columnsAdded = 0;
+
+    Object.keys(SCHEMA).forEach(function (name) {
+      var specs = getTableSpec_(name);
+      var sheet = ss.getSheetByName(name);
+      if (!sheet) {
+        sheet = ss.insertSheet(name);
+        sheetsCreated++;
+      }
+      var lastCol = sheet.getLastColumn();
+      var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+      var missing = specs.filter(function (s) { return headers.indexOf(s.name) < 0; });
+      if (missing.length) {
+        var startCol = headers.length + 1;
+        var needCols = startCol + missing.length - 1;
+        if (needCols > sheet.getMaxColumns()) {
+          sheet.insertColumnsAfter(sheet.getMaxColumns(), needCols - sheet.getMaxColumns());
+        }
+        sheet.getRange(1, startCol, 1, missing.length).setValues([missing.map(function (s) { return s.name; })]);
+        columnsAdded += missing.length;
+        headers = headers.concat(missing.map(function (s) { return s.name; }));
+      }
+      // Format kolom: teks biasa untuk string/tanggal agar Sheets tidak mengubah nilai.
+      var maxRows = sheet.getMaxRows();
+      if (maxRows > 1) {
+        specs.forEach(function (s) {
+          var col = headers.indexOf(s.name) + 1;
+          var fmt = (s.type === 'number' || s.type === 'bool') ? 'General' : '@';
+          sheet.getRange(2, col, maxRows - 1, 1).setNumberFormat(fmt);
+        });
+      }
+      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    });
+
+    resetDbCache_();
+    getPepper_();
+
+    var now = nowIso_();
+    var current = {};
+    Table_('SETTINGS').all().forEach(function (r) { current[r.key] = true; });
+    var defaults = {};
+    Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
+      if (!current[k]) defaults[k] = DEFAULT_SETTINGS[k];
+    });
+    defaults.schemaVersion = String(APP.SCHEMA_VERSION);
+    if (!current.setupAt) defaults.setupAt = now;
+    writeSettings_(defaults, 'setup');
+
+    var admin = null;
+    var users = Table_('USERS');
+    if (!users.all().length) {
+      var tempPassword = generateTempPassword_();
+      var rec = makePasswordRecord_(tempPassword);
+      var u = users.insert({
+        userId: newId_('USR'), username: 'admin', nama: 'Admin Perpustakaan', role: ROLES.ADMIN,
+        status: STATUS_AKUN.AKTIF, passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+        mustChangePassword: true, failedAttempts: 0, lockedUntil: '', lastLoginAt: '',
+        createdAt: now, createdBy: 'setup', updatedAt: now, updatedBy: 'setup'
+      });
+      admin = { username: u.username, tempPassword: tempPassword };
+    }
+
+    PropertiesService.getScriptProperties().setProperty('SETUP_COMPLETE', 'true');
+    logActivity_({ systemActor: 'setup' }, 'system.setup', 'SETTINGS', '',
+      'Setup database: ' + sheetsCreated + ' sheet baru, ' + columnsAdded + ' kolom baru' + (admin ? ', akun admin dibuat' : ''));
+
+    return { sheetsCreated: sheetsCreated, columnsAdded: columnsAdded, admin: admin };
+  });
+}
+
+/** Reset oleh pemilik spreadsheet (lewat menu). Mengaktifkan akun dan membuka kunci. */
+function resetPasswordByOwner_(username) {
+  var users = Table_('USERS');
+  var user = users.findOne('username', username);
+  if (!user) throw new Error('Username "' + username + '" tidak ditemukan di sheet USERS.');
+  var temp = generateTempPassword_();
+  var rec = makePasswordRecord_(temp);
+  users.update(user._row, {
+    passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+    mustChangePassword: true, failedAttempts: 0, lockedUntil: '', status: STATUS_AKUN.AKTIF,
+    updatedAt: nowIso_(), updatedBy: 'pemilik-spreadsheet'
+  });
+  revokeUserSessions_(user.userId);
+  logActivity_({ systemActor: 'pemilik-spreadsheet' }, 'users.resetPassword', 'USERS', user.userId,
+    'Reset password ' + username + ' melalui menu spreadsheet');
+  return temp;
+}
+
+function checkSchema_() {
+  var ss = getSpreadsheet_();
+  var problems = [];
+  var names = Object.keys(SCHEMA);
+  names.forEach(function (name) {
+    var sheet = ss.getSheetByName(name);
+    if (!sheet) { problems.push('- Sheet ' + name + ' belum ada'); return; }
+    var lastCol = sheet.getLastColumn();
+    var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+    var missing = getTableSpec_(name).filter(function (s) { return headers.indexOf(s.name) < 0; });
+    if (missing.length) problems.push('- ' + name + ': kolom ' + missing.map(function (s) { return s.name; }).join(', ') + ' belum ada');
+  });
+  return { checked: names.length, problems: problems };
+}
+
+function installTriggers_() {
+  var exists = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === 'cleanupSessions';
+  });
+  if (!exists) {
+    ScriptApp.newTrigger('cleanupSessions').timeBased().everyDays(1).atHour(2).create();
+  }
+}
+
+// ============================================================
+// Users.gs
+// ============================================================
+
+/** Pengelolaan akun petugas dalam satu sekolah (hanya role admin). */
+
+var USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
+
+function usersList_(payload, ctx) {
+  return {
+    items: Table_('USERS').all().map(publicUser_)
+  };
+}
+
+function usersCreate_(payload, ctx) {
+  var username = normalizeUsername_(requireString_(payload, 'username', {
+    label: 'Username', max: 32, pattern: USERNAME_PATTERN,
+    patternMessage: 'Username 3–32 karakter: huruf kecil, angka, titik, garis bawah, atau strip.'
+  }));
+  var nama = requireString_(payload, 'nama', { label: 'Nama', max: 100 });
+  var role = requireString_(payload, 'role', { label: 'Peran', oneOf: [ROLES.ADMIN, ROLES.PETUGAS] });
+
+  var users = Table_('USERS');
+  if (users.findRowNumber('username', username)) {
+    throw AppError_(ERR.CONFLICT, 'Username "' + username + '" sudah dipakai.', { field: 'username' });
+  }
+  var tempPassword = generateTempPassword_();
+  var rec = makePasswordRecord_(tempPassword);
+  var now = nowIso_();
+  var user = users.insert({
+    userId: newId_('USR'),
+    username: username,
+    nama: nama,
+    role: role,
+    status: STATUS_AKUN.AKTIF,
+    passwordHash: rec.passwordHash,
+    salt: rec.salt,
+    iterations: rec.iterations,
+    mustChangePassword: true,
+    failedAttempts: 0,
+    lockedUntil: '',
+    lastLoginAt: '',
+    createdAt: now, createdBy: ctx.user.userId, updatedAt: now, updatedBy: ctx.user.userId
+  });
+  logActivity_(ctx, 'users.create', 'USERS', user.userId, 'Membuat akun ' + username + ' (' + role + ')');
+  // Password sementara hanya dikembalikan sekali, tidak pernah disimpan dalam bentuk teks.
+  return { user: publicUser_(user), tempPassword: tempPassword };
+}
+
+function usersUpdate_(payload, ctx) {
+  var userId = requireString_(payload, 'userId', { label: 'ID akun', max: 40 });
+  var users = Table_('USERS');
+  var user = users.findOne('userId', userId);
+  if (!user) throw AppError_(ERR.NOT_FOUND, 'Akun tidak ditemukan.');
+
+  var patch = {};
+  if (payload.nama !== undefined) patch.nama = requireString_(payload, 'nama', { label: 'Nama', max: 100 });
+  if (payload.role !== undefined) patch.role = requireString_(payload, 'role', { label: 'Peran', oneOf: [ROLES.ADMIN, ROLES.PETUGAS] });
+  if (payload.status !== undefined) patch.status = requireString_(payload, 'status', { label: 'Status', oneOf: [STATUS_AKUN.AKTIF, STATUS_AKUN.NONAKTIF] });
+
+  var losesAdmin = user.role === ROLES.ADMIN && user.status === STATUS_AKUN.AKTIF &&
+    ((patch.role && patch.role !== ROLES.ADMIN) || (patch.status && patch.status !== STATUS_AKUN.AKTIF));
+  if (losesAdmin && countActiveAdmins_(users) <= 1) {
+    throw AppError_(ERR.CONFLICT, 'Harus ada minimal satu admin aktif.');
+  }
+  if (!Object.keys(patch).length) return { user: publicUser_(user) };
+
+  patch.updatedAt = nowIso_();
+  patch.updatedBy = ctx.user.userId;
+  users.update(user._row, patch);
+  if (patch.status === STATUS_AKUN.NONAKTIF) revokeUserSessions_(user.userId);
+
+  logActivity_(ctx, 'users.update', 'USERS', user.userId, 'Mengubah akun ' + user.username, patch);
+  Object.keys(patch).forEach(function (k) { user[k] = patch[k]; });
+  return { user: publicUser_(user) };
+}
+
+function usersResetPassword_(payload, ctx) {
+  var userId = requireString_(payload, 'userId', { label: 'ID akun', max: 40 });
+  var users = Table_('USERS');
+  var user = users.findOne('userId', userId);
+  if (!user) throw AppError_(ERR.NOT_FOUND, 'Akun tidak ditemukan.');
+
+  var tempPassword = generateTempPassword_();
+  var rec = makePasswordRecord_(tempPassword);
+  users.update(user._row, {
+    passwordHash: rec.passwordHash, salt: rec.salt, iterations: rec.iterations,
+    mustChangePassword: true, failedAttempts: 0, lockedUntil: '',
+    updatedAt: nowIso_(), updatedBy: ctx.user.userId
+  });
+  revokeUserSessions_(user.userId, user.userId === ctx.user.userId ? ctx.session.tokenHash : null);
+  logActivity_(ctx, 'users.resetPassword', 'USERS', user.userId, 'Reset password akun ' + user.username);
+  return { tempPassword: tempPassword };
+}
+
+function countActiveAdmins_(users) {
+  return users.all().filter(function (u) {
+    return u.role === ROLES.ADMIN && u.status === STATUS_AKUN.AKTIF;
+  }).length;
+}
+
+// ============================================================
+// Util.gs
+// ============================================================
+
+/** Utilitas umum. Fungsi berakhiran '_' tidak dapat dipanggil dari luar (google.script.run). */
+
+function AppError_(code, message, details) {
+  var err = new Error(message);
+  err.isAppError = true;
+  err.code = code;
+  err.details = details || null;
+  return err;
+}
+
+var ERR = {
+  BAD_REQUEST: 'BAD_REQUEST',
+  VALIDATION: 'VALIDATION',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  PASSWORD_CHANGE_REQUIRED: 'PASSWORD_CHANGE_REQUIRED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+  LOCKED: 'LOCKED',
+  BUSY: 'BUSY',
+  NOT_SETUP: 'NOT_SETUP',
+  INTERNAL: 'INTERNAL'
+};
+
+function nowIso_() {
+  return new Date().toISOString();
+}
+
+/** Tanggal hari ini (YYYY-MM-DD) menurut zona waktu sekolah. */
+function todayLocal_() {
+  return Utilities.formatDate(new Date(), APP.TIMEZONE, 'yyyy-MM-dd');
+}
+
+function addMinutesIso_(minutes) {
+  return new Date(Date.now() + minutes * 60000).toISOString();
+}
+
+/** ID acak berawalan, mis. USR-3f9a1c0b7d2e. Tidak bergantung pada nomor baris. */
+function newId_(prefix) {
+  return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+}
+
+function bytesToHex_(bytes) {
+  var out = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i] & 0xff;
+    out += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return out;
+}
+
+function sha256Hex_(text) {
+  return bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8));
+}
+
+/** Token acak ~244 bit (UUID v4 dihasilkan dari SecureRandom). */
+function randomToken_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+}
+
+/** Perbandingan string yang waktunya tidak bergantung pada posisi perbedaan. */
+function constantTimeEquals_(a, b) {
+  a = String(a);
+  b = String(b);
+  var diff = a.length ^ b.length;
+  var len = Math.max(a.length, b.length);
+  for (var i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+/** Password sementara yang mudah dibaca (tanpa karakter mirip seperti 0/O, 1/l). */
+function generateTempPassword_() {
+  var alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var hex = randomToken_();
+  var out = '';
+  for (var i = 0; i < 10; i++) {
+    out += alphabet.charAt(parseInt(hex.substr(i * 2, 2), 16) % alphabet.length);
+  }
+  // Pastikan memenuhi aturan: ada huruf dan angka.
+  return out.slice(0, 8) + String(parseInt(hex.substr(40, 2), 16) % 10) + String(parseInt(hex.substr(42, 2), 16) % 10);
+}
+
+// ---------- Validasi input ----------
+
+function requireString_(payload, field, opts) {
+  opts = opts || {};
+  var value = payload == null ? undefined : payload[field];
+  if (value === undefined || value === null) value = '';
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw AppError_(ERR.VALIDATION, 'Isian "' + (opts.label || field) + '" tidak valid.', { field: field });
+  }
+  value = String(value).trim();
+  if (!value && !opts.optional) {
+    throw AppError_(ERR.VALIDATION, 'Isian "' + (opts.label || field) + '" wajib diisi.', { field: field });
+  }
+  var max = opts.max || 500;
+  if (value.length > max) {
+    throw AppError_(ERR.VALIDATION, 'Isian "' + (opts.label || field) + '" maksimal ' + max + ' karakter.', { field: field });
+  }
+  if (value && opts.pattern && !opts.pattern.test(value)) {
+    throw AppError_(ERR.VALIDATION, opts.patternMessage || ('Format "' + (opts.label || field) + '" tidak valid.'), { field: field });
+  }
+  if (value && opts.oneOf && opts.oneOf.indexOf(value) < 0) {
+    throw AppError_(ERR.VALIDATION, 'Pilihan "' + (opts.label || field) + '" tidak valid.', { field: field });
+  }
+  return value;
+}
+
+function optionalString_(payload, field, opts) {
+  opts = opts || {};
+  opts.optional = true;
+  return requireString_(payload, field, opts);
+}
+
+/** Hapus kunci sensitif sebelum data masuk ke log. */
+function sanitizeForLog_(obj) {
+  if (obj === null || typeof obj !== 'object') return obj;
+  var out = Array.isArray(obj) ? [] : {};
+  Object.keys(obj).forEach(function (k) {
+    if (/password|token|hash|salt|pepper/i.test(k)) {
+      out[k] = '[disembunyikan]';
+    } else {
+      out[k] = sanitizeForLog_(obj[k]);
+    }
+  });
+  return out;
+}

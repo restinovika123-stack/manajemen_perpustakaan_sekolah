@@ -1,0 +1,160 @@
+// Titik masuk aplikasi: router berbasis hash (#/...), guard sesi, dan kerangka tampilan.
+import { CONFIG } from './config.js';
+import { store } from './store.js';
+import { api, onAuthProblem } from './api.js';
+import { html, mount, $, $all, toast } from './ui.js';
+import { MENU } from './menu.js';
+import { renderConnect } from './pages/connect.js';
+import { renderLogin } from './pages/login.js';
+import { renderForcedPasswordChange } from './pages/change-password.js';
+import { renderDashboard } from './pages/dashboard.js';
+import { renderSettingsProfile } from './pages/settings-profile.js';
+import { renderAccount } from './pages/account.js';
+import { renderUsers } from './pages/users.js';
+import { renderPlaceholder } from './pages/placeholder.js';
+
+const app = document.getElementById('app');
+
+// Halaman tanpa kerangka (layar penuh).
+const AUTH_ROUTES = {
+  '/hubungkan': renderConnect,
+  '/login': renderLogin,
+  '/ganti-password': renderForcedPasswordChange,
+};
+
+// Halaman di dalam kerangka aplikasi (butuh login).
+const SHELL_ROUTES = {
+  '/dashboard': renderDashboard,
+  '/pengaturan/profil': renderSettingsProfile,
+  '/pengaturan/akun': renderAccount,
+  '/pengaturan/pengguna': renderUsers,
+};
+
+export function navigate(path) {
+  if (location.hash !== '#' + path) location.hash = '#' + path;
+  else route();
+}
+
+function currentPath() {
+  const p = location.hash.replace(/^#/, '').split('?')[0];
+  return p || '/';
+}
+
+async function route() {
+  const path = currentPath();
+  const hasApi = !!store.getApiUrl();
+  const session = store.getSession();
+
+  if (!hasApi && path !== '/hubungkan') return navigate('/hubungkan');
+  if (AUTH_ROUTES[path]) {
+    if (path === '/login' && session && !session.user.mustChangePassword) return navigate('/dashboard');
+    if (path === '/ganti-password' && !session) return navigate('/login');
+    document.title = CONFIG.APP_NAME;
+    return AUTH_ROUTES[path](app, { navigate });
+  }
+  if (!session) return navigate('/login');
+  if (session.user.mustChangePassword) return navigate('/ganti-password');
+  if (path === '/') return navigate('/dashboard');
+
+  renderShell(path, session);
+  const main = $('#main');
+  const handler = SHELL_ROUTES[path] || (path.startsWith('/modul/') ? renderPlaceholder : null);
+  if (!handler) {
+    mount(main, html`<div class="page"><h1>Halaman tidak ditemukan</h1><p><a href="#/dashboard">Kembali ke Dashboard</a></p></div>`);
+    return;
+  }
+  try {
+    await handler(main, { navigate, path, session });
+  } catch (err) {
+    if (err.code === 'UNAUTHENTICATED' || err.code === 'PASSWORD_CHANGE_REQUIRED') return; // ditangani onAuthProblem
+    mount(main, html`<div class="page"><div class="alert alert-error">${err.message}</div>
+      <button class="btn" id="retry">Coba lagi</button></div>`);
+    $('#retry', main).addEventListener('click', route);
+  }
+}
+
+// ---------- Kerangka aplikasi ----------
+function renderShell(path, session) {
+  const school = store.getSchool() || {};
+  const isAdmin = session.user.role === 'admin';
+
+  const navItem = (item) => {
+    if (item.adminOnly && !isAdmin) return '';
+    const active = item.route === path;
+    return html`<li><a href="#${item.route}" class="nav-link ${active ? 'is-active' : ''} ${item.ready ? '' : 'is-planned'}"
+      ${active ? html`aria-current="page"` : ''}>
+      <span>${item.label}</span>${item.ready ? '' : html`<span class="badge">Tahap ${item.tahap}</span>`}</a></li>`;
+  };
+
+  const nav = MENU.map((group) => {
+    if (!group.children) return navItem(group);
+    const open = group.children.some((c) => c.route === path);
+    return html`<li class="nav-group">
+      <details ${open ? 'open' : ''}>
+        <summary>${group.label}</summary>
+        <ul>${group.children.map(navItem)}</ul>
+      </details></li>`;
+  });
+
+  mount(app, html`
+    <div class="shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <img src="assets/img/icon.svg" alt="" width="28" height="28">
+          <div>
+            <div class="brand-name">${CONFIG.APP_NAME}</div>
+            <div class="brand-school">${school.namaSekolah || 'Sekolah'}</div>
+          </div>
+        </div>
+        <nav aria-label="Menu utama"><ul class="nav">${nav}</ul></nav>
+      </aside>
+      <div class="sidebar-backdrop" id="backdrop"></div>
+      <div class="content">
+        <header class="topbar">
+          <button class="btn btn-ghost icon-btn" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+          <div class="topbar-title">${school.namaPerpustakaan || school.namaSekolah || CONFIG.APP_NAME}</div>
+          <div class="topbar-user">
+            <span class="user-name">${session.user.nama}</span>
+            <span class="user-role">${session.user.role === 'admin' ? 'Admin' : 'Petugas'}</span>
+            <button class="btn btn-ghost" id="logoutBtn">Keluar</button>
+          </div>
+        </header>
+        <main id="main" class="main" tabindex="-1"></main>
+      </div>
+    </div>`);
+
+  const sidebar = $('#sidebar');
+  const toggle = $('#menuToggle');
+  const setOpen = (open) => {
+    sidebar.classList.toggle('is-open', open);
+    $('#backdrop').classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
+  $('#backdrop').addEventListener('click', () => setOpen(false));
+  $all('.nav-link', sidebar).forEach((a) => a.addEventListener('click', () => setOpen(false)));
+  $('#logoutBtn').addEventListener('click', logout);
+}
+
+export async function logout() {
+  try {
+    await api('auth.logout');
+  } catch {
+    /* tetap keluar di sisi perangkat walau server tidak terjangkau */
+  }
+  store.clearSession();
+  navigate('/login');
+}
+
+onAuthProblem((err) => {
+  if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
+    navigate('/ganti-password');
+    return;
+  }
+  store.clearSession();
+  toast(err.message, 'warn');
+  navigate('/login');
+});
+
+window.addEventListener('hashchange', route);
+route();
