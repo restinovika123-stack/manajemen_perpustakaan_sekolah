@@ -68,7 +68,7 @@ Saat sekolah membuat salinan, Google ikut menyalin kodenya, tetapi **tidak** men
 ### A4. Menjual / memberikan akses ke sekolah baru
 
 1. Panel `/pusat/` → **Buat lisensi baru**: nama pembeli, kontak, nama sekolah, tanggal berlaku (opsional).
-2. Kirim ke pembeli: **kode lisensi** dan alamat installer **`https://<proyek>.pages.dev/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
+2. Kirim ke pembeli: **kode lisensi** dan alamat installer **`https://pustaka-sekolah-delta.vercel.app/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
 3. Pantau kolom **Pemakaian**. Setelah sekolah melakukan aktivasi, kolom ini menampilkan "Terpasang", tanggal cek terakhir, versi, dan jumlah akun.
 
 Tindakan lain di panel:

@@ -50,7 +50,7 @@ var APP = {
 
   // Alamat aplikasi web (frontend), mis. https://pustaka-sekolah.pages.dev — diisi saat build
   // dari build.config.json. Dipakai dialog "Pasang Otomatis" untuk tombol "Buka aplikasi".
-  APP_URL: '',
+  APP_URL: 'https://pustaka-sekolah-delta.vercel.app',
 
   MAX_REQUEST_BYTES: 1024 * 1024,
   LOCK_WAIT_MS: 20000,
