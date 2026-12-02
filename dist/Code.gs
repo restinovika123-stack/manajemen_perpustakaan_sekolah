@@ -43,7 +43,7 @@ var APP = {
 
   // URL Web App Pusat Lisensi milik penyedia aplikasi (berakhiran /exec).
   // Kosong = lisensi tidak diperiksa (untuk pengembangan / pemakaian sendiri).
-  LICENSE_SERVER_URL: '',
+  LICENSE_SERVER_URL: 'https://script.google.com/macros/s/AKfycbz2xUYPa8bt4vpSEuxPOiON-L6GsdpRKN4af7x3wfoyZxVSBq2KD4RCX8qDXVugOvMn2A/exec',
   LICENSE_CHECK_HOURS: 12,        // cek ulang ke pusat setiap 12 jam
   LICENSE_RETRY_MINUTES: 30,      // jika pusat tidak terjangkau, coba lagi 30 menit kemudian
   LICENSE_GRACE_DAYS: 7,          // tetap boleh dipakai selama ini bila pusat tidak terjangkau

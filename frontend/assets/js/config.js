@@ -6,7 +6,7 @@ export const CONFIG = {
   API_VERSION: 1,
   REQUEST_TIMEOUT_MS: 30000,
   // URL Web App Pusat Lisensi (panel super admin di /pusat/). Kosong = diminta saat membuka panel.
-  CENTRAL_API_URL: '',
+  CENTRAL_API_URL: 'https://script.google.com/macros/s/AKfycbz2xUYPa8bt4vpSEuxPOiON-L6GsdpRKN4af7x3wfoyZxVSBq2KD4RCX8qDXVugOvMn2A/exec',
   // Tautan "buat salinan" template spreadsheet sekolah (…/spreadsheets/d/<ID>/copy). Dipakai installer /pasang/.
   TEMPLATE_COPY_URL: 'https://docs.google.com/spreadsheets/d/1xzxGbIcNjYQKPswTwNS970Ezs5Mp-33cuj-ylsT65jE/copy',
   // Link panduan untuk sekolah (ganti dengan URL dokumentasi Anda di GitHub).

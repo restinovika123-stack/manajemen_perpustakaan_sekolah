@@ -245,8 +245,18 @@ test('bundel dist/Code.gs (satu file untuk sekolah) berfungsi utuh', async () =>
   const path = await import('node:path');
   const root = path.resolve(import.meta.dirname, '..');
   execFileSync(process.execPath, [path.join(root, 'tools', 'build-gs.mjs')], { cwd: root });
+  const fs = await import('node:fs');
+  const cfg = JSON.parse(fs.readFileSync(path.join(root, 'build.config.json'), 'utf8'));
   const b = createBackend({ bundle: path.join(root, 'dist', 'Code.gs') });
+  // Nilai dari build.config.json tertanam di bundel.
+  assert.equal(b.context.APP.LICENSE_SERVER_URL, cfg.licenseServerUrl || '');
+  assert.equal(b.context.APP.APP_URL, (cfg.frontendUrl || '').replace(/\/+$/, ''));
   const { admin } = b.context.setupDatabase_();
+  if (b.context.APP.LICENSE_SERVER_URL) {
+    // Bundel produksi mewajibkan lisensi; tanpa aktivasi, login ditolak.
+    assert.equal(b.call('auth.login', { username: 'admin', password: admin.tempPassword }).error.code, 'LICENSE_REQUIRED');
+    b.context.APP.LICENSE_SERVER_URL = ''; // uji sisa alur tanpa jaringan
+  }
   const login = b.call('auth.login', { username: 'admin', password: admin.tempPassword });
   assert.equal(login.ok, true);
   assert.equal(b.call('auth.changePassword', { oldPassword: admin.tempPassword, newPassword: NEW_PW }, login.data.token).ok, true);
