@@ -8,7 +8,7 @@ export const CONFIG = {
   // URL Web App Pusat Lisensi (panel super admin di /pusat/). Kosong = diminta saat membuka panel.
   CENTRAL_API_URL: '',
   // Tautan "buat salinan" template spreadsheet sekolah (…/spreadsheets/d/<ID>/copy). Dipakai installer /pasang/.
-  TEMPLATE_COPY_URL: '',
+  TEMPLATE_COPY_URL: 'https://docs.google.com/spreadsheets/d/1xzxGbIcNjYQKPswTwNS970Ezs5Mp-33cuj-ylsT65jE/copy',
   // Link panduan untuk sekolah (ganti dengan URL dokumentasi Anda di GitHub).
   GUIDE_URL: 'https://github.com/',
 };
