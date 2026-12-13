@@ -16,6 +16,7 @@ import { renderKategori, renderKelas } from './pages/master.js';
 import { renderBooks, renderBookDetail, renderCopies } from './pages/books.js';
 import { renderMembers } from './pages/members.js';
 import { renderLoan, renderReturn, renderHistory, renderLoanDetail, renderOverdue, renderHolidays } from './pages/circulation.js';
+import { renderVisits, renderVisitRecap, renderGuests } from './pages/services.js';
 
 const app = document.getElementById('app');
 
@@ -47,6 +48,11 @@ const SHELL_ROUTES = {
   '/modul/keterlambatan': renderOverdue,
   '/modul/denda': renderOverdue,
   '/modul/hari-libur': renderHolidays,
+  // Tahap 1C — layanan
+  '/modul/kunjungan': renderVisits,
+  '/modul/kunjungan-rekap': renderVisitRecap,
+  '/modul/buku-tamu': renderGuests,
+  '/modul/baca-di-tempat': renderGuests,
 };
 
 // Rute berparameter: [awalan, handler, menu yang disorot]
@@ -54,7 +60,7 @@ const PARAM_ROUTES = [
   ['/buku/', renderBookDetail, '/modul/buku'],
   ['/transaksi/', renderLoanDetail, '/modul/riwayat'],
 ];
-const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan' };
+const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan', '/modul/kunjungan-rekap': '/modul/kunjungan' };
 
 function resolveRoute(path) {
   if (SHELL_ROUTES[path]) return { handler: SHELL_ROUTES[path], navPath: NAV_ALIAS[path] || path };
@@ -78,6 +84,7 @@ async function route() {
   const path = currentPath();
   // Dialog yang masih terbuka (mis. pengguna menekan tombol Kembali) ditutup saat pindah halaman.
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  document.body.classList.remove('kiosk'); // mode layar penuh kunjungan berakhir saat pindah halaman
   const hasApi = !!store.getApiUrl();
   const session = store.getSession();
 

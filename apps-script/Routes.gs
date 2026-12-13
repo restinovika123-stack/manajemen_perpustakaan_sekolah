@@ -69,7 +69,18 @@ function getRoutes_() {
     'returns.process': { handler: returnsProcess_, lock: true, idempotent: true },
     'overdue.list': { handler: overdueList_ },
     'fines.list': { handler: finesList_ },
-    'fines.settle': { handler: finesSettle_, lock: true, idempotent: true }
+    'fines.settle': { handler: finesSettle_, lock: true, idempotent: true },
+
+    // ---- Tahap 1C: layanan ----
+    'visits.create': { handler: visitsCreate_, lock: true, idempotent: true },
+    'visits.createClass': { handler: visitsCreateClass_, lock: true, idempotent: true },
+    'visits.today': { handler: visitsToday_ },
+    'visits.delete': { handler: visitsDelete_, lock: true, idempotent: true },
+    'visits.recap': { handler: visitsRecap_ },
+    'guests.create': { handler: guestsCreate_, lock: true, idempotent: true },
+    'guests.list': { handler: guestsList_ },
+    'inLibraryUse.create': { handler: inLibraryUseCreate_, lock: true, idempotent: true },
+    'inLibraryUse.list': { handler: inLibraryUseList_ }
   };
 }
 

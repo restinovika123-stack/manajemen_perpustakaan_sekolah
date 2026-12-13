@@ -28,9 +28,9 @@ export const MENU = [
   },
   {
     label: 'Kunjungan & Layanan', icon: 'door', children: [
-      { label: 'Kunjungan Anggota', route: '/modul/kunjungan', tahap: 1 },
-      { label: 'Buku Tamu', route: '/modul/buku-tamu', tahap: 1 },
-      { label: 'Baca di Tempat', route: '/modul/baca-di-tempat', tahap: 1 },
+      { label: 'Kunjungan Anggota', route: '/modul/kunjungan', ready: true },
+      { label: 'Buku Tamu', route: '/modul/buku-tamu', ready: true },
+      { label: 'Baca di Tempat', route: '/modul/baca-di-tempat', ready: true },
     ],
   },
   {

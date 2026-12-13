@@ -210,4 +210,35 @@ export function save(action, payload, requestId) {
   return api(action, payload, { requestId: requestId || newRequestId() });
 }
 
+/**
+ * Unduh CSV (dibuka di Excel). Sel yang diawali = + - @ diberi tanda kutip tunggal
+ * agar tidak dieksekusi sebagai rumus (CSV injection).
+ */
+export function downloadCsv(filename, rows) {
+  const cell = (v) => {
+    let s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[";\n,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/** Grafik batang sederhana (CSS) — label + nilai. */
+export function barChart(series, { max } = {}) {
+  const top = max || Math.max(1, ...series.map((s) => s.jumlah));
+  return html`<div class="vbars">${series.map((s) => html`<div title="${s.label}: ${s.jumlah}">
+    <b class="vbar" data-h="${Math.round((s.jumlah / top) * 100)}"></b><span>${s.short || s.label}</span></div>`)}</div>`;
+}
+/** Panggil setelah mount untuk mengatur tinggi batang (CSP melarang style inline). */
+export function applyBars(root) {
+  root.querySelectorAll('[data-h]').forEach((b) => { b.style.height = Math.max(2, +b.dataset.h) + '%'; });
+  root.querySelectorAll('[data-w]').forEach((b) => { b.style.width = Math.max(0, +b.dataset.w) + '%'; });
+}
+
 export { escapeHtml };
