@@ -11,19 +11,19 @@ export const MENU = [
       { label: 'Kategori & Jenis Koleksi', route: '/modul/kategori', ready: true },
       { label: 'Data Anggota', route: '/modul/anggota', ready: true },
       { label: 'Data Kelas', route: '/modul/kelas', ready: true },
-      { label: 'Cetak Label & Kartu', route: '/modul/cetak-label', tahap: 1 },
+      { label: 'Cetak Label & Kartu', route: '/modul/cetak-label', ready: true },
     ],
   },
   {
     label: 'Transaksi', icon: 'swap', children: [
       { label: 'Peminjaman', route: '/modul/peminjaman', ready: true },
       { label: 'Pengembalian', route: '/modul/pengembalian', ready: true },
-      { label: 'Buku Paket per Kelas', route: '/modul/buku-paket', tahap: 1 },
-      { label: 'Pinjam ke Kelas', route: '/modul/pinjam-kelas', tahap: 1 },
+      { label: 'Buku Paket per Kelas', route: '/modul/buku-paket', ready: true },
+      { label: 'Pinjam ke Kelas', route: '/modul/pinjam-kelas', ready: true },
       { label: 'Riwayat Transaksi', route: '/modul/riwayat', ready: true },
       { label: 'Keterlambatan', route: '/modul/keterlambatan', ready: true },
       { label: 'Buku Hilang/Rusak', route: '/modul/hilang-rusak', tahap: 2 },
-      { label: 'Bebas Pustaka', route: '/modul/bebas-pustaka', tahap: 1 },
+      { label: 'Bebas Pustaka', route: '/modul/bebas-pustaka', ready: true },
     ],
   },
   {

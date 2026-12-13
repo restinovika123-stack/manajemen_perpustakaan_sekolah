@@ -201,7 +201,7 @@ function loansCreate_(payload, ctx) {
 
   var limit = memberLimit_(s, a);
   var aktif = activeLoansOf_(a.anggotaId, cal, today).filter(function (x) { return x.jenisPinjam !== 'paket'; }).length;
-  if (aktif + codes.length > limit) {
+  if (payload.jenisPinjam !== 'paket' && aktif + codes.length > limit) {
     throw AppError_(ERR.CONFLICT, 'Melebihi batas pinjaman: ' + a.nama + ' sedang meminjam ' + aktif + ' dari maksimal ' + limit + ' buku.');
   }
 

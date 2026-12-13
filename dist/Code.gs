@@ -836,7 +836,7 @@ function loansCreate_(payload, ctx) {
 
   var limit = memberLimit_(s, a);
   var aktif = activeLoansOf_(a.anggotaId, cal, today).filter(function (x) { return x.jenisPinjam !== 'paket'; }).length;
-  if (aktif + codes.length > limit) {
+  if (payload.jenisPinjam !== 'paket' && aktif + codes.length > limit) {
     throw AppError_(ERR.CONFLICT, 'Melebihi batas pinjaman: ' + a.nama + ' sedang meminjam ' + aktif + ' dari maksimal ' + limit + ' buku.');
   }
 
@@ -1157,6 +1157,220 @@ function circulationDashboard_() {
     return { nomor: p.nomorTransaksi, nama: p.anggotaNamaSnapshot + (p.kelasSnapshot ? ' (' + p.kelasSnapshot + ')' : ''), tanggal: p.tanggalPinjam, status: p.status };
   });
   return { jatuhTempo: due, transaksiTerbaru: recent };
+}
+
+// ============================================================
+// apps-script/Clearance.gs
+// ============================================================
+
+/**
+ * Surat keterangan bebas pustaka (PRD 5.23) dan import anggota dari Dapodik/Excel (PRD 5.24).
+ */
+
+// ---------------------------------------------------------------- Bebas pustaka
+
+/** Periksa kewajiban satu anggota: pinjaman aktif (termasuk buku paket), denda belum lunas. */
+function clearanceCheckOne_(a, ctx2) {
+  var c = ctx2 || clearanceContext_();
+  var aktif = c.loansBy[a.anggotaId] || [];
+  var denda = c.finesBy[a.anggotaId] || [];
+  var totalDenda = denda.reduce(function (s, d) { return s + (+d.denda || 0); }, 0);
+  var masalah = [];
+  if (aktif.length) masalah.push(aktif.length + ' buku belum dikembalikan');
+  if (totalDenda) masalah.push('denda Rp' + totalDenda.toLocaleString('id-ID') + ' belum lunas');
+  return {
+    anggotaId: a.anggotaId, nama: a.nama, nomorInduk: a.nomorInduk, kelas: a.kelasSnapshot || '', status: a.status,
+    bebas: !masalah.length, masalah: masalah,
+    pinjaman: aktif.map(function (d) { return { judul: d.judulSnapshot, nomorInduk: d.nomorIndukSnapshot, jatuhTempo: d.jatuhTempo, paket: d.paket }; }),
+    denda: totalDenda
+  };
+}
+
+function clearanceContext_() {
+  var heads = indexBy_(Table_('PEMINJAMAN').all().filter(function (p) { return p.status !== 'batal'; }), 'pinjamId');
+  var loansBy = {};
+  var finesBy = {};
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    var h = heads[d.pinjamId];
+    if (!h) return;
+    if (d.status === 'dipinjam') {
+      (loansBy[h.anggotaId] = loansBy[h.anggotaId] || []).push(Object.assign({ paket: h.jenisPinjam === 'paket' }, d));
+    }
+    if (d.dendaStatus === 'belum' && +d.denda > 0) (finesBy[h.anggotaId] = finesBy[h.anggotaId] || []).push(d);
+  });
+  return { loansBy: loansBy, finesBy: finesBy };
+}
+
+function clearanceCheck_(payload) {
+  var a = payload.anggotaId ? getById_(Table_('ANGGOTA'), 'anggotaId', payload.anggotaId, 'Anggota') : findMemberByCode_(payload.code);
+  if (!a) throw AppError_(ERR.NOT_FOUND, 'Anggota tidak ditemukan.');
+  return clearanceCheckOne_(a);
+}
+
+/** Pemeriksaan massal: seluruh siswa aktif satu kelas atau satu tingkat (mis. kelas 9 menjelang kelulusan). */
+function clearanceCheckBulk_(payload) {
+  var kelasList = Table_('KELAS').all().filter(function (k) {
+    if (payload.kelasId) return k.kelasId === payload.kelasId;
+    return k.tahunId === activeTahunId_() && String(k.tingkat) === String(payload.tingkat || '');
+  });
+  if (!kelasList.length) throw AppError_(ERR.VALIDATION, 'Pilih kelas atau tingkat.');
+  var ids = indexBy_(kelasList, 'kelasId');
+  var c = clearanceContext_();
+  var issued = {};
+  Table_('BEBAS_PUSTAKA').all().forEach(function (b) { if (b.status === 'terbit') issued[b.anggotaId] = b.nomorSurat; });
+  var rows = Table_('ANGGOTA').all().filter(function (a) { return ids[a.kelasId] && a.status === 'aktif'; })
+    .sort(function (x, y) { return String(x.kelasSnapshot).localeCompare(String(y.kelasSnapshot), 'id', { numeric: true }) || String(x.nama).localeCompare(String(y.nama), 'id'); })
+    .map(function (a) { var r = clearanceCheckOne_(a, c); r.nomorSurat = issued[a.anggotaId] || ''; return r; });
+  return { items: rows, bebas: rows.filter(function (r) { return r.bebas; }).length, belum: rows.filter(function (r) { return !r.bebas; }).length };
+}
+
+function clearanceNumber_() {
+  var y = todayLocal_().slice(0, 4);
+  var re = /^(\d+)\//;
+  var max = 0;
+  Table_('BEBAS_PUSTAKA').all().forEach(function (b) {
+    if (String(b.nomorSurat).slice(-4) !== y) return;
+    var m = re.exec(String(b.nomorSurat));
+    if (m && +m[1] > max) max = +m[1];
+  });
+  var n = String(max + 1);
+  while (n.length < 3) n = '0' + n;
+  return n + '/PUS/BP/' + y;
+}
+
+/** Terbitkan surat untuk satu atau beberapa anggota yang sudah bebas kewajiban. */
+function clearanceIssue_(payload, ctx) {
+  var ids = Array.isArray(payload.anggotaIds) ? payload.anggotaIds : (payload.anggotaId ? [payload.anggotaId] : []);
+  if (!ids.length) throw AppError_(ERR.VALIDATION, 'Pilih anggota.');
+  if (ids.length > 500) throw AppError_(ERR.VALIDATION, 'Maksimal 500 surat per proses.');
+  var keperluan = optionalString_(payload, 'keperluan', { label: 'Keperluan', max: 100 }) || 'Kelulusan';
+  var t = Table_('BEBAS_PUSTAKA');
+  var at = Table_('ANGGOTA');
+  var c = clearanceContext_();
+  var existing = {};
+  t.all().forEach(function (b) { if (b.status === 'terbit') existing[b.anggotaId] = b; });
+  var out = [];
+  var ditolak = [];
+  ids.forEach(function (id) {
+    var a = getById_(at, 'anggotaId', id, 'Anggota');
+    var hasil = clearanceCheckOne_(a, c);
+    if (!hasil.bebas) { ditolak.push({ nama: a.nama, masalah: hasil.masalah }); return; }
+    if (existing[id] && !payload.terbitUlang) { out.push(stripRow_(existing[id])); return; }
+    var row = t.insert(Object.assign({
+      bebasPustakaId: newId_('BP'), nomorSurat: clearanceNumber_(), anggotaId: a.anggotaId, namaSnapshot: a.nama,
+      kelasSnapshot: a.kelasSnapshot || '', keperluan: keperluan, tanggal: todayLocal_(),
+      hasilPemeriksaan: { pinjaman: 0, denda: 0, diperiksaPada: nowIso_() }, status: 'terbit', arsipFileId: ''
+    }, auditNew_(ctx)));
+    existing[id] = row;
+    out.push(stripRow_(row));
+  });
+  if (ids.length === 1 && ditolak.length) throw AppError_(ERR.CONFLICT, ditolak[0].nama + ' belum bebas pustaka: ' + ditolak[0].masalah.join(', ') + '.');
+  if (out.length) logActivity_(ctx, 'clearance.issue', 'BEBAS_PUSTAKA', out[0].bebasPustakaId, out.length + ' surat bebas pustaka (' + keperluan + ')');
+  var s = readSettings_();
+  return {
+    items: out, ditolak: ditolak,
+    kop: { namaSekolah: s.namaSekolah, namaPerpustakaan: s.namaPerpustakaan, alamat: s.alamat, kabupatenKota: s.kabupatenKota,
+      kepalaPerpustakaan: s.kepalaPerpustakaan, nipKepalaPerpustakaan: s.nipKepalaPerpustakaan }
+  };
+}
+
+function clearanceList_(payload) {
+  return listQuery_(Table_('BEBAS_PUSTAKA').all(), payload, {
+    search: ['nomorSurat', 'namaSnapshot', 'kelasSnapshot', 'keperluan'], filters: ['status'],
+    sort: function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }
+  });
+}
+
+// ---------------------------------------------------------------- Import anggota
+
+var IMPORT_FIELDS = ['nomorInduk', 'nisn', 'nama', 'jenisAnggota', 'kelas', 'angkatan', 'kontak'];
+
+/**
+ * Import anggota dari baris yang sudah dipetakan di frontend (CSV/tempel dari Excel/ekspor Dapodik).
+ * Cocokkan dengan NISN lalu nomor induk: ada → perbarui nama/kelas; tidak ada → tambah.
+ * mode 'preview' tidak menulis apa pun.
+ * Kolom sensitif (NIK, alamat, nama ibu, dsb.) tidak pernah dikirim/disimpan — frontend hanya mengirim IMPORT_FIELDS.
+ */
+function membersImport_(payload, ctx) {
+  var rows = Array.isArray(payload.rows) ? payload.rows : [];
+  if (!rows.length) throw AppError_(ERR.VALIDATION, 'Tidak ada baris untuk diimpor.');
+  if (rows.length > 2000) throw AppError_(ERR.VALIDATION, 'Maksimal 2.000 baris per impor.');
+  var commit = payload.mode === 'commit';
+  var jenisDefault = JENIS_ANGGOTA.indexOf(payload.jenisAnggota) >= 0 ? payload.jenisAnggota : 'siswa';
+  var tahunId = activeTahunId_();
+  var kelasByName = {};
+  Table_('KELAS').all().forEach(function (k) { if (k.tahunId === tahunId) kelasByName[normRombel_(k.namaRombel)] = k; });
+  var kelasMap = payload.kelasMap || {}; // { "VII A": "kelasId" } dari pemetaan rombel di layar
+
+  var t = Table_('ANGGOTA');
+  var all = t.all();
+  var byNisn = {}, byInduk = {};
+  all.forEach(function (a) { if (a.nisn) byNisn[a.nisn] = a; byInduk[String(a.nomorInduk)] = a; });
+
+  var hasil = { baru: 0, diperbarui: 0, sama: 0, galat: [], rombelTakDikenal: {} };
+  var inserts = [];
+  var seen = {};
+  var audit = auditNew_(ctx);
+  rows.forEach(function (raw, i) {
+    var r = {};
+    IMPORT_FIELDS.forEach(function (f) { r[f] = raw && raw[f] !== undefined && raw[f] !== null ? String(raw[f]).trim() : ''; });
+    var line = i + 2; // baris 1 = judul kolom
+    if (!r.nisn && !r.nomorInduk) { hasil.galat.push({ baris: line, pesan: 'NIS/NISN kosong' }); return; }
+    if (!r.nama) { hasil.galat.push({ baris: line, pesan: 'Nama kosong' }); return; }
+    if (r.nisn && !/^\d{10}$/.test(r.nisn)) { hasil.galat.push({ baris: line, pesan: 'NISN "' + r.nisn.slice(0, 20) + '" bukan 10 digit' }); return; }
+    if (r.nama.length > 120) { hasil.galat.push({ baris: line, pesan: 'Nama terlalu panjang' }); return; }
+    var key = r.nisn || r.nomorInduk;
+    if (seen[key]) { hasil.galat.push({ baris: line, pesan: 'Duplikat dengan baris ' + seen[key] }); return; }
+    seen[key] = line;
+    var jenis = JENIS_ANGGOTA.indexOf(r.jenisAnggota.toLowerCase()) >= 0 ? r.jenisAnggota.toLowerCase() : jenisDefault;
+    var kelas = null;
+    if (r.kelas) {
+      var kid = kelasMap[r.kelas];
+      kelas = kid ? Table_('KELAS').findOne('kelasId', kid) : kelasByName[normRombel_(r.kelas)];
+      if (!kelas) { hasil.rombelTakDikenal[r.kelas] = (hasil.rombelTakDikenal[r.kelas] || 0) + 1; }
+    }
+    if (jenis === 'siswa' && !kelas) { if (!r.kelas) hasil.galat.push({ baris: line, pesan: 'Kelas kosong' }); return; }
+
+    var ada = (r.nisn && byNisn[r.nisn]) || (r.nomorInduk && byInduk[r.nomorInduk]);
+    if (ada) {
+      var patch = {};
+      if (r.nama && r.nama !== ada.nama) patch.nama = r.nama;
+      if (kelas && kelas.kelasId !== ada.kelasId) { patch.kelasId = kelas.kelasId; patch.kelasSnapshot = kelas.namaRombel; }
+      if (r.nisn && !ada.nisn) patch.nisn = r.nisn;
+      if (ada.status !== 'aktif' && payload.aktifkanKembali) patch.status = 'aktif';
+      if (!Object.keys(patch).length) { hasil.sama++; return; }
+      hasil.diperbarui++;
+      if (commit) t.update(ada._row, Object.assign(patch, { updatedAt: audit.updatedAt, updatedBy: ctx.user.userId }));
+      return;
+    }
+    var nomorInduk = r.nomorInduk || r.nisn;
+    if (byInduk[nomorInduk]) { hasil.galat.push({ baris: line, pesan: 'Nomor induk ' + nomorInduk + ' sudah dipakai anggota lain' }); return; }
+    hasil.baru++;
+    inserts.push(Object.assign({
+      anggotaId: newId_('AGT'), nomorInduk: nomorInduk, nama: r.nama, jenisAnggota: jenis,
+      kelasId: kelas ? kelas.kelasId : '', kelasSnapshot: kelas ? kelas.namaRombel : (jenis === 'guru' ? 'Guru' : jenis === 'tendik' ? 'Tendik' : ''),
+      angkatan: r.angkatan.slice(0, 9), kontak: r.kontak.slice(0, 60), tanggalBergabung: todayLocal_(), status: 'aktif',
+      nisn: r.nisn, sumberData: payload.sumber === 'dapodik' ? 'dapodik' : 'import', tanggalKeluar: '', alasanKeluar: ''
+    }, audit));
+    byInduk[nomorInduk] = true;
+  });
+  hasil.rombelTakDikenal = Object.keys(hasil.rombelTakDikenal).map(function (k) { return { rombel: k, jumlah: hasil.rombelTakDikenal[k] }; });
+  if (commit) {
+    if (hasil.rombelTakDikenal.length) throw AppError_(ERR.VALIDATION, 'Masih ada rombel yang belum dipetakan ke kelas.', { rombel: hasil.rombelTakDikenal });
+    if (inserts.length) t.insertMany(inserts);
+    logActivity_(ctx, 'members.import', 'ANGGOTA', '', 'Import anggota: ' + hasil.baru + ' baru, ' + hasil.diperbarui + ' diperbarui');
+  }
+  hasil.mode = commit ? 'commit' : 'preview';
+  return hasil;
+}
+
+/** "VII-A", "7 A", "kelas 7a" → "7A" agar rombel Dapodik cocok dengan nama kelas di aplikasi. */
+function normRombel_(s) {
+  var x = String(s || '').toUpperCase().replace(/^KELAS\s*/, '').replace(/[\s.\-_]/g, '');
+  var roman = { XII: '12', XI: '11', X: '10', IX: '9', VIII: '8', VII: '7', VI: '6', V: '5', IV: '4', III: '3', II: '2', I: '1' };
+  var m = /^(XII|XI|IX|X|VIII|VII|VI|IV|V|III|II|I)(?=[A-Z0-9]|$)/.exec(x);
+  if (m && !/^\d/.test(x)) x = roman[m[1]] + x.slice(m[1].length);
+  return x;
 }
 
 // ============================================================
@@ -1747,6 +1961,50 @@ function installDialogHtml_(admin, scriptId) {
 }
 
 // ============================================================
+// apps-script/Labels.gs
+// ============================================================
+
+/** Data cetak label buku (punggung & barcode) dan kartu anggota (PRD 5.25). */
+
+function labelsData_(payload) {
+  var p = payload || {};
+  var s = readSettings_();
+  var kop = { namaSekolah: s.namaSekolah, namaPerpustakaan: s.namaPerpustakaan };
+  if (p.jenis === 'kartu') {
+    var members = Table_('ANGGOTA').all().filter(function (a) {
+      if (a.status !== 'aktif') return false;
+      if (Array.isArray(p.anggotaIds) && p.anggotaIds.length) return p.anggotaIds.indexOf(a.anggotaId) >= 0;
+      if (p.kelasId) return a.kelasId === p.kelasId;
+      if (p.jenisAnggota) return a.jenisAnggota === p.jenisAnggota;
+      return false;
+    }).sort(function (x, y) { return String(x.nama).localeCompare(String(y.nama), 'id'); });
+    if (members.length > 400) throw AppError_(ERR.VALIDATION, 'Maksimal 400 kartu sekali cetak.');
+    return { kop: kop, items: members.map(function (a) {
+      return { anggotaId: a.anggotaId, nama: a.nama, nomorInduk: a.nomorInduk, nisn: a.nisn, kelas: a.kelasSnapshot, jenis: a.jenisAnggota };
+    }) };
+  }
+  var books = indexBy_(Table_('BUKU').all(), 'bukuId');
+  var copies = Table_('EKSEMPLAR').all().filter(function (e) {
+    if (e.status === 'dihapus') return false;
+    if (p.bukuId) return e.bukuId === p.bukuId;
+    if (p.dari || p.sampai) {
+      var n = String(e.nomorInduk);
+      return (!p.dari || n.localeCompare(String(p.dari), 'id', { numeric: true }) >= 0) &&
+        (!p.sampai || n.localeCompare(String(p.sampai), 'id', { numeric: true }) <= 0);
+    }
+    if (p.tanggal) return String(e.createdAt).slice(0, 10) >= p.tanggal;
+    return false;
+  }).sort(byText_('nomorInduk'));
+  if (copies.length > 600) throw AppError_(ERR.VALIDATION, 'Maksimal 600 label sekali cetak. Persempit rentang nomor induk.');
+  return { kop: kop, items: copies.map(function (e) {
+    var b = books[e.bukuId] || {};
+    var np = String(b.nomorPanggil || '').split(' ');
+    return { nomorInduk: e.nomorInduk, kodeBarcode: e.kodeBarcode || e.nomorInduk, judul: b.judul || '',
+      klasifikasi: np[0] || b.nomorKlasifikasi || '', pengarang3: np[1] || '', judul1: np[2] || '', lokasiRak: e.lokasiRak };
+  }) };
+}
+
+// ============================================================
 // apps-script/License.gs
 // ============================================================
 
@@ -2302,6 +2560,244 @@ function dashboardSummary_() {
 }
 
 // ============================================================
+// apps-script/Packages.gs
+// ============================================================
+
+/**
+ * Distribusi buku paket per kelas (PRD 5.21) dan peminjaman ke kelas / pojok baca (PRD 5.22).
+ *
+ * Buku paket: setiap siswa tetap punya pinjaman pribadi (PEMINJAMAN jenisPinjam = 'paket',
+ * terhubung ke DISTRIBUSI_PAKET), sehingga terlambat/hilang/bebas pustaka terlacak per siswa.
+ * Pinjaman paket tidak mengurangi kuota pinjaman reguler.
+ */
+
+// ---------------------------------------------------------------- Buku paket
+
+/** Data untuk layar distribusi: siswa kelas, stok tersedia per judul, dan paket yang sudah dipegang. */
+function textbooksPrepare_(payload) {
+  var kelas = getById_(Table_('KELAS'), 'kelasId', payload.kelasId, 'Kelas');
+  var bukuIds = Array.isArray(payload.bukuIds) ? payload.bukuIds : [];
+  var books = indexBy_(Table_('BUKU').all(), 'bukuId');
+  var siswa = Table_('ANGGOTA').all().filter(function (a) { return a.kelasId === kelas.kelasId && a.status === 'aktif'; })
+    .sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama), 'id'); });
+  var stock = {};
+  Table_('EKSEMPLAR').all().forEach(function (e) {
+    if (e.status === 'tersedia' && bukuIds.indexOf(e.bukuId) >= 0) (stock[e.bukuId] = stock[e.bukuId] || []).push(e.nomorInduk);
+  });
+  var held = heldTextbooks_();
+  return {
+    kelas: stripRow_(kelas),
+    siswa: siswa.map(function (a) { return { anggotaId: a.anggotaId, nama: a.nama, nomorInduk: a.nomorInduk, sudahPegang: held[a.anggotaId] || {} }; }),
+    buku: bukuIds.map(function (id) {
+      var b = books[id];
+      if (!b) throw AppError_(ERR.NOT_FOUND, 'Buku tidak ditemukan.');
+      return { bukuId: id, judul: b.judul, tersedia: (stock[id] || []).length };
+    }),
+    jatuhTempoSaran: semesterEnd_()
+  };
+}
+
+/** { anggotaId: { bukuId: nomorInduk } } untuk pinjaman paket yang masih aktif. */
+function heldTextbooks_() {
+  var heads = indexBy_(Table_('PEMINJAMAN').all().filter(function (p) { return p.jenisPinjam === 'paket' && p.status !== 'batal'; }), 'pinjamId');
+  var out = {};
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    var h = heads[d.pinjamId];
+    if (!h || d.status !== 'dipinjam') return;
+    (out[h.anggotaId] = out[h.anggotaId] || {})[d.bukuId] = d.nomorIndukSnapshot;
+  });
+  return out;
+}
+
+/** Saran jatuh tempo: akhir semester berjalan (Desember atau Juni), atau tanggal selesai TP aktif. */
+function semesterEnd_() {
+  var t = todayLocal_();
+  var y = +t.slice(0, 4);
+  var m = +t.slice(5, 7);
+  var tp = Table_('TAHUN_PELAJARAN').findOne('tahunId', activeTahunId_());
+  if (m >= 7) return y + '-12-19';
+  return (tp && tp.tanggalSelesai) || (y + '-06-20');
+}
+
+/**
+ * Bagikan buku paket ke satu kelas. Otomatis: setiap judul dibagikan berurutan dari eksemplar
+ * tersedia (nomor induk terkecil) ke siswa yang belum memegang judul tersebut.
+ */
+function textbooksDistribute_(payload, ctx) {
+  var prep = textbooksPrepare_(payload);
+  if (!prep.buku.length) throw AppError_(ERR.VALIDATION, 'Pilih minimal satu judul buku paket.', { field: 'bukuIds' });
+  if (!prep.siswa.length) throw AppError_(ERR.CONFLICT, 'Belum ada siswa aktif di kelas ' + prep.kelas.namaRombel + '.');
+  var jatuhTempo = optionalString_(payload, 'jatuhTempo', { label: 'Jatuh tempo', max: 10 }) || prep.jatuhTempoSaran;
+  if (!DATE_RE.test(jatuhTempo) || jatuhTempo < todayLocal_()) throw AppError_(ERR.VALIDATION, 'Jatuh tempo tidak valid.', { field: 'jatuhTempo' });
+
+  var pools = {};
+  Table_('EKSEMPLAR').all().filter(function (e) { return e.status === 'tersedia'; }).sort(byText_('nomorInduk')).forEach(function (e) {
+    (pools[e.bukuId] = pools[e.bukuId] || []).push(e.eksemplarId);
+  });
+  var dist = Table_('DISTRIBUSI_PAKET').insert(Object.assign({
+    distribusiId: newId_('DST'), nomor: nextNumber_('DISTRIBUSI_PAKET', 'nomor', 'DP'), tahunId: activeTahunId_(),
+    semester: optionalString_(payload, 'semester', { max: 10 }) || '', kelasId: prep.kelas.kelasId, kelasSnapshot: prep.kelas.namaRombel,
+    tanggalDistribusi: todayLocal_(), jatuhTempo: jatuhTempo, judulBuku: prep.buku.map(function (b) { return { bukuId: b.bukuId, judul: b.judul }; }),
+    jumlahSiswa: prep.siswa.length, jumlahEksemplar: 0, penanggungJawab: optionalString_(payload, 'penanggungJawab', { max: 100 }) || prep.kelas.waliKelas || '',
+    status: 'aktif', catatan: optionalString_(payload, 'catatan', { max: 300 })
+  }, auditNew_(ctx)));
+
+  var total = 0;
+  var kurang = [];
+  prep.siswa.forEach(function (s) {
+    var ids = [];
+    prep.buku.forEach(function (b) {
+      if (s.sudahPegang[b.bukuId]) return;
+      var e = (pools[b.bukuId] || []).shift();
+      if (e) ids.push(e); else kurang.push({ nama: s.nama, judul: b.judul });
+    });
+    if (!ids.length) return;
+    loansCreate_({ anggotaId: s.anggotaId, eksemplar: ids, jatuhTempo: jatuhTempo, jenisPinjam: 'paket', distribusiId: dist.distribusiId,
+      catatan: 'Buku paket ' + dist.nomor }, ctx);
+    total += ids.length;
+  });
+  Table_('DISTRIBUSI_PAKET').update(dist._row, { jumlahEksemplar: total });
+  logActivity_(ctx, 'textbooks.distribute', 'DISTRIBUSI_PAKET', dist.distribusiId,
+    dist.nomor + ' kelas ' + prep.kelas.namaRombel + ': ' + total + ' eksemplar' + (kurang.length ? ', kurang ' + kurang.length : ''));
+  return { distribusi: stripRow_(dist), jumlahEksemplar: total, kekurangan: kurang };
+}
+
+/** Matriks siswa × judul untuk satu distribusi. */
+function textbooksGet_(payload) {
+  var dist = getById_(Table_('DISTRIBUSI_PAKET'), 'distribusiId', payload.distribusiId, 'Distribusi');
+  var heads = Table_('PEMINJAMAN').all().filter(function (p) { return p.distribusiId === dist.distribusiId && p.status !== 'batal'; });
+  var byHead = indexBy_(heads, 'pinjamId');
+  var rows = {};
+  heads.forEach(function (h) { rows[h.anggotaId] = { anggotaId: h.anggotaId, nama: h.anggotaNamaSnapshot, buku: {} }; });
+  var counts = { total: 0, kembali: 0, dipinjam: 0 };
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    var h = byHead[d.pinjamId];
+    if (!h || d.status === 'batal') return;
+    rows[h.anggotaId].buku[d.bukuId] = { detailId: d.detailId, pinjamId: d.pinjamId, nomorInduk: d.nomorIndukSnapshot, status: d.status, kondisiKembali: d.kondisiKembali };
+    counts.total++;
+    if (d.status === 'dipinjam') counts.dipinjam++; else counts.kembali++;
+  });
+  var d = stripRow_(dist);
+  d.statusEfektif = counts.dipinjam ? 'aktif' : 'selesai';
+  return { distribusi: d, judul: dist.judulBuku || [], siswa: Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) { return a.nama.localeCompare(b.nama, 'id'); }), ringkasan: counts };
+}
+
+function textbooksList_(payload) {
+  var stat = {};
+  var heads = indexBy_(Table_('PEMINJAMAN').all().filter(function (p) { return p.jenisPinjam === 'paket'; }), 'pinjamId');
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    var h = heads[d.pinjamId];
+    if (!h || !h.distribusiId || d.status === 'batal') return;
+    var s = stat[h.distribusiId] || (stat[h.distribusiId] = { dipinjam: 0, kembali: 0 });
+    if (d.status === 'dipinjam') s.dipinjam++; else s.kembali++;
+  });
+  return listQuery_(Table_('DISTRIBUSI_PAKET').all(), payload, {
+    search: ['nomor', 'kelasSnapshot', 'penanggungJawab'], filters: ['kelasId'],
+    sort: function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); },
+    map: function (r) {
+      var o = stripRow_(r);
+      var s = stat[r.distribusiId] || { dipinjam: 0, kembali: 0 };
+      o.dipinjam = s.dipinjam; o.kembali = s.kembali; o.statusEfektif = s.dipinjam ? 'aktif' : 'selesai';
+      return o;
+    }
+  });
+}
+
+/** Tarik kembali satu eksemplar buku paket dari hasil pindai (dalam distribusi tertentu). */
+function textbooksCollect_(payload, ctx) {
+  var dist = getById_(Table_('DISTRIBUSI_PAKET'), 'distribusiId', payload.distribusiId, 'Distribusi');
+  var e = findCopyByCode_(payload.code);
+  if (!e) throw AppError_(ERR.NOT_FOUND, 'Eksemplar "' + String(payload.code || '').slice(0, 40) + '" tidak ditemukan.');
+  var heads = indexBy_(Table_('PEMINJAMAN').all().filter(function (p) { return p.distribusiId === dist.distribusiId; }), 'pinjamId');
+  var d = Table_('DETAIL_PINJAM').all().filter(function (x) { return x.eksemplarId === e.eksemplarId && x.status === 'dipinjam' && heads[x.pinjamId]; })[0];
+  if (!d) throw AppError_(ERR.CONFLICT, e.nomorInduk + ' bukan buku paket yang sedang dipinjam dalam ' + dist.nomor + '.');
+  var res = returnsProcess_({ pinjamId: d.pinjamId, items: [{ detailId: d.detailId, kondisiKembali: payload.kondisiKembali || 'baik' }] }, ctx);
+  return { nama: heads[d.pinjamId].anggotaNamaSnapshot, judul: d.judulSnapshot, nomorInduk: d.nomorIndukSnapshot, denda: res.totalDenda };
+}
+
+// ---------------------------------------------------------------- Pinjam ke kelas / pojok baca
+
+function classLoansCreate_(payload, ctx) {
+  var kelas = getById_(Table_('KELAS'), 'kelasId', payload.kelasId, 'Kelas');
+  var codes = Array.isArray(payload.eksemplar) ? payload.eksemplar : [];
+  if (!codes.length) throw AppError_(ERR.VALIDATION, 'Pilih minimal satu buku.', { field: 'eksemplar' });
+  var pj = requireString_(payload, 'penanggungJawab', { label: 'Penanggung jawab', max: 100 });
+  var jatuhTempo = optionalString_(payload, 'jatuhTempo', { label: 'Jatuh tempo', max: 10 }) || semesterEnd_();
+  if (!DATE_RE.test(jatuhTempo)) throw AppError_(ERR.VALIDATION, 'Jatuh tempo tidak valid.', { field: 'jatuhTempo' });
+  var books = indexBy_(Table_('BUKU').all(), 'bukuId');
+  var seen = {};
+  var copies = codes.map(function (c) {
+    var e = findCopyByCode_(c);
+    if (!e) throw AppError_(ERR.NOT_FOUND, 'Eksemplar "' + String(c).slice(0, 40) + '" tidak ditemukan.');
+    if (seen[e.eksemplarId]) throw AppError_(ERR.VALIDATION, e.nomorInduk + ' dipilih dua kali.');
+    seen[e.eksemplarId] = true;
+    if (e.status !== 'tersedia') throw AppError_(ERR.CONFLICT, e.nomorInduk + ' tidak tersedia (status: ' + e.status + ').');
+    return e;
+  });
+  var audit = auditNew_(ctx);
+  var head = Table_('PINJAM_KELAS').insert(Object.assign({
+    pinjamKelasId: newId_('PK'), nomor: nextNumber_('PINJAM_KELAS', 'nomor', 'PK'), kelasId: kelas.kelasId, kelasSnapshot: kelas.namaRombel,
+    penanggungJawab: pj, tujuan: optionalString_(payload, 'tujuan', { label: 'Tujuan', max: 100 }) || 'Pojok baca',
+    tanggalPinjam: todayLocal_(), jatuhTempo: jatuhTempo, jumlahEksemplar: copies.length, status: 'aktif',
+    catatan: optionalString_(payload, 'catatan', { max: 300 })
+  }, audit));
+  Table_('DETAIL_PINJAM_KELAS').insertMany(copies.map(function (e) {
+    return Object.assign({ detailId: newId_('DK'), pinjamKelasId: head.pinjamKelasId, eksemplarId: e.eksemplarId,
+      judulSnapshot: (books[e.bukuId] || {}).judul || '', nomorIndukSnapshot: e.nomorInduk, status: 'di_kelas', tanggalKembali: '', kondisiKembali: '' }, audit);
+  }));
+  var eksT = Table_('EKSEMPLAR');
+  copies.forEach(function (e) { eksT.update(e._row, { status: 'di_kelas', updatedAt: audit.updatedAt, updatedBy: ctx.user.userId }); });
+  logActivity_(ctx, 'classLoans.create', 'PINJAM_KELAS', head.pinjamKelasId, head.nomor + ': ' + copies.length + ' buku ke kelas ' + kelas.namaRombel);
+  return { item: stripRow_(head) };
+}
+
+function classLoansList_(payload) {
+  var today = todayLocal_();
+  return listQuery_(Table_('PINJAM_KELAS').all(), payload, {
+    search: ['nomor', 'kelasSnapshot', 'penanggungJawab', 'tujuan'], filters: ['status', 'kelasId'],
+    sort: function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); },
+    map: function (r) { var o = stripRow_(r); o.terlambat = r.status === 'aktif' && r.jatuhTempo < today; return o; }
+  });
+}
+
+function classLoansGet_(payload) {
+  var h = getById_(Table_('PINJAM_KELAS'), 'pinjamKelasId', payload.pinjamKelasId, 'Peminjaman kelas');
+  var det = Table_('DETAIL_PINJAM_KELAS').all().filter(function (d) { return d.pinjamKelasId === h.pinjamKelasId; }).map(stripRow_);
+  return { item: stripRow_(h), detail: det };
+}
+
+function classLoansReturn_(payload, ctx) {
+  var ht = Table_('PINJAM_KELAS');
+  var h = getById_(ht, 'pinjamKelasId', payload.pinjamKelasId, 'Peminjaman kelas');
+  var items = Array.isArray(payload.items) ? payload.items : [];
+  if (!items.length) throw AppError_(ERR.VALIDATION, 'Pilih buku yang dikembalikan.');
+  var dt = Table_('DETAIL_PINJAM_KELAS');
+  var eksT = Table_('EKSEMPLAR');
+  var now = nowIso_();
+  var today = todayLocal_();
+  items.forEach(function (it) {
+    var d = getById_(dt, 'detailId', it.detailId, 'Buku');
+    if (d.pinjamKelasId !== h.pinjamKelasId || d.status !== 'di_kelas') throw AppError_(ERR.CONFLICT, d.nomorIndukSnapshot + ' sudah dikembalikan.');
+    var kondisi = KONDISI_KEMBALI.indexOf(it.kondisiKembali) >= 0 ? it.kondisiKembali : 'baik';
+    dt.update(d._row, { status: 'kembali', tanggalKembali: today, kondisiKembali: kondisi, updatedAt: now, updatedBy: ctx.user.userId });
+    var e = eksT.findOne('eksemplarId', d.eksemplarId);
+    if (e) {
+      var st = kondisi === 'rusak_berat' ? 'rusak' : 'tersedia';
+      if (kondisi !== e.kondisi) {
+        Table_('KONDISI_BUKU').insert({ riwayatId: newId_('RK'), eksemplarId: e.eksemplarId, kondisiLama: e.kondisi, kondisiBaru: kondisi,
+          statusLama: e.status, statusBaru: st, tanggal: today, alasan: 'Kembali dari kelas ' + h.kelasSnapshot, sumber: 'pinjam_kelas',
+          referensiId: h.pinjamKelasId, lampiranFileId: '', createdAt: now, createdBy: ctx.user.userId });
+      }
+      eksT.update(e._row, { status: st, kondisi: kondisi, updatedAt: now, updatedBy: ctx.user.userId });
+    }
+  });
+  var sisa = dt.all().filter(function (d) { return d.pinjamKelasId === h.pinjamKelasId && d.status === 'di_kelas'; }).length;
+  if (!sisa) applyUpdate_(ht, h, { status: 'selesai' }, ctx);
+  logActivity_(ctx, 'classLoans.return', 'PINJAM_KELAS', h.pinjamKelasId, items.length + ' buku kembali dari kelas ' + h.kelasSnapshot);
+  return { sisa: sisa };
+}
+
+// ============================================================
 // apps-script/Routes.gs
 // ============================================================
 
@@ -2387,7 +2883,24 @@ function getRoutes_() {
     'guests.create': { handler: guestsCreate_, lock: true, idempotent: true },
     'guests.list': { handler: guestsList_ },
     'inLibraryUse.create': { handler: inLibraryUseCreate_, lock: true, idempotent: true },
-    'inLibraryUse.list': { handler: inLibraryUseList_ }
+    'inLibraryUse.list': { handler: inLibraryUseList_ },
+
+    // ---- Tahap 1D: pelengkap P1 ----
+    'textbooks.prepare': { handler: textbooksPrepare_ },
+    'textbooks.distribute': { handler: textbooksDistribute_, lock: true, idempotent: true },
+    'textbooks.list': { handler: textbooksList_ },
+    'textbooks.get': { handler: textbooksGet_ },
+    'textbooks.collect': { handler: textbooksCollect_, lock: true, idempotent: true },
+    'classLoans.create': { handler: classLoansCreate_, lock: true, idempotent: true },
+    'classLoans.list': { handler: classLoansList_ },
+    'classLoans.get': { handler: classLoansGet_ },
+    'classLoans.return': { handler: classLoansReturn_, lock: true, idempotent: true },
+    'clearance.check': { handler: clearanceCheck_ },
+    'clearance.checkBulk': { handler: clearanceCheckBulk_ },
+    'clearance.issue': { handler: clearanceIssue_, lock: true, idempotent: true },
+    'clearance.list': { handler: clearanceList_ },
+    'members.import': { handler: membersImport_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'labels.data': { handler: labelsData_ }
   };
 }
 

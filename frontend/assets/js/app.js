@@ -17,6 +17,7 @@ import { renderBooks, renderBookDetail, renderCopies } from './pages/books.js';
 import { renderMembers } from './pages/members.js';
 import { renderLoan, renderReturn, renderHistory, renderLoanDetail, renderOverdue, renderHolidays } from './pages/circulation.js';
 import { renderVisits, renderVisitRecap, renderGuests } from './pages/services.js';
+import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
 const app = document.getElementById('app');
 
@@ -53,14 +54,21 @@ const SHELL_ROUTES = {
   '/modul/kunjungan-rekap': renderVisitRecap,
   '/modul/buku-tamu': renderGuests,
   '/modul/baca-di-tempat': renderGuests,
+  // Tahap 1D — pelengkap
+  '/modul/buku-paket': renderTextbooks,
+  '/modul/pinjam-kelas': renderClassLoans,
+  '/modul/bebas-pustaka': renderClearance,
+  '/modul/cetak-label': renderLabels,
+  '/modul/import-anggota': renderImport,
 };
 
 // Rute berparameter: [awalan, handler, menu yang disorot]
 const PARAM_ROUTES = [
   ['/buku/', renderBookDetail, '/modul/buku'],
   ['/transaksi/', renderLoanDetail, '/modul/riwayat'],
+  ['/modul/buku-paket/', renderTextbooks, '/modul/buku-paket'],
 ];
-const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan', '/modul/kunjungan-rekap': '/modul/kunjungan' };
+const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan', '/modul/kunjungan-rekap': '/modul/kunjungan', '/modul/import-anggota': '/modul/anggota' };
 
 function resolveRoute(path) {
   if (SHELL_ROUTES[path]) return { handler: SHELL_ROUTES[path], navPath: NAV_ALIAS[path] || path };

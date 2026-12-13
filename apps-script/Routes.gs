@@ -80,7 +80,24 @@ function getRoutes_() {
     'guests.create': { handler: guestsCreate_, lock: true, idempotent: true },
     'guests.list': { handler: guestsList_ },
     'inLibraryUse.create': { handler: inLibraryUseCreate_, lock: true, idempotent: true },
-    'inLibraryUse.list': { handler: inLibraryUseList_ }
+    'inLibraryUse.list': { handler: inLibraryUseList_ },
+
+    // ---- Tahap 1D: pelengkap P1 ----
+    'textbooks.prepare': { handler: textbooksPrepare_ },
+    'textbooks.distribute': { handler: textbooksDistribute_, lock: true, idempotent: true },
+    'textbooks.list': { handler: textbooksList_ },
+    'textbooks.get': { handler: textbooksGet_ },
+    'textbooks.collect': { handler: textbooksCollect_, lock: true, idempotent: true },
+    'classLoans.create': { handler: classLoansCreate_, lock: true, idempotent: true },
+    'classLoans.list': { handler: classLoansList_ },
+    'classLoans.get': { handler: classLoansGet_ },
+    'classLoans.return': { handler: classLoansReturn_, lock: true, idempotent: true },
+    'clearance.check': { handler: clearanceCheck_ },
+    'clearance.checkBulk': { handler: clearanceCheckBulk_ },
+    'clearance.issue': { handler: clearanceIssue_, lock: true, idempotent: true },
+    'clearance.list': { handler: clearanceList_ },
+    'members.import': { handler: membersImport_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'labels.data': { handler: labelsData_ }
   };
 }
 

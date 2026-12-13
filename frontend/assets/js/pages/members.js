@@ -31,7 +31,7 @@ export async function renderMembers(main) {
   const opts = await api('master.options');
   mount(main, html`<div class="page">
     ${pageHead({ crumb: 'Data Master', title: 'Data Anggota', subtitle: 'Siswa, guru, tenaga kependidikan, dan anggota lain. Anggota tidak memiliki akun login.',
-      actions: html`<button class="btn btn-primary" id="add">+ Tambah anggota</button>` })}
+      actions: html`<a class="btn" href="#/modul/import-anggota">Import (Dapodik/Excel)</a><a class="btn" href="#/modul/cetak-label">Cetak kartu</a><button class="btn btn-primary" id="add">+ Tambah anggota</button>` })}
     ${!opts.kelas.length ? html`<div class="alert alert-info">Belum ada kelas pada tahun pelajaran aktif. <a href="#/modul/kelas">Buat kelas</a> sebelum menambahkan siswa.</div>` : ''}
     <div id="list"></div></div>`);
   const list = createListView($('#list', main), {
