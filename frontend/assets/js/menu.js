@@ -5,12 +5,12 @@ export const MENU = [
   { label: 'Dashboard', route: '/dashboard', icon: 'home', ready: true },
   {
     label: 'Data Master', icon: 'database', children: [
-      { label: 'Data Buku', route: '/modul/buku', tahap: 1 },
-      { label: 'Data Eksemplar', route: '/modul/eksemplar', tahap: 1 },
+      { label: 'Data Buku', route: '/modul/buku', ready: true },
+      { label: 'Data Eksemplar', route: '/modul/eksemplar', ready: true },
       { label: 'Terbitan Berseri', route: '/modul/berseri', tahap: 2 },
-      { label: 'Kategori & Jenis Koleksi', route: '/modul/kategori', tahap: 1 },
-      { label: 'Data Anggota', route: '/modul/anggota', tahap: 1 },
-      { label: 'Data Kelas', route: '/modul/kelas', tahap: 1 },
+      { label: 'Kategori & Jenis Koleksi', route: '/modul/kategori', ready: true },
+      { label: 'Data Anggota', route: '/modul/anggota', ready: true },
+      { label: 'Data Kelas', route: '/modul/kelas', ready: true },
       { label: 'Cetak Label & Kartu', route: '/modul/cetak-label', tahap: 1 },
     ],
   },
@@ -82,7 +82,7 @@ export const MENU = [
   {
     label: 'Pengaturan', icon: 'gear', children: [
       { label: 'Profil & Aturan', route: '/pengaturan/profil', ready: true },
-      { label: 'Tahun Pelajaran', route: '/modul/tahun-pelajaran', tahap: 1 },
+      { label: 'Tahun Pelajaran', route: '/modul/tahun-pelajaran', ready: true },
       { label: 'Kalender Hari Libur', route: '/modul/hari-libur', tahap: 1 },
       { label: 'Pengaturan Cetak', route: '/modul/cetak', tahap: 4 },
       { label: 'Backup dan Pemulihan', route: '/modul/backup', tahap: 4 },

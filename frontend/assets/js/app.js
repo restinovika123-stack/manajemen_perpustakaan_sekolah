@@ -12,6 +12,9 @@ import { renderSettingsProfile } from './pages/settings-profile.js';
 import { renderAccount } from './pages/account.js';
 import { renderUsers } from './pages/users.js';
 import { renderPlaceholder } from './pages/placeholder.js';
+import { renderKategori, renderKelas } from './pages/master.js';
+import { renderBooks, renderBookDetail, renderCopies } from './pages/books.js';
+import { renderMembers } from './pages/members.js';
 
 const app = document.getElementById('app');
 
@@ -28,7 +31,29 @@ const SHELL_ROUTES = {
   '/pengaturan/profil': renderSettingsProfile,
   '/pengaturan/akun': renderAccount,
   '/pengaturan/pengguna': renderUsers,
+  // Tahap 1A — data master
+  '/modul/kategori': renderKategori,
+  '/modul/jenis-koleksi': renderKategori,
+  '/modul/kelas': renderKelas,
+  '/modul/tahun-pelajaran': renderKelas,
+  '/modul/buku': renderBooks,
+  '/modul/eksemplar': renderCopies,
+  '/modul/anggota': renderMembers,
 };
+
+// Rute berparameter: [awalan, handler, menu yang disorot]
+const PARAM_ROUTES = [
+  ['/buku/', renderBookDetail, '/modul/buku'],
+];
+const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori' };
+
+function resolveRoute(path) {
+  if (SHELL_ROUTES[path]) return { handler: SHELL_ROUTES[path], navPath: NAV_ALIAS[path] || path };
+  const p = PARAM_ROUTES.find(([prefix]) => path.startsWith(prefix));
+  if (p) return { handler: p[1], navPath: p[2] };
+  if (path.startsWith('/modul/')) return { handler: renderPlaceholder, navPath: path };
+  return { handler: null, navPath: path };
+}
 
 export function navigate(path) {
   if (location.hash !== '#' + path) location.hash = '#' + path;
@@ -42,6 +67,8 @@ function currentPath() {
 
 async function route() {
   const path = currentPath();
+  // Dialog yang masih terbuka (mis. pengguna menekan tombol Kembali) ditutup saat pindah halaman.
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   const hasApi = !!store.getApiUrl();
   const session = store.getSession();
 
@@ -56,9 +83,9 @@ async function route() {
   if (session.user.mustChangePassword) return navigate('/ganti-password');
   if (path === '/') return navigate('/dashboard');
 
-  renderShell(path, session);
+  const { handler, navPath } = resolveRoute(path);
+  renderShell(navPath, session);
   const main = $('#main');
-  const handler = SHELL_ROUTES[path] || (path.startsWith('/modul/') ? renderPlaceholder : null);
   if (!handler) {
     mount(main, html`<div class="page"><h1>Halaman tidak ditemukan</h1><p><a href="#/dashboard">Kembali ke Dashboard</a></p></div>`);
     return;

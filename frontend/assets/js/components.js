@@ -1,0 +1,213 @@
+// Komponen yang dipakai ulang oleh modul: kepala halaman, daftar (cari/filter/paginasi), dialog formulir.
+import { api, newRequestId } from './api.js';
+import { html, mount, $, $all, escapeHtml } from './ui.js';
+
+/** Kepala halaman (bar judul) dengan breadcrumb dan tombol aksi. */
+export function pageHead({ crumb, title, subtitle, actions }) {
+  return html`<header class="page-head">
+    <div class="page-head-row">
+      <div>${crumb ? html`<p class="eyebrow">${crumb}</p>` : ''}<h1>${title}</h1>
+        ${subtitle ? html`<p class="muted">${subtitle}</p>` : ''}</div>
+      ${actions ? html`<div class="page-actions">${actions}</div>` : ''}
+    </div></header>`;
+}
+
+/** Label status berwarna. */
+const PILL = {
+  aktif: 'ok', tersedia: 'ok', baik: 'ok', selesai: 'ok', kembali: 'ok', lengkap: 'ok',
+  dipinjam: 'info', di_kelas: 'info', proses: 'info', perbaikan: 'warn',
+  rusak: 'warn', rusak_ringan: 'warn', terlambat: 'danger', hilang: 'danger', rusak_berat: 'danger',
+  arsip: 'muted', nonaktif: 'muted', lulus: 'muted', pindah: 'muted', batal: 'muted', dihapus: 'muted',
+};
+const LABEL = { di_kelas: 'di kelas', rusak_ringan: 'rusak ringan', rusak_berat: 'rusak berat' };
+export function pill(status, text) {
+  return html`<span class="pill pill-${PILL[status] || 'muted'}">${text || LABEL[status] || status || '—'}</span>`;
+}
+
+export function rupiah(n) {
+  if (n === '' || n === null || n === undefined) return '—';
+  return 'Rp ' + Number(n).toLocaleString('id-ID');
+}
+
+export function tanggal(iso) {
+  if (!iso) return '—';
+  const d = new Date(String(iso).length === 10 ? iso + 'T00:00:00' : iso);
+  return isNaN(d) ? iso : d.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+// ---------------------------------------------------------------------------
+// Daftar data
+// ---------------------------------------------------------------------------
+/**
+ * createListView(container, {
+ *   action, payload?: () => extra, columns: [{ label, render(item), cls }], filters: [{ name, label, options: [{value,label}] }],
+ *   searchPlaceholder, rowActions?: (item) => html, onRowClick?: (item) => void, emptyText, pageSize, bindActions?: (root, items) => void
+ * }) → { reload }
+ */
+export function createListView(container, cfg) {
+  const state = { q: '', filters: {}, page: 1, pageSize: cfg.pageSize || 20 };
+  (cfg.filters || []).forEach((f) => { if (f.value !== undefined) state.filters[f.name] = f.value; });
+
+  mount(container, html`
+    <div class="fbar">
+      <input type="search" class="fbar-search" placeholder="${cfg.searchPlaceholder || 'Cari…'}" aria-label="Cari">
+      ${(cfg.filters || []).map((f) => html`
+        <select data-filter="${f.name}" aria-label="${f.label}">
+          ${f.options.map((o) => html`<option value="${o.value}" ${String(state.filters[f.name] ?? '') === String(o.value) ? 'selected' : ''}>${o.label}</option>`)}
+        </select>`)}
+      <span class="fbar-count muted small"></span>
+    </div>
+    <section class="card card-flush"><div class="list-body"><div class="boot">Memuat…</div></div></section>`);
+
+  const body = $('.list-body', container);
+  const count = $('.fbar-count', container);
+  let timer;
+  $('.fbar-search', container).addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { state.q = e.target.value; state.page = 1; load(); }, 300);
+  });
+  $all('[data-filter]', container).forEach((sel) => sel.addEventListener('change', () => {
+    state.filters[sel.dataset.filter] = sel.value; state.page = 1; load();
+  }));
+
+  async function load() {
+    body.setAttribute('aria-busy', 'true');
+    try {
+      const extra = cfg.payload ? cfg.payload() : {};
+      const res = await api(cfg.action, { q: state.q, page: state.page, pageSize: state.pageSize, filters: { ...state.filters, ...(extra.filters || {}) } });
+      render(res);
+    } catch (err) {
+      mount(body, html`<div class="alert alert-error list-error">${err.message}</div>`);
+    } finally {
+      body.removeAttribute('aria-busy');
+    }
+  }
+
+  function render(res) {
+    count.textContent = `${res.total.toLocaleString('id-ID')} data`;
+    if (!res.items.length) {
+      mount(body, html`<div class="empty empty-inline"><p><strong>${state.q ? 'Tidak ada hasil' : (cfg.emptyText || 'Belum ada data')}</strong></p>
+        ${state.q ? html`<p class="muted">Coba kata kunci lain.</p>` : (cfg.emptyHint ? html`<p class="muted">${cfg.emptyHint}</p>` : '')}</div>`);
+      return;
+    }
+    const from = (res.page - 1) * res.pageSize + 1;
+    const to = from + res.items.length - 1;
+    const pages = Math.ceil(res.total / res.pageSize);
+    mount(body, html`
+      <div class="table-wrap"><table class="table">
+        <thead><tr>${cfg.columns.map((c) => html`<th class="${c.cls || ''}">${c.label}</th>`)}${cfg.rowActions ? html`<th><span class="sr-only">Aksi</span></th>` : ''}</tr></thead>
+        <tbody>${res.items.map((it, i) => html`<tr data-i="${i}" class="${cfg.onRowClick ? 'is-clickable' : ''}">
+          ${cfg.columns.map((c) => html`<td data-label="${c.label}" class="${c.cls || ''}">${c.render(it)}</td>`)}
+          ${cfg.rowActions ? html`<td class="row-actions">${cfg.rowActions(it)}</td>` : ''}</tr>`)}
+        </tbody></table></div>
+      <div class="pager"><span>Menampilkan ${from.toLocaleString('id-ID')}–${to.toLocaleString('id-ID')} dari ${res.total.toLocaleString('id-ID')}</span>
+        <span><button class="btn btn-small" data-page="prev" ${res.page <= 1 ? 'disabled' : ''}>‹ Sebelumnya</button>
+        <span class="muted small">${res.page} / ${pages}</span>
+        <button class="btn btn-small" data-page="next" ${res.page >= pages ? 'disabled' : ''}>Berikutnya ›</button></span></div>`);
+    $all('[data-page]', body).forEach((b) => b.addEventListener('click', () => {
+      state.page += b.dataset.page === 'next' ? 1 : -1; load();
+    }));
+    if (cfg.onRowClick) {
+      $all('tbody tr', body).forEach((tr) => tr.addEventListener('click', (e) => {
+        if (e.target.closest('button, a, input, select')) return;
+        cfg.onRowClick(res.items[+tr.dataset.i]);
+      }));
+    }
+    cfg.bindActions?.(body, res.items);
+  }
+
+  load();
+  return { reload: load, state };
+}
+
+// ---------------------------------------------------------------------------
+// Dialog formulir
+// ---------------------------------------------------------------------------
+/**
+ * formDialog({ title, intro?, fields: [{ name, label, type, options, req, hint, full, placeholder, min, max, step, readonly }],
+ *              values, submitText, danger, wide, onSubmit: async (values) => result }) → Promise<result|null>
+ * Error dari server (ApiError) ditampilkan di dialog; field yang disebut server disorot.
+ */
+export function formDialog(cfg) {
+  return new Promise((resolve) => {
+    const values = cfg.values || {};
+    const d = document.createElement('dialog');
+    d.className = `dialog ${cfg.wide ? 'dialog-wide' : ''}`;
+    const field = (f) => {
+      if (f.type === 'section') return html`<h3 class="form-section full">${f.label}</h3>`;
+      const v = values[f.name] ?? f.default ?? '';
+      const common = html`name="${f.name}" ${f.req ? 'required' : ''} ${f.readonly ? 'readonly' : ''}`;
+      let input;
+      if (f.type === 'select') {
+        input = html`<select ${common}>${(f.placeholderOption !== false) ? html`<option value="">${f.placeholder || '— pilih —'}</option>` : ''}
+          ${(f.options || []).map((o) => html`<option value="${o.value}" ${String(v) === String(o.value) ? 'selected' : ''}>${o.label}</option>`)}</select>`;
+      } else if (f.type === 'textarea') {
+        input = html`<textarea ${common} rows="${f.rows || 3}" placeholder="${f.placeholder || ''}">${v}</textarea>`;
+      } else {
+        input = html`<input ${common} type="${f.type || 'text'}" value="${v}" placeholder="${f.placeholder || ''}"
+          ${f.min !== undefined ? html`min="${f.min}"` : ''} ${f.max !== undefined ? html`max="${f.max}"` : ''} ${f.step ? html`step="${f.step}"` : ''}
+          ${f.type === 'number' ? 'inputmode="decimal"' : ''} autocomplete="off">`;
+      }
+      return html`<label class="field ${f.full ? 'full' : ''}"><span>${f.label}${f.req ? html` <em class="req">*</em>` : ''}</span>${input}
+        ${f.hint ? html`<small class="hint">${f.hint}</small>` : ''}</label>`;
+    };
+    d.innerHTML = String(html`
+      <form novalidate>
+        <h2 class="dialog-title">${cfg.title}</h2>
+        ${cfg.intro ? html`<div class="dialog-intro">${cfg.intro}</div>` : ''}
+        <div class="form-alert alert alert-error" hidden></div>
+        <div class="form-grid">${cfg.fields.map(field)}</div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-cancel>Batal</button>
+          ${cfg.extraButton ? html`<button type="button" class="btn" data-extra>${cfg.extraButton}</button>` : ''}
+          <button type="submit" class="btn ${cfg.danger ? 'btn-danger' : 'btn-primary'}">${cfg.submitText || 'Simpan'}</button>
+        </div>
+      </form>`);
+    document.body.appendChild(d);
+    const form = $('form', d);
+    const alertBox = $('.form-alert', d);
+    let result = null;
+    const close = () => { d.close(); };
+    d.addEventListener('close', () => { d.remove(); resolve(result); });
+    $('[data-cancel]', d).addEventListener('click', close);
+    const collect = () => {
+      const out = {};
+      cfg.fields.forEach((f) => { if (f.name && form.elements[f.name]) out[f.name] = form.elements[f.name].value.trim(); });
+      return out;
+    };
+    const run = async (extra) => {
+      const btn = $('[type=submit]', d);
+      const label = btn.textContent;
+      alertBox.hidden = true;
+      $all('[aria-invalid]', form).forEach((e) => e.removeAttribute('aria-invalid'));
+      btn.disabled = true;
+      btn.textContent = 'Memproses…';
+      try {
+        result = await cfg.onSubmit(collect(), { extra, requestId: newRequestId() });
+        if (result !== undefined) close();
+      } catch (err) {
+        if (cfg.onError && (await cfg.onError(err, collect()))) { result = cfg.onErrorResult; close(); return; }
+        alertBox.textContent = err.message;
+        alertBox.hidden = false;
+        const fld = err.details?.field && form.elements[err.details.field];
+        if (fld) { fld.setAttribute('aria-invalid', 'true'); fld.focus(); }
+        alertBox.scrollIntoView({ block: 'nearest' });
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    };
+    form.addEventListener('submit', (e) => { e.preventDefault(); run(false); });
+    $('[data-extra]', d)?.addEventListener('click', () => run(true));
+    d.showModal();
+    const first = form.querySelector('input:not([readonly]), select, textarea');
+    first?.focus();
+  });
+}
+
+/** Ringkas: panggil API tulis dengan requestId baru. */
+export function save(action, payload, requestId) {
+  return api(action, payload, { requestId: requestId || newRequestId() });
+}
+
+export { escapeHtml };

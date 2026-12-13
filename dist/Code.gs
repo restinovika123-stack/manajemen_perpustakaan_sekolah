@@ -350,6 +350,417 @@ function cleanupSessions() {
 }
 
 // ============================================================
+// apps-script/Books.gs
+// ============================================================
+
+/** Data buku (judul) dan eksemplar (salinan fisik) — PRD 5.3, 5.4. */
+
+var STATUS_EKS = ['tersedia', 'dipinjam', 'di_kelas', 'perbaikan', 'rusak', 'hilang', 'dihapus'];
+var STATUS_EKS_MANUAL = ['tersedia', 'perbaikan', 'rusak', 'hilang']; // yang boleh diubah langsung oleh petugas
+var KONDISI_EKS = ['baik', 'rusak_ringan', 'rusak_berat'];
+
+var BUKU_SPEC = {
+  judul: { label: 'Judul', req: true, max: 300 },
+  pengarang: { label: 'Pengarang', req: true, max: 200 },
+  editorPenerjemah: { label: 'Editor/penerjemah', max: 200 },
+  penerbit: { label: 'Penerbit', req: true, max: 150 },
+  kotaTerbit: { label: 'Kota terbit', max: 80 },
+  tahunTerbit: { label: 'Tahun terbit', type: 'number', int: true, min: 1800, maxNum: 2100, req: true },
+  edisi: { label: 'Edisi/cetakan', max: 50 },
+  isbn: { label: 'ISBN', max: 20, pattern: /^[0-9Xx-]{10,17}$/, patternMessage: 'ISBN hanya berisi angka, X, dan tanda hubung (10–13 digit).' },
+  nomorKlasifikasi: { label: 'Nomor klasifikasi (DDC)', max: 30 },
+  nomorPanggil: { label: 'Nomor panggil', max: 50 },
+  kategoriId: { label: 'Kategori', req: true, max: 40 },
+  jenisKoleksiId: { label: 'Jenis koleksi', req: true, max: 40 },
+  bahasa: { label: 'Bahasa', max: 40 },
+  jenjangPembaca: { label: 'Jenjang pembaca', max: 60 },
+  deskripsi: { label: 'Deskripsi', max: 1000 }
+};
+
+var EKS_BATCH_SPEC = {
+  jumlah: { label: 'Jumlah eksemplar', type: 'number', int: true, min: 1, maxNum: 500, req: true },
+  tanggalPerolehan: { label: 'Tanggal perolehan', type: 'date', req: true },
+  sumberPerolehan: { label: 'Sumber perolehan', max: 100 },
+  hargaPerolehan: { label: 'Harga per eksemplar', type: 'number', min: 0, maxNum: 100000000 },
+  lokasiRak: { label: 'Lokasi rak', max: 30 },
+  kondisi: { label: 'Kondisi', oneOf: KONDISI_EKS }
+};
+
+var EKS_UPDATE_SPEC = {
+  kodeBarcode: { label: 'Barcode', max: 40 },
+  lokasiRak: { label: 'Lokasi rak', max: 30 },
+  sumberPerolehan: { label: 'Sumber perolehan', max: 100 },
+  hargaPerolehan: { label: 'Harga perolehan', type: 'number', min: 0, maxNum: 100000000 },
+  tanggalPerolehan: { label: 'Tanggal perolehan', type: 'date' },
+  kondisi: { label: 'Kondisi', oneOf: KONDISI_EKS },
+  status: { label: 'Status', oneOf: STATUS_EKS_MANUAL },
+  catatan: { label: 'Catatan', max: 300 }
+};
+
+/** Nomor panggil: klasifikasi + 3 huruf pengarang + 1 huruf judul (mis. "899.221 HIR l"). */
+function buildCallNumber_(klasifikasi, pengarang, judul) {
+  var p = String(pengarang || '').trim();
+  var entry = p.indexOf(',') > 0 ? p.split(',')[0] : p.split(/\s+/).pop();
+  var a = entry.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+  var words = String(judul || '').trim().split(/\s+/);
+  if (words.length > 1 && /^(the|a|an)$/i.test(words[0])) words.shift();
+  var j = (words[0] || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toLowerCase();
+  return [String(klasifikasi || '').trim(), a, j].filter(Boolean).join(' ');
+}
+
+function eksemplarCounts_() {
+  var c = {};
+  Table_('EKSEMPLAR').all().forEach(function (e) {
+    if (e.status === 'dihapus') return;
+    var x = c[e.bukuId] || (c[e.bukuId] = { total: 0, tersedia: 0, dipinjam: 0, bermasalah: 0 });
+    x.total++;
+    if (e.status === 'tersedia') x.tersedia++;
+    else if (e.status === 'dipinjam' || e.status === 'di_kelas') x.dipinjam++;
+    else x.bermasalah++;
+  });
+  return c;
+}
+
+function validateBookRefs_(data) {
+  if (data.kategoriId) getById_(Table_('KATEGORI'), 'kategoriId', data.kategoriId, 'Kategori');
+  if (data.jenisKoleksiId) getById_(Table_('JENIS_KOLEKSI'), 'jenisKoleksiId', data.jenisKoleksiId, 'Jenis koleksi');
+}
+
+/** Cari kemungkinan duplikat: ISBN sama, atau judul + pengarang sama (PRD 5.3). */
+function findDuplicateBooks_(rows, data, exceptId) {
+  var norm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  var isbn = norm(data.isbn);
+  return rows.filter(function (r) {
+    if (r.bukuId === exceptId || r.status === 'arsip') return false;
+    if (isbn && norm(r.isbn) === isbn) return true;
+    return norm(r.judul) === norm(data.judul) && norm(r.pengarang) === norm(data.pengarang);
+  }).map(function (r) { return { bukuId: r.bukuId, judul: r.judul, pengarang: r.pengarang, isbn: r.isbn }; });
+}
+
+function booksList_(payload) {
+  var counts = eksemplarCounts_();
+  var kat = indexBy_(Table_('KATEGORI').all(), 'kategoriId');
+  var jenis = indexBy_(Table_('JENIS_KOLEKSI').all(), 'jenisKoleksiId');
+  var p = Object.assign({}, payload);
+  p.filters = Object.assign({ status: 'aktif' }, payload && payload.filters);
+  if (p.filters.status === 'semua') delete p.filters.status;
+  return listQuery_(Table_('BUKU').all(), p, {
+    search: ['judul', 'pengarang', 'isbn', 'nomorKlasifikasi', 'penerbit'],
+    filters: ['kategoriId', 'jenisKoleksiId', 'status', 'tahunTerbit'],
+    sort: byText_('judul'),
+    map: function (r) {
+      var o = stripRow_(r);
+      var c = counts[r.bukuId] || { total: 0, tersedia: 0, dipinjam: 0, bermasalah: 0 };
+      o.eksTotal = c.total; o.eksTersedia = c.tersedia; o.eksDipinjam = c.dipinjam;
+      o.kategoriNama = kat[r.kategoriId] ? kat[r.kategoriId].nama : '';
+      o.jenisNama = jenis[r.jenisKoleksiId] ? jenis[r.jenisKoleksiId].nama : '';
+      return o;
+    }
+  });
+}
+
+function booksGet_(payload) {
+  var buku = getById_(Table_('BUKU'), 'bukuId', payload.bukuId, 'Buku');
+  var eks = Table_('EKSEMPLAR').all().filter(function (e) { return e.bukuId === buku.bukuId; })
+    .sort(byText_('nomorInduk')).map(stripRow_);
+  var ids = {};
+  eks.forEach(function (e) { ids[e.eksemplarId] = e.nomorInduk; });
+  var riwayat = Table_('KONDISI_BUKU').all().filter(function (k) { return ids[k.eksemplarId] !== undefined; })
+    .sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 30)
+    .map(function (k) { var o = stripRow_(k); o.nomorInduk = ids[k.eksemplarId]; return o; });
+  var kat = Table_('KATEGORI').findOne('kategoriId', buku.kategoriId);
+  var jenis = Table_('JENIS_KOLEKSI').findOne('jenisKoleksiId', buku.jenisKoleksiId);
+  var b = stripRow_(buku);
+  b.kategoriNama = kat ? kat.nama : '';
+  b.jenisNama = jenis ? jenis.nama : '';
+  return { buku: b, eksemplar: eks, riwayat: riwayat };
+}
+
+function booksCreate_(payload, ctx) {
+  var data = cleanFields_(payload, BUKU_SPEC);
+  validateBookRefs_(data);
+  var t = Table_('BUKU');
+  var dup = findDuplicateBooks_(t.all(), data, null);
+  if (dup.length && !payload.confirmDuplicate) {
+    throw AppError_(ERR.CONFLICT, 'Kemungkinan buku duplikat: "' + dup[0].judul + '" sudah tercatat. Tambahkan eksemplar ke judul itu, atau lanjutkan jika memang edisi berbeda.', { duplicates: dup });
+  }
+  var batch = payload.eksemplar && Number(payload.eksemplar.jumlah) > 0 ? cleanFields_(payload.eksemplar, EKS_BATCH_SPEC) : null;
+  data.bukuId = newId_('BK');
+  data.status = 'aktif';
+  if (!data.nomorPanggil) data.nomorPanggil = buildCallNumber_(data.nomorKlasifikasi, data.pengarang, data.judul);
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  var created = batch ? createCopies_(row, batch, ctx) : [];
+  logActivity_(ctx, 'books.create', 'BUKU', row.bukuId, 'Buku "' + data.judul + '"' + (created.length ? ' + ' + created.length + ' eksemplar' : ''));
+  return { buku: stripRow_(row), eksemplar: created };
+}
+
+function booksUpdate_(payload, ctx) {
+  var t = Table_('BUKU');
+  var row = getById_(t, 'bukuId', payload.bukuId, 'Buku');
+  var patch = cleanFields_(payload, BUKU_SPEC, true);
+  validateBookRefs_(patch);
+  var merged = Object.assign({}, row, patch);
+  if ((patch.isbn !== undefined || patch.judul !== undefined || patch.pengarang !== undefined) && !payload.confirmDuplicate) {
+    var dup = findDuplicateBooks_(t.all(), merged, row.bukuId);
+    if (dup.length) throw AppError_(ERR.CONFLICT, 'Kemungkinan buku duplikat: "' + dup[0].judul + '" sudah tercatat.', { duplicates: dup });
+  }
+  if (patch.nomorPanggil === '' || (patch.nomorPanggil === undefined && (patch.nomorKlasifikasi !== undefined || patch.pengarang !== undefined || patch.judul !== undefined))) {
+    patch.nomorPanggil = buildCallNumber_(merged.nomorKlasifikasi, merged.pengarang, merged.judul);
+  }
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'books.update', 'BUKU', row.bukuId, 'Mengubah buku "' + item.judul + '"', patch);
+  return { buku: item };
+}
+
+/** Arsipkan / pulihkan. Buku tidak dihapus permanen agar riwayat tetap utuh (PRD 5.3, 7.2). */
+function booksSetStatus_(payload, ctx) {
+  var t = Table_('BUKU');
+  var row = getById_(t, 'bukuId', payload.bukuId, 'Buku');
+  var status = requireString_(payload, 'status', { label: 'Status', oneOf: ['aktif', 'arsip'] });
+  if (status === 'arsip') {
+    var active = Table_('EKSEMPLAR').all().filter(function (e) {
+      return e.bukuId === row.bukuId && (e.status === 'dipinjam' || e.status === 'di_kelas');
+    }).length;
+    if (active) throw AppError_(ERR.CONFLICT, 'Buku tidak dapat diarsipkan: ' + active + ' eksemplar masih dipinjam.');
+  }
+  var item = applyUpdate_(t, row, { status: status }, ctx);
+  logActivity_(ctx, status === 'arsip' ? 'books.archive' : 'books.restore', 'BUKU', row.bukuId, (status === 'arsip' ? 'Mengarsipkan' : 'Memulihkan') + ' buku "' + row.judul + '"');
+  return { buku: item };
+}
+
+// ---------- Eksemplar ----------
+
+/** Nomor induk berurutan: NNNN/PUS/TAHUN (urutan berlanjut lintas tahun). Dipanggil di dalam lock. */
+function nextInventoryNumbers_(count, tanggal) {
+  var max = 0;
+  Table_('EKSEMPLAR').all().forEach(function (e) {
+    var n = parseInt(String(e.nomorInduk || ''), 10);
+    if (isFinite(n) && n > max) max = n;
+  });
+  var year = String(tanggal || todayLocal_()).slice(0, 4);
+  var out = [];
+  for (var i = 1; i <= count; i++) {
+    var seq = String(max + i);
+    while (seq.length < 4) seq = '0' + seq;
+    out.push(seq + '/PUS/' + year);
+  }
+  return out;
+}
+
+function createCopies_(buku, batch, ctx) {
+  var numbers = nextInventoryNumbers_(batch.jumlah, batch.tanggalPerolehan);
+  var audit = auditNew_(ctx);
+  var rows = numbers.map(function (no) {
+    return Object.assign({
+      eksemplarId: newId_('EKS'), bukuId: buku.bukuId, nomorInduk: no, kodeBarcode: no.split('/')[0] + no.slice(-4),
+      tanggalPerolehan: batch.tanggalPerolehan, sumberPerolehan: batch.sumberPerolehan || '',
+      hargaPerolehan: batch.hargaPerolehan === '' ? '' : batch.hargaPerolehan, pengadaanId: batch.pengadaanId || '',
+      lokasiRak: batch.lokasiRak || '', kondisi: batch.kondisi || 'baik', status: 'tersedia', catatan: ''
+    }, audit);
+  });
+  return Table_('EKSEMPLAR').insertMany(rows).map(stripRow_);
+}
+
+function copiesCreate_(payload, ctx) {
+  var buku = getById_(Table_('BUKU'), 'bukuId', payload.bukuId, 'Buku');
+  if (buku.status === 'arsip') throw AppError_(ERR.CONFLICT, 'Buku diarsipkan. Pulihkan dulu sebelum menambah eksemplar.');
+  var batch = cleanFields_(payload, EKS_BATCH_SPEC);
+  var created = createCopies_(buku, batch, ctx);
+  logActivity_(ctx, 'copies.create', 'EKSEMPLAR', buku.bukuId, created.length + ' eksemplar "' + buku.judul + '": ' +
+    created[0].nomorInduk + (created.length > 1 ? ' – ' + created[created.length - 1].nomorInduk : ''));
+  return { items: created };
+}
+
+function copiesList_(payload) {
+  var books = indexBy_(Table_('BUKU').all(), 'bukuId');
+  var rows = Table_('EKSEMPLAR').all().map(function (e) {
+    var b = books[e.bukuId] || {};
+    e.judul = b.judul || '';
+    e.pengarang = b.pengarang || '';
+    e.nomorPanggil = b.nomorPanggil || '';
+    return e;
+  });
+  var p = Object.assign({}, payload);
+  p.filters = Object.assign({}, payload && payload.filters);
+  if (!p.filters.status) rows = rows.filter(function (e) { return e.status !== 'dihapus'; });
+  return listQuery_(rows, p, {
+    search: ['nomorInduk', 'kodeBarcode', 'judul', 'pengarang', 'lokasiRak'],
+    filters: ['status', 'kondisi', 'bukuId', 'lokasiRak'],
+    sort: byText_('nomorInduk')
+  });
+}
+
+/** Cari satu eksemplar dari hasil pindai (barcode / nomor induk). Dipakai sirkulasi. */
+function findCopyByCode_(code) {
+  var c = String(code || '').trim();
+  if (!c) return null;
+  var t = Table_('EKSEMPLAR');
+  return t.findOne('kodeBarcode', c) || t.findOne('nomorInduk', c) || t.findOne('eksemplarId', c);
+}
+
+function copiesUpdate_(payload, ctx) {
+  var t = Table_('EKSEMPLAR');
+  var row = getById_(t, 'eksemplarId', payload.eksemplarId, 'Eksemplar');
+  var patch = cleanFields_(payload, EKS_UPDATE_SPEC, true);
+  var statusChanged = patch.status !== undefined && patch.status !== row.status;
+  var kondisiChanged = patch.kondisi !== undefined && patch.kondisi !== row.kondisi;
+  if (statusChanged && (row.status === 'dipinjam' || row.status === 'di_kelas' || row.status === 'dihapus')) {
+    throw AppError_(ERR.CONFLICT, 'Status eksemplar yang sedang dipinjam/dihapus diubah lewat transaksi, bukan di sini.', { field: 'status' });
+  }
+  if (patch.kodeBarcode) {
+    var dup = t.findOne('kodeBarcode', patch.kodeBarcode);
+    if (dup && dup.eksemplarId !== row.eksemplarId) throw AppError_(ERR.CONFLICT, 'Barcode sudah dipakai eksemplar ' + dup.nomorInduk + '.', { field: 'kodeBarcode' });
+  }
+  var alasan = optionalString_(payload, 'alasan', { label: 'Alasan', max: 300 });
+  if ((statusChanged || kondisiChanged) && !alasan) {
+    throw AppError_(ERR.VALIDATION, 'Alasan perubahan kondisi/status wajib diisi.', { field: 'alasan' });
+  }
+  if (statusChanged || kondisiChanged) {
+    Table_('KONDISI_BUKU').insert({
+      riwayatId: newId_('RK'), eksemplarId: row.eksemplarId,
+      kondisiLama: row.kondisi, kondisiBaru: kondisiChanged ? patch.kondisi : row.kondisi,
+      statusLama: row.status, statusBaru: statusChanged ? patch.status : row.status,
+      tanggal: todayLocal_(), alasan: alasan, sumber: 'manual', referensiId: '', lampiranFileId: '',
+      createdAt: nowIso_(), createdBy: ctx.user.userId
+    });
+  }
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'copies.update', 'EKSEMPLAR', row.eksemplarId, 'Mengubah eksemplar ' + row.nomorInduk, Object.assign({ alasan: alasan }, patch));
+  return { item: item };
+}
+
+// ============================================================
+// apps-script/Crud.gs
+// ============================================================
+
+/**
+ * Helper CRUD bersama untuk modul data master dan transaksi.
+ *
+ * Spesifikasi field: { namaField: { label, req, max, type, oneOf, pattern, patternMessage, int, min, maxNum } }
+ * type: 'string' (default) | 'number' | 'date' (YYYY-MM-DD) | 'bool'
+ */
+
+var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Validasi & bersihkan payload sesuai spesifikasi. partial=true → hanya field yang dikirim. */
+function cleanFields_(payload, spec, partial) {
+  payload = payload || {};
+  var out = {};
+  Object.keys(spec).forEach(function (f) {
+    var r = spec[f];
+    if (partial && payload[f] === undefined) return;
+    var label = r.label || f;
+    var v = payload[f];
+    if (r.type === 'number') {
+      if (v === '' || v === null || v === undefined) {
+        if (r.req) throw AppError_(ERR.VALIDATION, 'Isian "' + label + '" wajib diisi.', { field: f });
+        out[f] = '';
+        return;
+      }
+      var n = Number(v);
+      if (!isFinite(n) || (r.int && Math.floor(n) !== n) ||
+          (r.min !== undefined && n < r.min) || (r.maxNum !== undefined && n > r.maxNum)) {
+        throw AppError_(ERR.VALIDATION, 'Isian "' + label + '" harus berupa angka' +
+          (r.min !== undefined && r.maxNum !== undefined ? ' ' + r.min + '–' + r.maxNum : '') + '.', { field: f });
+      }
+      out[f] = n;
+      return;
+    }
+    if (r.type === 'bool') {
+      out[f] = v === true || v === 'true' || v === 1 || v === '1';
+      return;
+    }
+    if (r.type === 'date') {
+      var d = optionalString_(payload, f, { label: label, max: 10 });
+      if (!d && r.req) throw AppError_(ERR.VALIDATION, 'Isian "' + label + '" wajib diisi.', { field: f });
+      if (d && !DATE_RE.test(d)) throw AppError_(ERR.VALIDATION, 'Isian "' + label + '" harus berformat tanggal YYYY-MM-DD.', { field: f });
+      out[f] = d;
+      return;
+    }
+    var opts = { label: label, max: r.max || 200, oneOf: r.oneOf, pattern: r.pattern, patternMessage: r.patternMessage };
+    out[f] = r.req ? requireString_(payload, f, opts) : optionalString_(payload, f, opts);
+  });
+  return out;
+}
+
+function stripRow_(r) {
+  var o = shallowCopy_(r);
+  delete o._row;
+  return o;
+}
+
+function auditNew_(ctx) {
+  var now = nowIso_();
+  return { createdAt: now, createdBy: ctx.user.userId, updatedAt: now, updatedBy: ctx.user.userId };
+}
+
+function getById_(table, idField, id, label) {
+  var row = id ? table.findOne(idField, String(id)) : null;
+  if (!row) throw AppError_(ERR.NOT_FOUND, (label || 'Data') + ' tidak ditemukan.');
+  return row;
+}
+
+/** Pastikan nilai unik (abaikan huruf besar/kecil & spasi). rows opsional untuk menghemat pembacaan. */
+function assertUnique_(rows, field, value, idField, exceptId, label) {
+  if (!value) return;
+  var needle = String(value).trim().toLowerCase();
+  var dup = rows.filter(function (r) {
+    return String(r[field] || '').trim().toLowerCase() === needle && r[idField] !== exceptId;
+  })[0];
+  if (dup) throw AppError_(ERR.CONFLICT, (label || field) + ' "' + value + '" sudah dipakai.', { field: field });
+}
+
+/** Perbarui baris; kembalikan objek gabungan (tanpa _row). */
+function applyUpdate_(table, row, patch, ctx) {
+  var keys = Object.keys(patch);
+  if (!keys.length) return stripRow_(row);
+  patch.updatedAt = nowIso_();
+  patch.updatedBy = ctx.user.userId;
+  table.update(row._row, patch);
+  Object.keys(patch).forEach(function (k) { row[k] = patch[k]; });
+  return stripRow_(row);
+}
+
+/**
+ * Filter, cari, urutkan, dan paginasi daftar.
+ * opts: { search: [field], filters: [field], sort: fn, map: fn }
+ */
+function listQuery_(rows, payload, opts) {
+  payload = payload || {};
+  var q = String(payload.q || '').trim().toLowerCase();
+  var f = payload.filters && typeof payload.filters === 'object' ? payload.filters : {};
+  var items = rows.filter(function (r) {
+    for (var i = 0; i < (opts.filters || []).length; i++) {
+      var k = opts.filters[i];
+      if (f[k] !== undefined && f[k] !== null && f[k] !== '' && String(r[k]) !== String(f[k])) return false;
+    }
+    if (!q) return true;
+    return (opts.search || []).some(function (s) { return String(r[s] || '').toLowerCase().indexOf(q) >= 0; });
+  });
+  if (opts.sort) items.sort(opts.sort);
+  var pageSize = Math.min(Math.max(parseInt(payload.pageSize, 10) || 20, 1), 500);
+  var page = Math.max(parseInt(payload.page, 10) || 1, 1);
+  var slice = items.slice((page - 1) * pageSize, page * pageSize);
+  return {
+    items: slice.map(opts.map || stripRow_),
+    total: items.length,
+    page: page,
+    pageSize: pageSize
+  };
+}
+
+function byText_(field) {
+  return function (a, b) { return String(a[field] || '').localeCompare(String(b[field] || ''), 'id', { numeric: true }); };
+}
+
+/** Indeks cepat: { id: row } */
+function indexBy_(rows, field) {
+  var out = {};
+  rows.forEach(function (r) { out[r[field]] = r; });
+  return out;
+}
+
+// ============================================================
 // apps-script/Db.gs
 // ============================================================
 
@@ -1003,6 +1414,361 @@ function logActivity_(ctx, aksi, entitas, entitasId, ringkasan, data) {
 }
 
 // ============================================================
+// apps-script/Master.gs
+// ============================================================
+
+/** Data master: kategori, jenis koleksi, tahun pelajaran, kelas (PRD 5.5, 5.7, 5.29). */
+
+var STATUS_MASTER = ['aktif', 'arsip'];
+
+// ---------- Kategori ----------
+var KATEGORI_SPEC = {
+  kode: { label: 'Kode', req: true, max: 20 },
+  nama: { label: 'Nama kategori', req: true, max: 100 },
+  nomorKlasifikasi: { label: 'Rentang DDC', max: 30 },
+  deskripsi: { label: 'Deskripsi', max: 300 },
+  status: { label: 'Status', oneOf: STATUS_MASTER }
+};
+
+function kategoriList_(payload) {
+  var bukuCount = {};
+  Table_('BUKU').all().forEach(function (b) {
+    if (b.status !== 'arsip') bukuCount[b.kategoriId] = (bukuCount[b.kategoriId] || 0) + 1;
+  });
+  return listQuery_(Table_('KATEGORI').all(), payload, {
+    search: ['kode', 'nama', 'nomorKlasifikasi'], filters: ['status'], sort: byText_('kode'),
+    map: function (r) { var o = stripRow_(r); o.jumlahJudul = bukuCount[r.kategoriId] || 0; return o; }
+  });
+}
+
+function kategoriCreate_(payload, ctx) {
+  var data = cleanFields_(payload, KATEGORI_SPEC);
+  var t = Table_('KATEGORI');
+  assertUnique_(t.all(), 'kode', data.kode, 'kategoriId', null, 'Kode kategori');
+  data.kategoriId = newId_('KAT');
+  data.status = data.status || 'aktif';
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, 'kategori.create', 'KATEGORI', row.kategoriId, 'Kategori ' + data.kode + ' ' + data.nama);
+  return { item: stripRow_(row) };
+}
+
+function kategoriUpdate_(payload, ctx) {
+  var t = Table_('KATEGORI');
+  var row = getById_(t, 'kategoriId', payload.kategoriId, 'Kategori');
+  var patch = cleanFields_(payload, KATEGORI_SPEC, true);
+  if (patch.kode) assertUnique_(t.all(), 'kode', patch.kode, 'kategoriId', row.kategoriId, 'Kode kategori');
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'kategori.update', 'KATEGORI', row.kategoriId, 'Mengubah kategori ' + item.kode, patch);
+  return { item: item };
+}
+
+// ---------- Jenis koleksi ----------
+var JENIS_SPEC = {
+  kode: { label: 'Kode', req: true, max: 20 },
+  nama: { label: 'Nama jenis', req: true, max: 100 },
+  kelompok: { label: 'Kelompok', max: 50 },
+  urutan: { label: 'Urutan', type: 'number', int: true, min: 0, maxNum: 999 },
+  status: { label: 'Status', oneOf: STATUS_MASTER }
+};
+
+function jenisList_(payload) {
+  var count = {};
+  Table_('BUKU').all().forEach(function (b) {
+    if (b.status !== 'arsip') count[b.jenisKoleksiId] = (count[b.jenisKoleksiId] || 0) + 1;
+  });
+  return listQuery_(Table_('JENIS_KOLEKSI').all(), payload, {
+    search: ['kode', 'nama', 'kelompok'], filters: ['status'],
+    sort: function (a, b) { return (a.urutan || 0) - (b.urutan || 0); },
+    map: function (r) { var o = stripRow_(r); o.jumlahJudul = count[r.jenisKoleksiId] || 0; return o; }
+  });
+}
+
+function jenisCreate_(payload, ctx) {
+  var data = cleanFields_(payload, JENIS_SPEC);
+  var t = Table_('JENIS_KOLEKSI');
+  var rows = t.all();
+  assertUnique_(rows, 'kode', data.kode, 'jenisKoleksiId', null, 'Kode jenis koleksi');
+  data.jenisKoleksiId = newId_('JK');
+  data.status = data.status || 'aktif';
+  if (data.urutan === '') data.urutan = rows.length + 1;
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, 'jenisKoleksi.create', 'JENIS_KOLEKSI', row.jenisKoleksiId, 'Jenis koleksi ' + data.nama);
+  return { item: stripRow_(row) };
+}
+
+function jenisUpdate_(payload, ctx) {
+  var t = Table_('JENIS_KOLEKSI');
+  var row = getById_(t, 'jenisKoleksiId', payload.jenisKoleksiId, 'Jenis koleksi');
+  var patch = cleanFields_(payload, JENIS_SPEC, true);
+  if (patch.kode) assertUnique_(t.all(), 'kode', patch.kode, 'jenisKoleksiId', row.jenisKoleksiId, 'Kode jenis koleksi');
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'jenisKoleksi.update', 'JENIS_KOLEKSI', row.jenisKoleksiId, 'Mengubah jenis koleksi ' + item.nama, patch);
+  return { item: item };
+}
+
+// ---------- Tahun pelajaran ----------
+var TAHUN_SPEC = {
+  nama: { label: 'Tahun pelajaran', req: true, max: 9, pattern: /^\d{4}\/\d{4}$/, patternMessage: 'Format tahun pelajaran: 2026/2027.' },
+  tanggalMulai: { label: 'Tanggal mulai', type: 'date' },
+  tanggalSelesai: { label: 'Tanggal selesai', type: 'date' },
+  semesterAktif: { label: 'Semester aktif', oneOf: ['Ganjil', 'Genap'] }
+};
+
+function tahunList_(payload) {
+  return listQuery_(Table_('TAHUN_PELAJARAN').all(), payload, {
+    search: ['nama'], filters: [], pageSize: 100,
+    sort: function (a, b) { return String(b.nama).localeCompare(String(a.nama)); }
+  });
+}
+
+function tahunCreate_(payload, ctx) {
+  var data = cleanFields_(payload, TAHUN_SPEC);
+  var t = Table_('TAHUN_PELAJARAN');
+  var rows = t.all();
+  assertUnique_(rows, 'nama', data.nama, 'tahunId', null, 'Tahun pelajaran');
+  var y = data.nama.split('/');
+  if (+y[1] !== +y[0] + 1) throw AppError_(ERR.VALIDATION, 'Tahun kedua harus satu tahun setelah tahun pertama.', { field: 'nama' });
+  if (data.tanggalMulai && data.tanggalSelesai && data.tanggalSelesai <= data.tanggalMulai) {
+    throw AppError_(ERR.VALIDATION, 'Tanggal selesai harus setelah tanggal mulai.', { field: 'tanggalSelesai' });
+  }
+  data.tahunId = newId_('TP');
+  data.semesterAktif = data.semesterAktif || 'Ganjil';
+  data.isAktif = !rows.some(function (r) { return r.isAktif; }); // TP pertama otomatis aktif
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  if (data.isAktif) writeSettings_({ tahunPelajaranAktif: row.tahunId }, ctx.user.userId);
+  logActivity_(ctx, 'tahun.create', 'TAHUN_PELAJARAN', row.tahunId, 'Tahun pelajaran ' + data.nama);
+  return { item: stripRow_(row) };
+}
+
+function tahunUpdate_(payload, ctx) {
+  var t = Table_('TAHUN_PELAJARAN');
+  var row = getById_(t, 'tahunId', payload.tahunId, 'Tahun pelajaran');
+  var patch = cleanFields_(payload, TAHUN_SPEC, true);
+  delete patch.nama; // nama TP tidak diubah agar riwayat konsisten
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'tahun.update', 'TAHUN_PELAJARAN', row.tahunId, 'Mengubah tahun pelajaran ' + row.nama, patch);
+  return { item: item };
+}
+
+/** Jadikan satu tahun pelajaran aktif (yang lain nonaktif). */
+function tahunSetActive_(payload, ctx) {
+  var t = Table_('TAHUN_PELAJARAN');
+  var target = getById_(t, 'tahunId', payload.tahunId, 'Tahun pelajaran');
+  t.all().forEach(function (r) {
+    var aktif = r.tahunId === target.tahunId;
+    if (!!r.isAktif !== aktif) t.update(r._row, { isAktif: aktif, updatedAt: nowIso_(), updatedBy: ctx.user.userId });
+  });
+  writeSettings_({ tahunPelajaranAktif: target.tahunId }, ctx.user.userId);
+  logActivity_(ctx, 'tahun.setActive', 'TAHUN_PELAJARAN', target.tahunId, 'Tahun pelajaran aktif: ' + target.nama);
+  return { tahunId: target.tahunId };
+}
+
+function activeTahunId_() {
+  var id = readSettings_().tahunPelajaranAktif;
+  if (id) return id;
+  var aktif = Table_('TAHUN_PELAJARAN').all().filter(function (r) { return r.isAktif; })[0];
+  return aktif ? aktif.tahunId : '';
+}
+
+// ---------- Kelas ----------
+var KELAS_SPEC = {
+  tahunId: { label: 'Tahun pelajaran', req: true, max: 40 },
+  tingkat: { label: 'Tingkat', req: true, max: 10 },
+  namaRombel: { label: 'Nama rombel', req: true, max: 30 },
+  waliKelas: { label: 'Wali kelas', max: 100 },
+  status: { label: 'Status', oneOf: STATUS_MASTER }
+};
+
+function kelasList_(payload) {
+  var siswa = {};
+  Table_('ANGGOTA').all().forEach(function (a) {
+    if (a.status === 'aktif' && a.kelasId) siswa[a.kelasId] = (siswa[a.kelasId] || 0) + 1;
+  });
+  var filters = payload && payload.filters ? payload.filters : {};
+  if (!filters.tahunId) payload = Object.assign({}, payload, { filters: Object.assign({}, filters, { tahunId: activeTahunId_() }) });
+  return listQuery_(Table_('KELAS').all(), payload, {
+    search: ['namaRombel', 'tingkat', 'waliKelas'], filters: ['tahunId', 'status', 'tingkat'],
+    sort: byText_('namaRombel'),
+    map: function (r) { var o = stripRow_(r); o.jumlahSiswa = siswa[r.kelasId] || 0; return o; }
+  });
+}
+
+function kelasCreate_(payload, ctx) {
+  var data = cleanFields_(payload, KELAS_SPEC);
+  getById_(Table_('TAHUN_PELAJARAN'), 'tahunId', data.tahunId, 'Tahun pelajaran');
+  var t = Table_('KELAS');
+  var sameYear = t.all().filter(function (r) { return r.tahunId === data.tahunId; });
+  assertUnique_(sameYear, 'namaRombel', data.namaRombel, 'kelasId', null, 'Nama rombel');
+  data.kelasId = newId_('KLS');
+  data.status = data.status || 'aktif';
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, 'kelas.create', 'KELAS', row.kelasId, 'Kelas ' + data.namaRombel);
+  return { item: stripRow_(row) };
+}
+
+function kelasUpdate_(payload, ctx) {
+  var t = Table_('KELAS');
+  var row = getById_(t, 'kelasId', payload.kelasId, 'Kelas');
+  var patch = cleanFields_(payload, KELAS_SPEC, true);
+  delete patch.tahunId;
+  if (patch.namaRombel) {
+    var sameYear = t.all().filter(function (r) { return r.tahunId === row.tahunId; });
+    assertUnique_(sameYear, 'namaRombel', patch.namaRombel, 'kelasId', row.kelasId, 'Nama rombel');
+  }
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'kelas.update', 'KELAS', row.kelasId, 'Mengubah kelas ' + item.namaRombel, patch);
+  return { item: item };
+}
+
+/** Pilihan dropdown dalam satu panggilan. */
+function masterOptions_() {
+  var aktif = activeTahunId_();
+  var pick = function (rows, id, label) {
+    return rows.filter(function (r) { return r.status !== 'arsip'; }).map(function (r) {
+      var o = { value: r[id], label: typeof label === 'function' ? label(r) : r[label] };
+      return o;
+    });
+  };
+  var tahun = Table_('TAHUN_PELAJARAN').all().sort(function (a, b) { return String(b.nama).localeCompare(String(a.nama)); });
+  return {
+    tahunAktif: aktif,
+    tahun: tahun.map(function (r) { return { value: r.tahunId, label: r.nama + (r.isAktif ? ' (aktif)' : '') }; }),
+    kategori: pick(Table_('KATEGORI').all().sort(byText_('kode')), 'kategoriId', function (r) { return r.kode + ' — ' + r.nama; }),
+    jenisKoleksi: pick(Table_('JENIS_KOLEKSI').all().sort(function (a, b) { return (a.urutan || 0) - (b.urutan || 0); }), 'jenisKoleksiId', 'nama'),
+    kelas: pick(Table_('KELAS').all().filter(function (k) { return k.tahunId === aktif; }).sort(byText_('namaRombel')), 'kelasId', 'namaRombel')
+  };
+}
+
+// ============================================================
+// apps-script/Members.gs
+// ============================================================
+
+/** Data anggota (PRD 5.6) dan ringkasan dashboard (PRD 5.2). */
+
+var JENIS_ANGGOTA = ['siswa', 'guru', 'tendik', 'lainnya'];
+var STATUS_ANGGOTA = ['aktif', 'nonaktif', 'lulus', 'pindah'];
+
+var ANGGOTA_SPEC = {
+  nomorInduk: { label: 'Nomor induk (NIS/NIP)', req: true, max: 30 },
+  nama: { label: 'Nama lengkap', req: true, max: 120 },
+  jenisAnggota: { label: 'Jenis anggota', req: true, oneOf: JENIS_ANGGOTA },
+  kelasId: { label: 'Kelas', max: 40 },
+  nisn: { label: 'NISN', max: 10, pattern: /^\d{10}$/, patternMessage: 'NISN harus 10 digit angka.' },
+  angkatan: { label: 'Angkatan', max: 9 },
+  kontak: { label: 'Kontak', max: 60 },
+  tanggalBergabung: { label: 'Tanggal bergabung', type: 'date' },
+  status: { label: 'Status', oneOf: STATUS_ANGGOTA }
+};
+
+/** Jumlah pinjaman aktif per anggota (dipakai daftar anggota & sirkulasi). */
+function activeLoanCounts_() {
+  var out = {};
+  var pinjam = indexBy_(Table_('PEMINJAMAN').all(), 'pinjamId');
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    if (d.status !== 'dipinjam') return;
+    var p = pinjam[d.pinjamId];
+    if (!p || p.status === 'batal') return;
+    out[p.anggotaId] = (out[p.anggotaId] || 0) + 1;
+  });
+  return out;
+}
+
+function resolveKelas_(data) {
+  if (data.jenisAnggota === 'siswa' && !data.kelasId) {
+    throw AppError_(ERR.VALIDATION, 'Kelas wajib dipilih untuk anggota siswa.', { field: 'kelasId' });
+  }
+  if (!data.kelasId) { data.kelasSnapshot = data.jenisAnggota === 'guru' ? 'Guru' : (data.jenisAnggota === 'tendik' ? 'Tendik' : ''); return; }
+  var kelas = getById_(Table_('KELAS'), 'kelasId', data.kelasId, 'Kelas');
+  data.kelasSnapshot = kelas.namaRombel;
+}
+
+function membersList_(payload) {
+  var loans = activeLoanCounts_();
+  var p = Object.assign({}, payload);
+  p.filters = Object.assign({ status: 'aktif' }, payload && payload.filters);
+  if (p.filters.status === 'semua') delete p.filters.status;
+  return listQuery_(Table_('ANGGOTA').all(), p, {
+    search: ['nama', 'nomorInduk', 'nisn', 'kelasSnapshot'],
+    filters: ['jenisAnggota', 'kelasId', 'status'],
+    sort: function (a, b) {
+      return String(a.kelasSnapshot || '').localeCompare(String(b.kelasSnapshot || ''), 'id', { numeric: true }) ||
+        String(a.nama).localeCompare(String(b.nama), 'id');
+    },
+    map: function (r) { var o = stripRow_(r); o.pinjamanAktif = loans[r.anggotaId] || 0; return o; }
+  });
+}
+
+function membersCreate_(payload, ctx) {
+  var data = cleanFields_(payload, ANGGOTA_SPEC);
+  var t = Table_('ANGGOTA');
+  var rows = t.all();
+  assertUnique_(rows, 'nomorInduk', data.nomorInduk, 'anggotaId', null, 'Nomor induk');
+  if (data.nisn) assertUnique_(rows, 'nisn', data.nisn, 'anggotaId', null, 'NISN');
+  resolveKelas_(data);
+  data.anggotaId = newId_('AGT');
+  data.status = data.status || 'aktif';
+  data.tanggalBergabung = data.tanggalBergabung || todayLocal_();
+  data.sumberData = 'manual';
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, 'members.create', 'ANGGOTA', row.anggotaId, 'Anggota ' + data.nama + ' (' + (data.kelasSnapshot || data.jenisAnggota) + ')');
+  return { item: stripRow_(row) };
+}
+
+function membersUpdate_(payload, ctx) {
+  var t = Table_('ANGGOTA');
+  var row = getById_(t, 'anggotaId', payload.anggotaId, 'Anggota');
+  var patch = cleanFields_(payload, ANGGOTA_SPEC, true);
+  var rows = null;
+  if (patch.nomorInduk) { rows = t.all(); assertUnique_(rows, 'nomorInduk', patch.nomorInduk, 'anggotaId', row.anggotaId, 'Nomor induk'); }
+  if (patch.nisn) { rows = rows || t.all(); assertUnique_(rows, 'nisn', patch.nisn, 'anggotaId', row.anggotaId, 'NISN'); }
+  if (patch.kelasId !== undefined || patch.jenisAnggota !== undefined) {
+    var merged = { jenisAnggota: patch.jenisAnggota || row.jenisAnggota, kelasId: patch.kelasId !== undefined ? patch.kelasId : row.kelasId };
+    if (merged.jenisAnggota !== 'siswa' && patch.kelasId === undefined) merged.kelasId = '';
+    resolveKelas_(merged);
+    patch.kelasId = merged.kelasId;
+    patch.kelasSnapshot = merged.kelasSnapshot;
+  }
+  if (patch.status && patch.status !== 'aktif' && row.status === 'aktif') patch.tanggalKeluar = todayLocal_();
+  if (patch.status === 'aktif') patch.tanggalKeluar = '';
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'members.update', 'ANGGOTA', row.anggotaId, 'Mengubah anggota ' + item.nama, patch);
+  return { item: item };
+}
+
+/** Angka ringkasan dashboard. Statistik sirkulasi terisi setelah modul transaksi berjalan. */
+function dashboardSummary_() {
+  var eks = Table_('EKSEMPLAR').all().filter(function (e) { return e.status !== 'dihapus'; });
+  var count = function (st) { return eks.filter(function (e) { return st.indexOf(e.status) >= 0; }).length; };
+  var buku = Table_('BUKU').all().filter(function (b) { return b.status !== 'arsip'; });
+  var anggota = Table_('ANGGOTA').all().filter(function (a) { return a.status === 'aktif'; });
+  var today = todayLocal_();
+  var month = today.slice(0, 7);
+  var pinjam = Table_('PEMINJAMAN').all().filter(function (p) { return p.status !== 'batal'; });
+  var terlambat = 0;
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    if (d.status === 'dipinjam' && d.jatuhTempo && d.jatuhTempo < today) terlambat++;
+  });
+  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return String(k.tanggal).slice(0, 7) === month; }).length;
+  var kondisi = { baik: 0, rusak_ringan: 0, rusak_berat: 0, hilang: 0 };
+  eks.forEach(function (e) {
+    if (e.status === 'hilang') kondisi.hilang++;
+    else if (kondisi[e.kondisi] !== undefined) kondisi[e.kondisi]++;
+  });
+  return {
+    judul: buku.length,
+    eksemplar: eks.length,
+    tersedia: count(['tersedia']),
+    dipinjam: count(['dipinjam', 'di_kelas']),
+    anggotaAktif: anggota.length,
+    siswaAktif: anggota.filter(function (a) { return a.jenisAnggota === 'siswa'; }).length,
+    transaksiHariIni: pinjam.filter(function (p) { return p.tanggalPinjam === today; }).length,
+    terlambat: terlambat,
+    kunjunganBulanIni: kunjungan,
+    kondisi: kondisi
+  };
+}
+
+// ============================================================
 // apps-script/Routes.gs
 // ============================================================
 
@@ -1027,7 +1793,39 @@ function getRoutes_() {
     'users.list': { handler: usersList_, roles: [ROLES.ADMIN] },
     'users.create': { handler: usersCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
     'users.update': { handler: usersUpdate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
+    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+
+    // ---- Tahap 1A: data master ----
+    'dashboard.summary': { handler: dashboardSummary_ },
+    'master.options': { handler: masterOptions_ },
+
+    'kategori.list': { handler: kategoriList_ },
+    'kategori.create': { handler: kategoriCreate_, lock: true, idempotent: true },
+    'kategori.update': { handler: kategoriUpdate_, lock: true, idempotent: true },
+    'jenisKoleksi.list': { handler: jenisList_ },
+    'jenisKoleksi.create': { handler: jenisCreate_, lock: true, idempotent: true },
+    'jenisKoleksi.update': { handler: jenisUpdate_, lock: true, idempotent: true },
+
+    'tahun.list': { handler: tahunList_ },
+    'tahun.create': { handler: tahunCreate_, lock: true, idempotent: true },
+    'tahun.update': { handler: tahunUpdate_, lock: true, idempotent: true },
+    'tahun.setActive': { handler: tahunSetActive_, lock: true, idempotent: true },
+    'kelas.list': { handler: kelasList_ },
+    'kelas.create': { handler: kelasCreate_, lock: true, idempotent: true },
+    'kelas.update': { handler: kelasUpdate_, lock: true, idempotent: true },
+
+    'books.list': { handler: booksList_ },
+    'books.get': { handler: booksGet_ },
+    'books.create': { handler: booksCreate_, lock: true, idempotent: true },
+    'books.update': { handler: booksUpdate_, lock: true, idempotent: true },
+    'books.setStatus': { handler: booksSetStatus_, lock: true, idempotent: true },
+    'copies.list': { handler: copiesList_ },
+    'copies.create': { handler: copiesCreate_, lock: true, idempotent: true },
+    'copies.update': { handler: copiesUpdate_, lock: true, idempotent: true },
+
+    'members.list': { handler: membersList_ },
+    'members.create': { handler: membersCreate_, lock: true, idempotent: true },
+    'members.update': { handler: membersUpdate_, lock: true, idempotent: true }
   };
 }
 

@@ -1,0 +1,124 @@
+/** Data anggota (PRD 5.6) dan ringkasan dashboard (PRD 5.2). */
+
+var JENIS_ANGGOTA = ['siswa', 'guru', 'tendik', 'lainnya'];
+var STATUS_ANGGOTA = ['aktif', 'nonaktif', 'lulus', 'pindah'];
+
+var ANGGOTA_SPEC = {
+  nomorInduk: { label: 'Nomor induk (NIS/NIP)', req: true, max: 30 },
+  nama: { label: 'Nama lengkap', req: true, max: 120 },
+  jenisAnggota: { label: 'Jenis anggota', req: true, oneOf: JENIS_ANGGOTA },
+  kelasId: { label: 'Kelas', max: 40 },
+  nisn: { label: 'NISN', max: 10, pattern: /^\d{10}$/, patternMessage: 'NISN harus 10 digit angka.' },
+  angkatan: { label: 'Angkatan', max: 9 },
+  kontak: { label: 'Kontak', max: 60 },
+  tanggalBergabung: { label: 'Tanggal bergabung', type: 'date' },
+  status: { label: 'Status', oneOf: STATUS_ANGGOTA }
+};
+
+/** Jumlah pinjaman aktif per anggota (dipakai daftar anggota & sirkulasi). */
+function activeLoanCounts_() {
+  var out = {};
+  var pinjam = indexBy_(Table_('PEMINJAMAN').all(), 'pinjamId');
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    if (d.status !== 'dipinjam') return;
+    var p = pinjam[d.pinjamId];
+    if (!p || p.status === 'batal') return;
+    out[p.anggotaId] = (out[p.anggotaId] || 0) + 1;
+  });
+  return out;
+}
+
+function resolveKelas_(data) {
+  if (data.jenisAnggota === 'siswa' && !data.kelasId) {
+    throw AppError_(ERR.VALIDATION, 'Kelas wajib dipilih untuk anggota siswa.', { field: 'kelasId' });
+  }
+  if (!data.kelasId) { data.kelasSnapshot = data.jenisAnggota === 'guru' ? 'Guru' : (data.jenisAnggota === 'tendik' ? 'Tendik' : ''); return; }
+  var kelas = getById_(Table_('KELAS'), 'kelasId', data.kelasId, 'Kelas');
+  data.kelasSnapshot = kelas.namaRombel;
+}
+
+function membersList_(payload) {
+  var loans = activeLoanCounts_();
+  var p = Object.assign({}, payload);
+  p.filters = Object.assign({ status: 'aktif' }, payload && payload.filters);
+  if (p.filters.status === 'semua') delete p.filters.status;
+  return listQuery_(Table_('ANGGOTA').all(), p, {
+    search: ['nama', 'nomorInduk', 'nisn', 'kelasSnapshot'],
+    filters: ['jenisAnggota', 'kelasId', 'status'],
+    sort: function (a, b) {
+      return String(a.kelasSnapshot || '').localeCompare(String(b.kelasSnapshot || ''), 'id', { numeric: true }) ||
+        String(a.nama).localeCompare(String(b.nama), 'id');
+    },
+    map: function (r) { var o = stripRow_(r); o.pinjamanAktif = loans[r.anggotaId] || 0; return o; }
+  });
+}
+
+function membersCreate_(payload, ctx) {
+  var data = cleanFields_(payload, ANGGOTA_SPEC);
+  var t = Table_('ANGGOTA');
+  var rows = t.all();
+  assertUnique_(rows, 'nomorInduk', data.nomorInduk, 'anggotaId', null, 'Nomor induk');
+  if (data.nisn) assertUnique_(rows, 'nisn', data.nisn, 'anggotaId', null, 'NISN');
+  resolveKelas_(data);
+  data.anggotaId = newId_('AGT');
+  data.status = data.status || 'aktif';
+  data.tanggalBergabung = data.tanggalBergabung || todayLocal_();
+  data.sumberData = 'manual';
+  var row = t.insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, 'members.create', 'ANGGOTA', row.anggotaId, 'Anggota ' + data.nama + ' (' + (data.kelasSnapshot || data.jenisAnggota) + ')');
+  return { item: stripRow_(row) };
+}
+
+function membersUpdate_(payload, ctx) {
+  var t = Table_('ANGGOTA');
+  var row = getById_(t, 'anggotaId', payload.anggotaId, 'Anggota');
+  var patch = cleanFields_(payload, ANGGOTA_SPEC, true);
+  var rows = null;
+  if (patch.nomorInduk) { rows = t.all(); assertUnique_(rows, 'nomorInduk', patch.nomorInduk, 'anggotaId', row.anggotaId, 'Nomor induk'); }
+  if (patch.nisn) { rows = rows || t.all(); assertUnique_(rows, 'nisn', patch.nisn, 'anggotaId', row.anggotaId, 'NISN'); }
+  if (patch.kelasId !== undefined || patch.jenisAnggota !== undefined) {
+    var merged = { jenisAnggota: patch.jenisAnggota || row.jenisAnggota, kelasId: patch.kelasId !== undefined ? patch.kelasId : row.kelasId };
+    if (merged.jenisAnggota !== 'siswa' && patch.kelasId === undefined) merged.kelasId = '';
+    resolveKelas_(merged);
+    patch.kelasId = merged.kelasId;
+    patch.kelasSnapshot = merged.kelasSnapshot;
+  }
+  if (patch.status && patch.status !== 'aktif' && row.status === 'aktif') patch.tanggalKeluar = todayLocal_();
+  if (patch.status === 'aktif') patch.tanggalKeluar = '';
+  var item = applyUpdate_(t, row, patch, ctx);
+  logActivity_(ctx, 'members.update', 'ANGGOTA', row.anggotaId, 'Mengubah anggota ' + item.nama, patch);
+  return { item: item };
+}
+
+/** Angka ringkasan dashboard. Statistik sirkulasi terisi setelah modul transaksi berjalan. */
+function dashboardSummary_() {
+  var eks = Table_('EKSEMPLAR').all().filter(function (e) { return e.status !== 'dihapus'; });
+  var count = function (st) { return eks.filter(function (e) { return st.indexOf(e.status) >= 0; }).length; };
+  var buku = Table_('BUKU').all().filter(function (b) { return b.status !== 'arsip'; });
+  var anggota = Table_('ANGGOTA').all().filter(function (a) { return a.status === 'aktif'; });
+  var today = todayLocal_();
+  var month = today.slice(0, 7);
+  var pinjam = Table_('PEMINJAMAN').all().filter(function (p) { return p.status !== 'batal'; });
+  var terlambat = 0;
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    if (d.status === 'dipinjam' && d.jatuhTempo && d.jatuhTempo < today) terlambat++;
+  });
+  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return String(k.tanggal).slice(0, 7) === month; }).length;
+  var kondisi = { baik: 0, rusak_ringan: 0, rusak_berat: 0, hilang: 0 };
+  eks.forEach(function (e) {
+    if (e.status === 'hilang') kondisi.hilang++;
+    else if (kondisi[e.kondisi] !== undefined) kondisi[e.kondisi]++;
+  });
+  return {
+    judul: buku.length,
+    eksemplar: eks.length,
+    tersedia: count(['tersedia']),
+    dipinjam: count(['dipinjam', 'di_kelas']),
+    anggotaAktif: anggota.length,
+    siswaAktif: anggota.filter(function (a) { return a.jenisAnggota === 'siswa'; }).length,
+    transaksiHariIni: pinjam.filter(function (p) { return p.tanggalPinjam === today; }).length,
+    terlambat: terlambat,
+    kunjunganBulanIni: kunjungan,
+    kondisi: kondisi
+  };
+}

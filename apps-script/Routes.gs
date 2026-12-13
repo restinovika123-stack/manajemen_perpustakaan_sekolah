@@ -19,7 +19,39 @@ function getRoutes_() {
     'users.list': { handler: usersList_, roles: [ROLES.ADMIN] },
     'users.create': { handler: usersCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
     'users.update': { handler: usersUpdate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
+    'users.resetPassword': { handler: usersResetPassword_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+
+    // ---- Tahap 1A: data master ----
+    'dashboard.summary': { handler: dashboardSummary_ },
+    'master.options': { handler: masterOptions_ },
+
+    'kategori.list': { handler: kategoriList_ },
+    'kategori.create': { handler: kategoriCreate_, lock: true, idempotent: true },
+    'kategori.update': { handler: kategoriUpdate_, lock: true, idempotent: true },
+    'jenisKoleksi.list': { handler: jenisList_ },
+    'jenisKoleksi.create': { handler: jenisCreate_, lock: true, idempotent: true },
+    'jenisKoleksi.update': { handler: jenisUpdate_, lock: true, idempotent: true },
+
+    'tahun.list': { handler: tahunList_ },
+    'tahun.create': { handler: tahunCreate_, lock: true, idempotent: true },
+    'tahun.update': { handler: tahunUpdate_, lock: true, idempotent: true },
+    'tahun.setActive': { handler: tahunSetActive_, lock: true, idempotent: true },
+    'kelas.list': { handler: kelasList_ },
+    'kelas.create': { handler: kelasCreate_, lock: true, idempotent: true },
+    'kelas.update': { handler: kelasUpdate_, lock: true, idempotent: true },
+
+    'books.list': { handler: booksList_ },
+    'books.get': { handler: booksGet_ },
+    'books.create': { handler: booksCreate_, lock: true, idempotent: true },
+    'books.update': { handler: booksUpdate_, lock: true, idempotent: true },
+    'books.setStatus': { handler: booksSetStatus_, lock: true, idempotent: true },
+    'copies.list': { handler: copiesList_ },
+    'copies.create': { handler: copiesCreate_, lock: true, idempotent: true },
+    'copies.update': { handler: copiesUpdate_, lock: true, idempotent: true },
+
+    'members.list': { handler: membersList_ },
+    'members.create': { handler: membersCreate_, lock: true, idempotent: true },
+    'members.update': { handler: membersUpdate_, lock: true, idempotent: true }
   };
 }
 
