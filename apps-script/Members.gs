@@ -98,6 +98,7 @@ function dashboardSummary_() {
   var anggota = Table_('ANGGOTA').all().filter(function (a) { return a.status === 'aktif'; });
   var today = todayLocal_();
   var month = today.slice(0, 7);
+  var circ = circulationDashboard_();
   var pinjam = Table_('PEMINJAMAN').all().filter(function (p) { return p.status !== 'batal'; });
   var terlambat = 0;
   Table_('DETAIL_PINJAM').all().forEach(function (d) {
@@ -119,6 +120,8 @@ function dashboardSummary_() {
     transaksiHariIni: pinjam.filter(function (p) { return p.tanggalPinjam === today; }).length,
     terlambat: terlambat,
     kunjunganBulanIni: kunjungan,
-    kondisi: kondisi
+    kondisi: kondisi,
+    jatuhTempo: circ.jatuhTempo,
+    transaksiTerbaru: circ.transaksiTerbaru
   };
 }

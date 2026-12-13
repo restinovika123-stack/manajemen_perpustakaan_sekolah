@@ -15,6 +15,7 @@ import { renderPlaceholder } from './pages/placeholder.js';
 import { renderKategori, renderKelas } from './pages/master.js';
 import { renderBooks, renderBookDetail, renderCopies } from './pages/books.js';
 import { renderMembers } from './pages/members.js';
+import { renderLoan, renderReturn, renderHistory, renderLoanDetail, renderOverdue, renderHolidays } from './pages/circulation.js';
 
 const app = document.getElementById('app');
 
@@ -39,13 +40,21 @@ const SHELL_ROUTES = {
   '/modul/buku': renderBooks,
   '/modul/eksemplar': renderCopies,
   '/modul/anggota': renderMembers,
+  // Tahap 1B — sirkulasi
+  '/modul/peminjaman': renderLoan,
+  '/modul/pengembalian': renderReturn,
+  '/modul/riwayat': renderHistory,
+  '/modul/keterlambatan': renderOverdue,
+  '/modul/denda': renderOverdue,
+  '/modul/hari-libur': renderHolidays,
 };
 
 // Rute berparameter: [awalan, handler, menu yang disorot]
 const PARAM_ROUTES = [
   ['/buku/', renderBookDetail, '/modul/buku'],
+  ['/transaksi/', renderLoanDetail, '/modul/riwayat'],
 ];
-const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori' };
+const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan' };
 
 function resolveRoute(path) {
   if (SHELL_ROUTES[path]) return { handler: SHELL_ROUTES[path], navPath: NAV_ALIAS[path] || path };
@@ -162,6 +171,19 @@ function renderShell(path, session) {
   $('#backdrop').addEventListener('click', () => setOpen(false));
   $all('.nav-link', sidebar).forEach((a) => a.addEventListener('click', () => setOpen(false)));
   $('#logoutBtn').addEventListener('click', logout);
+
+  // Nama sekolah belum tersimpan di perangkat (mis. profil baru diisi) → ambil di latar belakang.
+  if (!school.namaSekolah && !renderShell.fetching) {
+    renderShell.fetching = true;
+    api('system.info', {}, { token: null }).then((info) => {
+      if (!info.namaSekolah) return;
+      store.setSchool({ ...(store.getSchool() || {}), namaSekolah: info.namaSekolah, namaPerpustakaan: info.namaPerpustakaan, jenjang: info.jenjang });
+      const tt = document.querySelector('.topbar-title');
+      if (tt) tt.textContent = info.namaSekolah + (info.namaPerpustakaan ? ' · ' + info.namaPerpustakaan : '');
+      const bs = document.querySelector('.brand-school');
+      if (bs) bs.textContent = info.namaSekolah;
+    }).catch(() => {}).finally(() => { renderShell.fetching = false; });
+  }
 }
 
 function initials(nama) {

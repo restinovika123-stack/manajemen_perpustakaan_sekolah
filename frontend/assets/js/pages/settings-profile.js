@@ -53,7 +53,16 @@ export async function renderSettingsProfile(main) {
           <h2>Aturan peminjaman & kunjungan</h2>
           <div class="grid-2">
             ${field('lamaPinjamHari', 'Lama pinjam (hari)', s.lamaPinjamHari, { type: 'number', min: 1, max: 90 })}
-            ${field('maksPinjamPerAnggota', 'Maksimal buku per anggota', s.maksPinjamPerAnggota, { type: 'number', min: 1, max: 20 })}
+            ${field('maksPinjamPerAnggota', 'Maksimal buku per siswa', s.maksPinjamPerAnggota, { type: 'number', min: 1, max: 20 })}
+            ${field('maksPinjamGuru', 'Maksimal buku per guru/tendik', s.maksPinjamGuru, { type: 'number', min: 1, max: 30 })}
+            ${field('maksPerpanjangan', 'Maksimal perpanjangan per buku', s.maksPerpanjangan, { type: 'number', min: 0, max: 5, hint: '0 = perpanjangan tidak diizinkan' })}
+            ${field('lamaPerpanjanganHari', 'Lama perpanjangan (hari)', s.lamaPerpanjanganHari, { type: 'number', min: 1, max: 60 })}
+            <label class="field"><span>Perpanjangan saat sudah terlambat</span>
+              <select name="perpanjangSaatTerlambat">
+                <option value="false" ${s.perpanjangSaatTerlambat !== 'true' ? 'selected' : ''}>Tidak boleh — kembalikan dulu</option>
+                <option value="true" ${s.perpanjangSaatTerlambat === 'true' ? 'selected' : ''}>Boleh</option>
+              </select>
+            </label>
             <label class="field"><span>Denda keterlambatan</span>
               <select name="dendaAktif">
                 <option value="false" ${s.dendaAktif !== 'true' ? 'selected' : ''}>Tidak diterapkan</option>
@@ -61,7 +70,8 @@ export async function renderSettingsProfile(main) {
               </select>
               <small class="hint">Denda bersifat opsional sesuai kebijakan sekolah.</small>
             </label>
-            ${field('dendaPerHari', 'Denda per hari (Rp)', s.dendaPerHari, { type: 'number', min: 0, max: 100000 })}
+            ${field('dendaPerHari', 'Denda per hari per buku (Rp)', s.dendaPerHari, { type: 'number', min: 0, max: 100000 })}
+            ${field('batasDendaPerBuku', 'Batas denda per buku (Rp)', s.batasDendaPerBuku, { type: 'number', min: 0, max: 1000000, hint: '0 = tanpa batas. Hari terlambat hanya menghitung hari layanan (lihat Kalender Hari Libur).' })}
             ${field('jedaKunjunganMenit', 'Jeda pencatatan kunjungan ganda (menit)', s.jedaKunjunganMenit,
               { type: 'number', min: 0, max: 1440, hint: 'Anggota yang sama tidak tercatat dua kali dalam rentang ini.' })}
           </div>

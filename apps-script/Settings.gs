@@ -16,7 +16,14 @@ var SETTING_RULES = {
   maksPinjamPerAnggota: { integer: [1, 20] },
   dendaAktif: { oneOf: ['true', 'false'] },
   dendaPerHari: { integer: [0, 100000] },
-  jedaKunjunganMenit: { integer: [0, 1440] }
+  jedaKunjunganMenit: { integer: [0, 1440] },
+  // Revisi 1.1 — sirkulasi
+  maksPinjamGuru: { integer: [1, 30] },
+  batasDendaPerBuku: { integer: [0, 1000000] },
+  maksPerpanjangan: { integer: [0, 5] },
+  lamaPerpanjanganHari: { integer: [1, 60] },
+  perpanjangSaatTerlambat: { oneOf: ['true', 'false'] },
+  hariTutup: { max: 13, pattern: /^([0-6](,[0-6])*)?$/, patternMessage: 'Hari tutup berupa angka 0–6 dipisah koma (0 = Minggu).' }
 };
 
 function readSettings_() {

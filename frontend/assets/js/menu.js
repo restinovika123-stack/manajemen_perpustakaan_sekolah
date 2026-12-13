@@ -16,12 +16,12 @@ export const MENU = [
   },
   {
     label: 'Transaksi', icon: 'swap', children: [
-      { label: 'Peminjaman', route: '/modul/peminjaman', tahap: 1 },
-      { label: 'Pengembalian', route: '/modul/pengembalian', tahap: 1 },
+      { label: 'Peminjaman', route: '/modul/peminjaman', ready: true },
+      { label: 'Pengembalian', route: '/modul/pengembalian', ready: true },
       { label: 'Buku Paket per Kelas', route: '/modul/buku-paket', tahap: 1 },
       { label: 'Pinjam ke Kelas', route: '/modul/pinjam-kelas', tahap: 1 },
-      { label: 'Riwayat Transaksi', route: '/modul/riwayat', tahap: 1 },
-      { label: 'Keterlambatan', route: '/modul/keterlambatan', tahap: 1 },
+      { label: 'Riwayat Transaksi', route: '/modul/riwayat', ready: true },
+      { label: 'Keterlambatan', route: '/modul/keterlambatan', ready: true },
       { label: 'Buku Hilang/Rusak', route: '/modul/hilang-rusak', tahap: 2 },
       { label: 'Bebas Pustaka', route: '/modul/bebas-pustaka', tahap: 1 },
     ],
@@ -83,7 +83,7 @@ export const MENU = [
     label: 'Pengaturan', icon: 'gear', children: [
       { label: 'Profil & Aturan', route: '/pengaturan/profil', ready: true },
       { label: 'Tahun Pelajaran', route: '/modul/tahun-pelajaran', ready: true },
-      { label: 'Kalender Hari Libur', route: '/modul/hari-libur', tahap: 1 },
+      { label: 'Kalender Hari Libur', route: '/modul/hari-libur', ready: true },
       { label: 'Pengaturan Cetak', route: '/modul/cetak', tahap: 4 },
       { label: 'Backup dan Pemulihan', route: '/modul/backup', tahap: 4 },
       { label: 'Akun Saya', route: '/pengaturan/akun', ready: true },

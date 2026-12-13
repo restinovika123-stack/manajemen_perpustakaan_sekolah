@@ -51,7 +51,25 @@ function getRoutes_() {
 
     'members.list': { handler: membersList_ },
     'members.create': { handler: membersCreate_, lock: true, idempotent: true },
-    'members.update': { handler: membersUpdate_, lock: true, idempotent: true }
+    'members.update': { handler: membersUpdate_, lock: true, idempotent: true },
+
+    // ---- Tahap 1B: sirkulasi ----
+    'holidays.list': { handler: holidaysList_ },
+    'holidays.create': { handler: holidaysCreate_, lock: true, idempotent: true },
+    'holidays.delete': { handler: holidaysDelete_, lock: true, idempotent: true },
+    'holidays.importFixed': { handler: holidaysImportFixed_, lock: true, idempotent: true },
+    'loans.checkMember': { handler: loansCheckMember_ },
+    'copies.lookup': { handler: copiesLookup_ },
+    'loans.create': { handler: loansCreate_, lock: true, idempotent: true },
+    'loans.list': { handler: loansList_ },
+    'loans.get': { handler: loansGet_ },
+    'loans.cancel': { handler: loansCancel_, lock: true, idempotent: true },
+    'loans.renew': { handler: loansRenew_, lock: true, idempotent: true },
+    'returns.lookup': { handler: returnsLookup_ },
+    'returns.process': { handler: returnsProcess_, lock: true, idempotent: true },
+    'overdue.list': { handler: overdueList_ },
+    'fines.list': { handler: finesList_ },
+    'fines.settle': { handler: finesSettle_, lock: true, idempotent: true }
   };
 }
 

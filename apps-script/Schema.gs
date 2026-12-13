@@ -280,6 +280,12 @@ var DEFAULT_SETTINGS = {
   dendaAktif: 'false',
   dendaPerHari: '0',
   jedaKunjunganMenit: '30',
+  maksPinjamGuru: '5',
+  batasDendaPerBuku: '0',        // 0 = tanpa batas
+  maksPerpanjangan: '1',
+  lamaPerpanjanganHari: '7',
+  perpanjangSaatTerlambat: 'false',
+  hariTutup: '0',                // 0 = Minggu; mis. "0,6" untuk Sabtu–Minggu
   // Lain-lain
   tahunPelajaranAktif: '',
   schemaVersion: '',      // diisi saat setup
