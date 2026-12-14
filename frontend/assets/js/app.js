@@ -17,6 +17,7 @@ import { renderBooks, renderBookDetail, renderCopies } from './pages/books.js';
 import { renderMembers } from './pages/members.js';
 import { renderLoan, renderReturn, renderHistory, renderLoanDetail, renderOverdue, renderHolidays } from './pages/circulation.js';
 import { renderVisits, renderVisitRecap, renderGuests } from './pages/services.js';
+import { renderProposals, renderProcurements, renderReceipts } from './pages/procurement.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
 const app = document.getElementById('app');
@@ -60,6 +61,10 @@ const SHELL_ROUTES = {
   '/modul/bebas-pustaka': renderClearance,
   '/modul/cetak-label': renderLabels,
   '/modul/import-anggota': renderImport,
+  // Tahap 2A — pengadaan
+  '/modul/usulan-buku': renderProposals,
+  '/modul/pengadaan': renderProcurements,
+  '/modul/penerimaan': renderReceipts,
 };
 
 // Rute berparameter: [awalan, handler, menu yang disorot]
@@ -67,6 +72,7 @@ const PARAM_ROUTES = [
   ['/buku/', renderBookDetail, '/modul/buku'],
   ['/transaksi/', renderLoanDetail, '/modul/riwayat'],
   ['/modul/buku-paket/', renderTextbooks, '/modul/buku-paket'],
+  ['/modul/pengadaan/', renderProcurements, '/modul/pengadaan'],
 ];
 const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan', '/modul/kunjungan-rekap': '/modul/kunjungan', '/modul/import-anggota': '/modul/anggota' };
 

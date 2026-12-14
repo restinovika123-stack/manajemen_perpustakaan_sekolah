@@ -396,3 +396,9 @@ body.kiosk .scan input { min-height: 56px; font-size: 18px; }
   #print-area .labels, #print-area .cards { gap: 2mm; }
   .lbl-spine, .lbl-bar, .mcard { break-inside: avoid; }
 }
+
+/* ---------- Pengadaan (Tahap 2A) ---------- */
+.grow { flex: 1; min-width: 200px; position: relative; }
+.grow input { width: 100%; }
+.w-m { width: 130px; }
+.right { text-align: right; }

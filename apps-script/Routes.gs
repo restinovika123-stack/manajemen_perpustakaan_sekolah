@@ -97,7 +97,19 @@ function getRoutes_() {
     'clearance.issue': { handler: clearanceIssue_, lock: true, idempotent: true },
     'clearance.list': { handler: clearanceList_ },
     'members.import': { handler: membersImport_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'labels.data': { handler: labelsData_ }
+    'labels.data': { handler: labelsData_ },
+
+    // ---- Tahap 2A: usulan, pengadaan, penerimaan ----
+    'proposals.list': { handler: proposalsList_ },
+    'proposals.create': { handler: proposalsCreate_, lock: true, idempotent: true },
+    'proposals.update': { handler: proposalsUpdate_, lock: true, idempotent: true },
+    'proposals.setStatus': { handler: proposalsSetStatus_, lock: true, idempotent: true },
+    'procurements.list': { handler: procurementsList_ },
+    'procurements.get': { handler: procurementsGet_ },
+    'procurements.create': { handler: procurementsCreate_, lock: true, idempotent: true },
+    'procurements.cancel': { handler: procurementsCancel_, lock: true, idempotent: true },
+    'receipts.create': { handler: receiptsCreate_, lock: true, idempotent: true },
+    'receipts.list': { handler: receiptsList_ }
   };
 }
 

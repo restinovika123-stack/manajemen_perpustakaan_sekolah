@@ -46,17 +46,17 @@ const copyBatchFields = (withSection) => [
 ];
 
 /** Dialog tambah/ubah buku dengan penanganan duplikat. */
-export async function editBook(item) {
+export async function editBook(item, { prefill, withCopies = true } = {}) {
   const opts = await options();
   if (!opts.kategori.length) { toast('Buat kategori terlebih dahulu di menu Kategori & Jenis Koleksi.', 'warn'); return null; }
-  const fields = item ? bookFields(opts) : [...bookFields(opts), ...copyBatchFields(true)];
+  const fields = item || !withCopies ? bookFields(opts) : [...bookFields(opts), ...copyBatchFields(true)];
   let confirmDuplicate = false;
   return formDialog({
-    title: item ? 'Ubah data buku' : 'Tambah buku', fields, wide: true, values: item || {},
+    title: item ? 'Ubah data buku' : 'Tambah buku', fields, wide: true, values: item || prefill || {},
     submitText: 'Simpan',
     onSubmit: (v, o) => {
       const payload = { ...v, confirmDuplicate };
-      if (!item) {
+      if (!item && withCopies) {
         const eks = {};
         ['jumlah', 'tanggalPerolehan', 'sumberPerolehan', 'hargaPerolehan', 'lokasiRak', 'kondisi'].forEach((k) => { eks[k] = v[k]; delete payload[k]; });
         if (Number(eks.jumlah) > 0) payload.eksemplar = eks;

@@ -35,9 +35,9 @@ export const MENU = [
   },
   {
     label: 'Inventaris dan Pengadaan', icon: 'box', children: [
-      { label: 'Usulan Buku', route: '/modul/usulan-buku', tahap: 2 },
-      { label: 'Pengadaan Buku', route: '/modul/pengadaan', tahap: 2 },
-      { label: 'Penerimaan Buku', route: '/modul/penerimaan', tahap: 2 },
+      { label: 'Usulan Buku', route: '/modul/usulan-buku', ready: true },
+      { label: 'Pengadaan Buku', route: '/modul/pengadaan', ready: true },
+      { label: 'Penerimaan Buku', route: '/modul/penerimaan', ready: true },
       { label: 'Stock Opname', route: '/modul/stock-opname', tahap: 2 },
       { label: 'Kondisi & Perawatan', route: '/modul/kondisi', tahap: 2 },
       { label: 'Usulan Penghapusan', route: '/modul/penghapusan', tahap: 2 },
