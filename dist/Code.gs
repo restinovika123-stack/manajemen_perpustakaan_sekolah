@@ -28,7 +28,7 @@ var APP = {
   VERSION: '0.2.0',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
-  SCHEMA_VERSION: 3,
+  SCHEMA_VERSION: 4,
 
   TIMEZONE: 'Asia/Jakarta',
 
@@ -3478,6 +3478,134 @@ function receiptsList_(payload) {
 }
 
 // ============================================================
+// apps-script/Reports.gs
+// ============================================================
+
+/**
+ * Laporan inventaris (PRD 5.14, 5.29 komposisi koleksi) dan laporan pelayanan (sirkulasi + kunjungan).
+ * Semua angka dihitung langsung dari sheet; tidak ada tabel ringkasan terpisah.
+ */
+
+function countBy_(rows, keyFn) {
+  var out = {};
+  rows.forEach(function (r) { var k = keyFn(r) || '(kosong)'; out[k] = (out[k] || 0) + 1; });
+  return Object.keys(out).map(function (k) { return { label: k, jumlah: out[k] }; }).sort(function (a, b) { return b.jumlah - a.jumlah; });
+}
+
+function reportRange_(p) {
+  var today = todayLocal_();
+  var dari = (p && p.dari) || today.slice(0, 4) + '-01-01';
+  var sampai = (p && p.sampai) || today;
+  if (!DATE_RE.test(dari) || !DATE_RE.test(sampai) || sampai < dari) throw AppError_(ERR.VALIDATION, 'Rentang tanggal tidak valid.');
+  return { dari: dari, sampai: sampai, has: function (d) { return !!d && String(d).slice(0, 10) >= dari && String(d).slice(0, 10) <= sampai; } };
+}
+
+/** Laporan inventaris: posisi koleksi saat ini + mutasi dalam periode. */
+function reportsInventory_(payload) {
+  var r = reportRange_(payload);
+  var books = Table_('BUKU').all();
+  var bookBy = indexBy_(books, 'bukuId');
+  var kat = indexBy_(Table_('KATEGORI').all(), 'kategoriId');
+  var jenis = indexBy_(Table_('JENIS_KOLEKSI').all(), 'jenisKoleksiId');
+  var copies = Table_('EKSEMPLAR').all();
+  var aktif = copies.filter(function (e) { return e.status !== 'dihapus'; });
+  var judulAktif = {};
+  aktif.forEach(function (e) { judulAktif[e.bukuId] = true; });
+  var activeBooks = books.filter(function (b) { return judulAktif[b.bukuId]; });
+
+  // Komposisi per jenis koleksi: judul & eksemplar.
+  var komposisi = {};
+  activeBooks.forEach(function (b) {
+    var j = jenis[b.jenisKoleksiId] || { nama: '(tanpa jenis)', kelompok: '' };
+    var k = komposisi[j.nama] || (komposisi[j.nama] = { label: j.nama, kelompok: j.kelompok, judul: 0, eksemplar: 0 });
+    k.judul++;
+  });
+  aktif.forEach(function (e) {
+    var b = bookBy[e.bukuId] || {};
+    var j = jenis[b.jenisKoleksiId] || { nama: '(tanpa jenis)' };
+    if (komposisi[j.nama]) komposisi[j.nama].eksemplar++;
+  });
+  var nilai = aktif.reduce(function (s, e) { return s + (+e.hargaPerolehan || 0); }, 0);
+
+  var mutasiMasuk = copies.filter(function (e) { return r.has(e.tanggalPerolehan); });
+  var riwayat = Table_('KONDISI_BUKU').all().filter(function (k) { return r.has(k.tanggal) && k.statusBaru !== k.statusLama; });
+  var keluar = function (st) { return riwayat.filter(function (k) { return k.statusBaru === st; }).length; };
+  var pengadaan = Table_('PENGADAAN').all().filter(function (p) { return r.has(p.tanggal) && p.status !== 'batal'; });
+  var opname = Table_('STOCK_OPNAME').all().filter(function (o) { return r.has(o.tanggalMulai); })
+    .map(function (o) { return { nama: o.nama, tanggal: o.tanggalMulai, status: o.status, total: o.totalEksemplar, sesuai: o.totalSesuai, selisih: o.totalSelisih }; });
+
+  return {
+    dari: r.dari, sampai: r.sampai,
+    ringkasan: { judul: activeBooks.length, eksemplar: aktif.length, nilaiPerolehan: nilai,
+      tersedia: aktif.filter(function (e) { return e.status === 'tersedia'; }).length },
+    perStatus: countBy_(aktif, function (e) { return e.status; }),
+    perKondisi: countBy_(aktif, function (e) { return e.kondisi; }),
+    komposisi: Object.keys(komposisi).map(function (k) { return komposisi[k]; }).sort(function (a, b) { return b.eksemplar - a.eksemplar; }),
+    perKategori: countBy_(aktif, function (e) { var b = bookBy[e.bukuId] || {}; var k = kat[b.kategoriId]; return k ? (k.kode + ' ' + k.nama) : ''; }),
+    perBahasa: countBy_(activeBooks, function (b) { return b.bahasa || 'Indonesia'; }),
+    perJenjang: countBy_(activeBooks, function (b) { return b.jenjangPembaca; }),
+    perTahunTerbit: countBy_(activeBooks, function (b) { var y = +b.tahunTerbit; return !y ? '' : y >= 2020 ? '2020–sekarang' : y >= 2010 ? '2010–2019' : y >= 2000 ? '2000–2009' : 'sebelum 2000'; }),
+    mutasi: {
+      masuk: mutasiMasuk.length,
+      masukPerSumber: countBy_(mutasiMasuk, function (e) { return e.sumberPerolehan; }),
+      nilaiMasuk: mutasiMasuk.reduce(function (s, e) { return s + (+e.hargaPerolehan || 0); }, 0),
+      hilang: keluar('hilang'), rusak: keluar('rusak'), dihapus: keluar('dihapus'),
+      pengadaan: pengadaan.length, eksemplarDipesan: pengadaan.reduce(function (s, p) { return s + (+p.totalEksemplar || 0); }, 0)
+    },
+    opname: opname
+  };
+}
+
+/** Laporan pelayanan: peminjaman, pengembalian, keterlambatan, denda, kunjungan, buku & peminjam terpopuler. */
+function reportsService_(payload) {
+  var r = reportRange_(payload);
+  var heads = Table_('PEMINJAMAN').all().filter(function (h) { return h.status !== 'batal'; });
+  var headBy = indexBy_(heads, 'pinjamId');
+  var details = Table_('DETAIL_PINJAM').all().filter(function (d) { return headBy[d.pinjamId]; });
+  var books = indexBy_(Table_('BUKU').all(), 'bukuId');
+  var jenis = indexBy_(Table_('JENIS_KOLEKSI').all(), 'jenisKoleksiId');
+
+  var pinjamPeriode = heads.filter(function (h) { return r.has(h.tanggalPinjam); });
+  var regulerIds = {};
+  pinjamPeriode.forEach(function (h) { if (h.jenisPinjam !== 'paket') regulerIds[h.pinjamId] = h; });
+  var detPinjam = details.filter(function (d) { return regulerIds[d.pinjamId]; });
+  var kembali = details.filter(function (d) { return d.status === 'kembali' && r.has(d.tanggalKembali); });
+  var terlambat = kembali.filter(function (d) { return +d.hariTerlambat > 0; });
+  var dendaRows = details.filter(function (d) { return +d.denda > 0 && r.has(d.tanggalKembali); });
+  var sumDenda = function (st) { return dendaRows.filter(function (d) { return !st || d.dendaStatus === st; }).reduce(function (s, d) { return s + (+d.denda || 0); }, 0); };
+
+  var top = function (rows, keyFn, labelFn, n) {
+    var m = {};
+    rows.forEach(function (x) { var k = keyFn(x); if (!k) return; (m[k] = m[k] || { label: labelFn(x), jumlah: 0 }).jumlah++; });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.jumlah - a.jumlah; }).slice(0, n || 10);
+  };
+  var vis = visitsRecap_({ periode: 'rentang', dari: r.dari, sampai: r.sampai });
+  var paket = heads.filter(function (h) { return h.jenisPinjam === 'paket' && r.has(h.tanggalPinjam); });
+  var hilang = Table_('KEHILANGAN').all().filter(function (k) { return r.has(k.tanggal); });
+
+  return {
+    dari: r.dari, sampai: r.sampai,
+    sirkulasi: {
+      transaksi: Object.keys(regulerIds).length, eksemplarDipinjam: detPinjam.length,
+      peminjamBerbeda: Object.keys(indexBy_(Object.keys(regulerIds).map(function (k) { return regulerIds[k]; }), 'anggotaId')).length,
+      dikembalikan: kembali.length, terlambat: terlambat.length,
+      persenTepatWaktu: kembali.length ? Math.round((kembali.length - terlambat.length) / kembali.length * 100) : 0,
+      masihDipinjam: details.filter(function (d) { return d.status === 'dipinjam' && headBy[d.pinjamId].jenisPinjam !== 'paket'; }).length,
+      bukuPaketDibagikan: details.filter(function (d) { return paket.some(function (h) { return h.pinjamId === d.pinjamId; }); }).length,
+      hilangRusak: hilang.length
+    },
+    denda: { total: sumDenda(''), lunas: sumDenda('lunas'), dibebaskan: sumDenda('dibebaskan'), belum: sumDenda('belum') },
+    kunjungan: { total: vis.total, tamu: vis.tamu, pengunjungUnik: vis.pengunjungUnik, rataPerHari: vis.rataPerHari, hariLayanan: vis.hariLayanan, bacaDiTempat: vis.bacaDiTempat, perTujuan: vis.perTujuan },
+    pinjamPerBulan: countBy_(pinjamPeriode.filter(function (h) { return regulerIds[h.pinjamId]; }), function (h) { return h.tanggalPinjam.slice(0, 7); })
+      .sort(function (a, b) { return a.label.localeCompare(b.label); }),
+    pinjamPerKelas: countBy_(detPinjam, function (d) { return regulerIds[d.pinjamId].kelasSnapshot; }),
+    pinjamPerJenis: countBy_(detPinjam, function (d) { var b = books[d.bukuId] || {}; return (jenis[b.jenisKoleksiId] || {}).nama; }),
+    bukuTerpopuler: top(detPinjam, function (d) { return d.bukuId; }, function (d) { return d.judulSnapshot; }),
+    peminjamTeraktif: top(detPinjam, function (d) { return regulerIds[d.pinjamId].anggotaId; }, function (d) { var h = regulerIds[d.pinjamId]; return h.anggotaNamaSnapshot + (h.kelasSnapshot ? ' (' + h.kelasSnapshot + ')' : ''); })
+  };
+}
+
+// ============================================================
 // apps-script/Routes.gs
 // ============================================================
 
@@ -3612,7 +3740,17 @@ function getRoutes_() {
     'deletions.candidates': { handler: deletionsCandidates_ },
     'deletions.list': { handler: deletionsList_ },
     'deletions.propose': { handler: deletionsPropose_, lock: true, idempotent: true },
-    'deletions.decide': { handler: deletionsDecide_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
+    'deletions.decide': { handler: deletionsDecide_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+
+    // ---- Tahap 2C: berseri & laporan ----
+    'serials.list': { handler: serialsList_ },
+    'serials.create': { handler: serialsCreate_, lock: true, idempotent: true },
+    'serials.update': { handler: serialsUpdate_, lock: true, idempotent: true },
+    'serials.issues': { handler: serialsIssues_ },
+    'serials.receive': { handler: serialsReceive_, lock: true, idempotent: true },
+    'serials.missing': { handler: serialsMissing_, lock: true, idempotent: true },
+    'reports.inventory': { handler: reportsInventory_ },
+    'reports.service': { handler: reportsService_ }
   };
 }
 
@@ -3858,7 +3996,8 @@ function getSchema_() {
     ]),
 
     BERSERI: withAudit_([
-      'berseriId', 'judul', 'penerbit', 'issn', 'frekuensi', 'sumber', 'bolehDipinjam:bool', 'status'
+      'berseriId', 'judul', 'penerbit', 'issn', 'frekuensi', 'sumber', 'bolehDipinjam:bool', 'status',
+      'kategoriId', 'bukuId', 'catatan'                     // 3: eksemplar edisi
     ]),
 
     EDISI_BERSERI: withAudit_([
@@ -4078,6 +4217,150 @@ function createFirstAccountIfNone_(username, nama, role) {
     createdAt: now, createdBy: 'setup', updatedAt: now, updatedBy: 'setup'
   });
   return { username: u.username, tempPassword: tempPassword };
+}
+
+// ============================================================
+// apps-script/Serials.gs
+// ============================================================
+
+/** Terbitan berseri (PRD 5.30): judul majalah/koran/buletin/jurnal dan kedatangan per edisi. */
+
+var FREKUENSI = { harian: 1, mingguan: 7, dwimingguan: 14, bulanan: 30, dwibulanan: 61, triwulanan: 91, semesteran: 182, tahunan: 365, tidak_tentu: 0 };
+
+var BERSERI_SPEC = {
+  judul: { label: 'Judul', req: true, max: 200 },
+  penerbit: { label: 'Penerbit', max: 150 },
+  issn: { label: 'ISSN', max: 20, pattern: /^\d{4}-?\d{3}[\dXx]$/, patternMessage: 'ISSN berformat 1234-567X.' },
+  frekuensi: { label: 'Frekuensi', req: true, oneOf: Object.keys(FREKUENSI) },
+  sumber: { label: 'Sumber', max: 100 },
+  bolehDipinjam: { label: 'Boleh dipinjam', type: 'bool' },
+  kategoriId: { label: 'Kategori', max: 40 },
+  status: { label: 'Status', oneOf: ['aktif', 'berhenti'] },
+  catatan: { label: 'Catatan', max: 300 }
+};
+
+/** Perkiraan edisi berikutnya + tanda terlambat (toleransi ½ periode, minimal 3 hari). */
+function serialSchedule_(s, last, today) {
+  var hari = FREKUENSI[s.frekuensi] || 0;
+  if (!hari || !last || s.status !== 'aktif') return { perkiraanBerikut: '', terlambat: false };
+  var base = last.tanggalTerbit || last.tanggalTerima;
+  var next = addDays_(base, hari);
+  return { perkiraanBerikut: next, terlambat: today > addDays_(next, Math.max(3, Math.round(hari / 2))) };
+}
+
+function serialsList_(payload) {
+  var today = todayLocal_();
+  var lastBy = {}, countBy = {};
+  Table_('EDISI_BERSERI').all().forEach(function (e) {
+    if (e.status !== 'diterima') return;
+    countBy[e.berseriId] = (countBy[e.berseriId] || 0) + 1;
+    var k = e.tanggalTerbit || e.tanggalTerima;
+    var cur = lastBy[e.berseriId];
+    if (!cur || k > (cur.tanggalTerbit || cur.tanggalTerima)) lastBy[e.berseriId] = e;
+  });
+  var p = Object.assign({}, payload);
+  p.filters = Object.assign({ status: 'aktif' }, payload && payload.filters);
+  if (p.filters.status === 'semua') delete p.filters.status;
+  return listQuery_(Table_('BERSERI').all(), p, {
+    search: ['judul', 'penerbit', 'issn'], filters: ['status', 'frekuensi'],
+    sort: byText_('judul'),
+    map: function (r) {
+      var o = stripRow_(r);
+      var last = lastBy[r.berseriId];
+      o.jumlahEdisi = countBy[r.berseriId] || 0;
+      o.edisiTerakhir = last ? { volume: last.volume, nomor: last.nomor, tanggalTerbit: last.tanggalTerbit, tanggalTerima: last.tanggalTerima } : null;
+      var sch = serialSchedule_(r, last, today);
+      o.perkiraanBerikut = sch.perkiraanBerikut; o.terlambat = sch.terlambat;
+      return o;
+    }
+  });
+}
+
+function serialsCreate_(payload, ctx) {
+  var data = cleanFields_(payload, BERSERI_SPEC);
+  if (data.kategoriId) getById_(Table_('KATEGORI'), 'kategoriId', data.kategoriId, 'Kategori');
+  data.berseriId = newId_('BRS');
+  data.status = data.status || 'aktif';
+  data.bukuId = '';
+  var row = Table_('BERSERI').insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, 'serials.create', 'BERSERI', row.berseriId, 'Terbitan berseri "' + data.judul + '"');
+  return { item: stripRow_(row) };
+}
+
+function serialsUpdate_(payload, ctx) {
+  var t = Table_('BERSERI');
+  var row = getById_(t, 'berseriId', payload.berseriId, 'Terbitan berseri');
+  var patch = cleanFields_(payload, BERSERI_SPEC, true);
+  if (patch.kategoriId) getById_(Table_('KATEGORI'), 'kategoriId', patch.kategoriId, 'Kategori');
+  return { item: applyUpdate_(t, row, patch, ctx) };
+}
+
+function serialsIssues_(payload) {
+  var s = getById_(Table_('BERSERI'), 'berseriId', payload.berseriId, 'Terbitan berseri');
+  var copies = indexBy_(Table_('EKSEMPLAR').all(), 'eksemplarId');
+  var items = Table_('EDISI_BERSERI').all().filter(function (e) { return e.berseriId === s.berseriId; })
+    .sort(function (a, b) { return String(b.tanggalTerbit || b.tanggalTerima).localeCompare(String(a.tanggalTerbit || a.tanggalTerima)); })
+    .map(function (e) { var o = stripRow_(e); var c = copies[e.eksemplarId]; o.nomorInduk = c ? c.nomorInduk : ''; o.statusEksemplar = c ? c.status : ''; return o; });
+  var last = items.filter(function (e) { return e.status === 'diterima'; })[0];
+  var o = stripRow_(s);
+  var sch = serialSchedule_(s, last, todayLocal_());
+  o.perkiraanBerikut = sch.perkiraanBerikut; o.terlambat = sch.terlambat;
+  return { item: o, items: items };
+}
+
+/** Buku katalog penampung eksemplar edisi (dibuat sekali per judul berseri). */
+function serialBook_(s, ctx) {
+  if (s.bukuId) { var b = Table_('BUKU').findOne('bukuId', s.bukuId); if (b) return b; }
+  var kategoriId = s.kategoriId;
+  if (!kategoriId) throw AppError_(ERR.VALIDATION, 'Pilih kategori pada data "' + s.judul + '" agar edisi bisa dijadikan eksemplar.', { field: 'kategoriId' });
+  var jenis = Table_('JENIS_KOLEKSI').findOne('kode', 'BERSERI');
+  if (!jenis) throw AppError_(ERR.NOT_SETUP, 'Jenis koleksi "Terbitan berseri" (kode BERSERI) tidak ditemukan.');
+  var row = Table_('BUKU').insert(Object.assign({
+    bukuId: newId_('BK'), nomorKlasifikasi: '', isbn: '', judul: s.judul, pengarang: s.penerbit || s.judul, editorPenerjemah: '',
+    penerbit: s.penerbit || '-', kotaTerbit: '', tahunTerbit: +todayLocal_().slice(0, 4), edisi: '', bahasa: '', kategoriId: kategoriId,
+    jenjangPembaca: '', deskripsi: 'Terbitan berseri' + (s.issn ? ' · ISSN ' + s.issn : ''), sampulFileId: '', status: 'aktif',
+    jenisKoleksiId: jenis.jenisKoleksiId, nomorPanggil: ''
+  }, auditNew_(ctx)));
+  Table_('BERSERI').update(s._row, { bukuId: row.bukuId, updatedAt: nowIso_(), updatedBy: ctx.user.userId });
+  return row;
+}
+
+/** Catat kedatangan satu edisi; opsional langsung jadi eksemplar (boleh dipinjam / baca di tempat). */
+function serialsReceive_(payload, ctx) {
+  var t = Table_('BERSERI');
+  var s = getById_(t, 'berseriId', payload.berseriId, 'Terbitan berseri');
+  var volume = optionalString_(payload, 'volume', { label: 'Volume', max: 20 });
+  var nomor = requireString_(payload, 'nomor', { label: 'Nomor / edisi', max: 40 });
+  var terbit = optionalString_(payload, 'tanggalTerbit', { label: 'Tanggal terbit', max: 10 });
+  var terima = optionalString_(payload, 'tanggalTerima', { label: 'Tanggal terima', max: 10 }) || todayLocal_();
+  if ((terbit && !DATE_RE.test(terbit)) || !DATE_RE.test(terima)) throw AppError_(ERR.VALIDATION, 'Tanggal tidak valid.');
+  var et = Table_('EDISI_BERSERI');
+  var dup = et.all().filter(function (e) { return e.berseriId === s.berseriId && String(e.volume) === volume && String(e.nomor) === nomor && e.status === 'diterima'; })[0];
+  if (dup) throw AppError_(ERR.CONFLICT, 'Edisi ' + (volume ? 'Vol. ' + volume + ' ' : '') + 'No. ' + nomor + ' sudah tercatat diterima.');
+  var copy = null;
+  if (payload.jadikanEksemplar) {
+    var b = serialBook_(s, ctx);
+    copy = createCopies_(b, { jumlah: 1, tanggalPerolehan: terima, sumberPerolehan: s.sumber || 'Langganan', hargaPerolehan: '', lokasiRak: optionalString_(payload, 'lokasiRak', { max: 30 }) || 'Rak majalah', kondisi: 'baik' }, ctx)[0];
+    var ct = Table_('EKSEMPLAR');
+    var c = ct.findOne('eksemplarId', copy.eksemplarId);
+    ct.update(c._row, { catatan: (volume ? 'Vol. ' + volume + ' ' : '') + 'No. ' + nomor + (s.bolehDipinjam ? '' : ' · baca di tempat') });
+  }
+  var row = et.insert(Object.assign({
+    edisiId: newId_('ED'), berseriId: s.berseriId, volume: volume, nomor: nomor, tanggalTerbit: terbit, tanggalTerima: terima,
+    eksemplarId: copy ? copy.eksemplarId : '', status: 'diterima', catatan: optionalString_(payload, 'catatan', { max: 300 })
+  }, auditNew_(ctx)));
+  return { item: stripRow_(row), eksemplar: copy };
+}
+
+/** Tandai edisi yang tidak datang (untuk klaim ke penerbit/pemasok). */
+function serialsMissing_(payload, ctx) {
+  var s = getById_(Table_('BERSERI'), 'berseriId', payload.berseriId, 'Terbitan berseri');
+  var row = Table_('EDISI_BERSERI').insert(Object.assign({
+    edisiId: newId_('ED'), berseriId: s.berseriId, volume: optionalString_(payload, 'volume', { max: 20 }),
+    nomor: requireString_(payload, 'nomor', { label: 'Nomor / edisi', max: 40 }), tanggalTerbit: optionalString_(payload, 'tanggalTerbit', { max: 10 }),
+    tanggalTerima: '', eksemplarId: '', status: 'tidak_datang', catatan: optionalString_(payload, 'catatan', { max: 300 })
+  }, auditNew_(ctx)));
+  return { item: stripRow_(row) };
 }
 
 // ============================================================

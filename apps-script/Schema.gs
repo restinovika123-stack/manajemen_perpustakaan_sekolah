@@ -208,7 +208,8 @@ function getSchema_() {
     ]),
 
     BERSERI: withAudit_([
-      'berseriId', 'judul', 'penerbit', 'issn', 'frekuensi', 'sumber', 'bolehDipinjam:bool', 'status'
+      'berseriId', 'judul', 'penerbit', 'issn', 'frekuensi', 'sumber', 'bolehDipinjam:bool', 'status',
+      'kategoriId', 'bukuId', 'catatan'                     // 3: eksemplar edisi
     ]),
 
     EDISI_BERSERI: withAudit_([

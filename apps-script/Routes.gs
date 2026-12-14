@@ -129,7 +129,17 @@ function getRoutes_() {
     'deletions.candidates': { handler: deletionsCandidates_ },
     'deletions.list': { handler: deletionsList_ },
     'deletions.propose': { handler: deletionsPropose_, lock: true, idempotent: true },
-    'deletions.decide': { handler: deletionsDecide_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
+    'deletions.decide': { handler: deletionsDecide_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+
+    // ---- Tahap 2C: berseri & laporan ----
+    'serials.list': { handler: serialsList_ },
+    'serials.create': { handler: serialsCreate_, lock: true, idempotent: true },
+    'serials.update': { handler: serialsUpdate_, lock: true, idempotent: true },
+    'serials.issues': { handler: serialsIssues_ },
+    'serials.receive': { handler: serialsReceive_, lock: true, idempotent: true },
+    'serials.missing': { handler: serialsMissing_, lock: true, idempotent: true },
+    'reports.inventory': { handler: reportsInventory_ },
+    'reports.service': { handler: reportsService_ }
   };
 }
 

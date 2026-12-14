@@ -17,6 +17,7 @@ import { renderBooks, renderBookDetail, renderCopies } from './pages/books.js';
 import { renderMembers } from './pages/members.js';
 import { renderLoan, renderReturn, renderHistory, renderLoanDetail, renderOverdue, renderHolidays } from './pages/circulation.js';
 import { renderVisits, renderVisitRecap, renderGuests } from './pages/services.js';
+import { renderSerials, renderReportInventory, renderReportService } from './pages/reports.js';
 import { renderOpname, renderConditions, renderLosses, renderDeletions } from './pages/inventory.js';
 import { renderProposals, renderProcurements, renderReceipts } from './pages/procurement.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
@@ -71,6 +72,10 @@ const SHELL_ROUTES = {
   '/modul/kondisi': renderConditions,
   '/modul/hilang-rusak': renderLosses,
   '/modul/penghapusan': renderDeletions,
+  // Tahap 2C — berseri & laporan
+  '/modul/berseri': renderSerials,
+  '/modul/laporan-inventaris': renderReportInventory,
+  '/modul/laporan-pelayanan': renderReportService,
 };
 
 // Rute berparameter: [awalan, handler, menu yang disorot]
@@ -80,6 +85,7 @@ const PARAM_ROUTES = [
   ['/modul/buku-paket/', renderTextbooks, '/modul/buku-paket'],
   ['/modul/pengadaan/', renderProcurements, '/modul/pengadaan'],
   ['/modul/stock-opname/', renderOpname, '/modul/stock-opname'],
+  ['/modul/berseri/', renderSerials, '/modul/berseri'],
 ];
 const NAV_ALIAS = { '/modul/jenis-koleksi': '/modul/kategori', '/modul/denda': '/modul/keterlambatan', '/modul/kunjungan-rekap': '/modul/kunjungan', '/modul/import-anggota': '/modul/anggota' };
 

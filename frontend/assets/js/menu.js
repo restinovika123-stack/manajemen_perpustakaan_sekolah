@@ -7,7 +7,7 @@ export const MENU = [
     label: 'Data Master', icon: 'database', children: [
       { label: 'Data Buku', route: '/modul/buku', ready: true },
       { label: 'Data Eksemplar', route: '/modul/eksemplar', ready: true },
-      { label: 'Terbitan Berseri', route: '/modul/berseri', tahap: 2 },
+      { label: 'Terbitan Berseri', route: '/modul/berseri', ready: true },
       { label: 'Kategori & Jenis Koleksi', route: '/modul/kategori', ready: true },
       { label: 'Data Anggota', route: '/modul/anggota', ready: true },
       { label: 'Data Kelas', route: '/modul/kelas', ready: true },
@@ -70,8 +70,8 @@ export const MENU = [
   },
   {
     label: 'Pusat Laporan', icon: 'report', children: [
-      { label: 'Laporan Inventaris', route: '/modul/laporan-inventaris', tahap: 2 },
-      { label: 'Laporan Pelayanan', route: '/modul/laporan-pelayanan', tahap: 2 },
+      { label: 'Laporan Inventaris', route: '/modul/laporan-inventaris', ready: true },
+      { label: 'Laporan Pelayanan', route: '/modul/laporan-pelayanan', ready: true },
       { label: 'Laporan Kegiatan', route: '/modul/laporan-kegiatan', tahap: 4 },
       { label: 'Laporan Pengelolaan', route: '/modul/laporan-pengelolaan', tahap: 4 },
       { label: 'Laporan Bulanan & Semester', route: '/modul/laporan-bulanan', tahap: 4 },

@@ -15,7 +15,7 @@ var APP = {
   VERSION: '0.2.0',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
-  SCHEMA_VERSION: 3,
+  SCHEMA_VERSION: 4,
 
   TIMEZONE: 'Asia/Jakarta',
 
