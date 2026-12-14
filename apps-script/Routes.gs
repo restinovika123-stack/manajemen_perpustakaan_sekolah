@@ -109,7 +109,27 @@ function getRoutes_() {
     'procurements.create': { handler: procurementsCreate_, lock: true, idempotent: true },
     'procurements.cancel': { handler: procurementsCancel_, lock: true, idempotent: true },
     'receipts.create': { handler: receiptsCreate_, lock: true, idempotent: true },
-    'receipts.list': { handler: receiptsList_ }
+    'receipts.list': { handler: receiptsList_ },
+
+    // ---- Tahap 2B: inventaris ----
+    'opname.create': { handler: opnameCreate_, lock: true, idempotent: true },
+    'opname.list': { handler: opnameList_ },
+    'opname.get': { handler: opnameGet_ },
+    'opname.scan': { handler: opnameScan_, lock: true },
+    'opname.mark': { handler: opnameMark_, lock: true, idempotent: true },
+    'opname.finish': { handler: opnameFinish_, lock: true, idempotent: true },
+    'opname.adjust': { handler: opnameAdjust_, lock: true, idempotent: true },
+    'conditions.history': { handler: conditionsHistory_ },
+    'maintenance.list': { handler: maintenanceList_ },
+    'maintenance.create': { handler: maintenanceCreate_, lock: true, idempotent: true },
+    'maintenance.complete': { handler: maintenanceComplete_, lock: true, idempotent: true },
+    'losses.list': { handler: lossesList_ },
+    'losses.create': { handler: lossesCreate_, lock: true, idempotent: true },
+    'losses.settle': { handler: lossesSettle_, lock: true, idempotent: true },
+    'deletions.candidates': { handler: deletionsCandidates_ },
+    'deletions.list': { handler: deletionsList_ },
+    'deletions.propose': { handler: deletionsPropose_, lock: true, idempotent: true },
+    'deletions.decide': { handler: deletionsDecide_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
   };
 }
 

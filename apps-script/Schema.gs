@@ -101,6 +101,12 @@ function getSchema_() {
       'createdAt:datetime', 'createdBy'
     ],
 
+    KEHILANGAN: withAudit_([                                 // 3: buku hilang/rusak oleh peminjam
+      'kehilanganId', 'tanggal:date', 'jenis', 'eksemplarId', 'nomorIndukSnapshot', 'judulSnapshot',
+      'anggotaId', 'namaSnapshot', 'pinjamId', 'detailPinjamId', 'penyelesaian', 'nominal:number',
+      'status', 'tanggalSelesai:date', 'eksemplarPenggantiId', 'catatan'
+    ]),
+
     PENGHAPUSAN: withAudit_([
       'penghapusanId', 'eksemplarId', 'tanggalUsulan:date', 'alasan', 'status',
       'nomorDokumenPersetujuan', 'tanggalKeputusan:date', 'catatan'

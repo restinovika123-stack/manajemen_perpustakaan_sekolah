@@ -10,14 +10,17 @@ function clearanceCheckOne_(a, ctx2) {
   var aktif = c.loansBy[a.anggotaId] || [];
   var denda = c.finesBy[a.anggotaId] || [];
   var totalDenda = denda.reduce(function (s, d) { return s + (+d.denda || 0); }, 0);
+  var ganti = c.lossBy[a.anggotaId] || [];
   var masalah = [];
   if (aktif.length) masalah.push(aktif.length + ' buku belum dikembalikan');
   if (totalDenda) masalah.push('denda Rp' + totalDenda.toLocaleString('id-ID') + ' belum lunas');
+  if (ganti.length) masalah.push(ganti.length + ' buku hilang/rusak belum diganti');
   return {
     anggotaId: a.anggotaId, nama: a.nama, nomorInduk: a.nomorInduk, kelas: a.kelasSnapshot || '', status: a.status,
     bebas: !masalah.length, masalah: masalah,
     pinjaman: aktif.map(function (d) { return { judul: d.judulSnapshot, nomorInduk: d.nomorIndukSnapshot, jatuhTempo: d.jatuhTempo, paket: d.paket }; }),
-    denda: totalDenda
+    denda: totalDenda,
+    gantiRugi: ganti.map(function (g) { return { judul: g.judulSnapshot, nomorInduk: g.nomorIndukSnapshot, jenis: g.jenis }; })
   };
 }
 
@@ -33,7 +36,9 @@ function clearanceContext_() {
     }
     if (d.dendaStatus === 'belum' && +d.denda > 0) (finesBy[h.anggotaId] = finesBy[h.anggotaId] || []).push(d);
   });
-  return { loansBy: loansBy, finesBy: finesBy };
+  var lossBy = {};
+  Table_('KEHILANGAN').all().forEach(function (k) { if (k.status === 'belum') (lossBy[k.anggotaId] = lossBy[k.anggotaId] || []).push(k); });
+  return { loansBy: loansBy, finesBy: finesBy, lossBy: lossBy };
 }
 
 function clearanceCheck_(payload) {

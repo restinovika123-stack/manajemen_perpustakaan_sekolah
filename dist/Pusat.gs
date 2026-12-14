@@ -636,6 +636,7 @@ function handleRequest_(raw) {
     if (action !== 'system.info' && !isSetupComplete_()) {
       throw AppError_(ERR.NOT_SETUP, 'Database belum disiapkan. Jalankan menu Setup pada spreadsheet.');
     }
+    if (action !== 'system.info' && typeof autoMigrate_ === 'function') autoMigrate_();
     if (typeof beforeRoute_ === 'function') beforeRoute_(action, route);
 
     var run = function () {

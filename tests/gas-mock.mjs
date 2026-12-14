@@ -105,6 +105,7 @@ class Spreadsheet {
     return s;
   }
   getSheets() { return [...this.sheets.values()]; }
+  deleteSheet(s) { for (const [k, v] of this.sheets) if (v === s) this.sheets.delete(k); }
 }
 
 function makeCache(clock) {

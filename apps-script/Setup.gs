@@ -150,11 +150,34 @@ function setupDatabase_() {
     var admin = createFirstAccountIfNone_('admin', 'Admin Perpustakaan', ROLES.ADMIN);
 
     PropertiesService.getScriptProperties().setProperty('SETUP_COMPLETE', 'true');
+    PropertiesService.getScriptProperties().setProperty('SCHEMA_APPLIED', String(APP.SCHEMA_VERSION));
     logActivity_({ systemActor: 'setup' }, 'system.setup', 'SETTINGS', '',
       'Setup database: ' + counts.sheetsCreated + ' sheet baru, ' + counts.columnsAdded + ' kolom baru' + (admin ? ', akun admin dibuat' : ''));
 
     return { sheetsCreated: counts.sheetsCreated, columnsAdded: counts.columnsAdded, admin: admin };
   });
+}
+
+/**
+ * Pembaruan struktur otomatis: bila Code.gs baru membawa versi skema lebih tinggi,
+ * sheet/kolom baru dibuat pada permintaan pertama (tanpa menu Setup). Data lama tidak diubah.
+ * Pemeriksaan cepat lewat Script Properties; hanya berjalan sekali per versi.
+ */
+function autoMigrate_() {
+  var props = PropertiesService.getScriptProperties();
+  var want = String(APP.SCHEMA_VERSION);
+  if (props.getProperty('SCHEMA_APPLIED') === want) return;
+  withLock_(function () {
+    if (props.getProperty('SCHEMA_APPLIED') === want) return;
+    var counts = ensureSheets_();
+    writeSettings_({ schemaVersion: want }, 'migrasi');
+    props.setProperty('SCHEMA_APPLIED', want);
+    if (counts.sheetsCreated || counts.columnsAdded) {
+      logActivity_({ systemActor: 'migrasi' }, 'system.migrate', 'SETTINGS', '',
+        'Pembaruan struktur ke skema ' + want + ': ' + counts.sheetsCreated + ' sheet baru, ' + counts.columnsAdded + ' kolom baru');
+    }
+  });
+  resetDbCache_();
 }
 
 function installTriggers_() {
