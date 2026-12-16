@@ -52,6 +52,7 @@ class Range {
     return this;
   }
   setValue(v) { return this.setValues([[v]]); }
+  clearContent() { return this.setValues(Array.from({ length: this.nr }, () => Array(this.nc).fill(''))); }
   setNumberFormat() { return this; }
   setNumberFormats() { return this; }
   setFontWeight() { return this; }
@@ -96,7 +97,21 @@ class Sheet {
 }
 
 class Spreadsheet {
-  constructor() { this.sheets = new Map(); }
+  constructor(id = 'SS-' + crypto.randomUUID().slice(0, 8), name = 'Pustaka Sekolah') { this.sheets = new Map(); this.id = id; this.name = name; }
+  getId() { return this.id; }
+  getName() { return this.name; }
+  getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
+  /** Salinan dalam (untuk makeCopy / backup). */
+  cloneAs(id, name) {
+    const c = new Spreadsheet(id, name);
+    for (const [k, v] of this.sheets) {
+      const sh = new Sheet(k);
+      sh.data = v.data.map((r) => (r ? r.slice() : []));
+      sh.maxRows = v.maxRows; sh.maxCols = v.maxCols;
+      c.sheets.set(k, sh);
+    }
+    return c;
+  }
   getSheetByName(n) { return this.sheets.get(n) || null; }
   insertSheet(n) {
     if (this.sheets.has(n)) throw new Error('Sheet sudah ada');
@@ -105,7 +120,65 @@ class Spreadsheet {
     return s;
   }
   getSheets() { return [...this.sheets.values()]; }
+  getSheetName() { return this.name; }
   deleteSheet(s) { for (const [k, v] of this.sheets) if (v === s) this.sheets.delete(k); }
+}
+
+/** Drive tiruan: folder & file di memori. Spreadsheet aktif terdaftar sebagai file agar bisa disalin (backup). */
+function makeDrive(ss, spreadsheets) {
+  const folders = new Map();
+  const files = new Map();
+  let seq = 0;
+  const nid = (p) => p + '-' + (++seq);
+  const iter = (arr) => { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] }; };
+  const blobOf = (bytes, mime, name) => ({
+    getBytes: () => toSigned(bytes), getContentType: () => mime, getName: () => name, setName(n) { name = n; return this; },
+    getDataAsString: () => bytes.toString('utf8'),
+    _bytes: bytes,
+  });
+  function fileObj(f) {
+    return {
+      getId: () => f.id, getName: () => f.name, getMimeType: () => f.mime, getSize: () => f.bytes.length,
+      getUrl: () => 'https://drive.google.com/file/d/' + f.id,
+      getDateCreated: () => new Date(f.created),
+      getBlob: () => blobOf(f.bytes, f.mime, f.name),
+      getParents: () => iter([...f.parents].map((id) => folderObj(folders.get(id)))),
+      isTrashed: () => !!f.trashed,
+      setTrashed: (t) => { f.trashed = !!t; },
+      makeCopy: (name, folder) => {
+        const id = nid('FILE');
+        const c = { ...f, id, name, parents: new Set([folder ? folder.getId() : 'ROOT']), created: Date.now() };
+        files.set(id, c);
+        if (f.spreadsheetId) { const copy = spreadsheets.get(f.spreadsheetId).cloneAs(id, name); spreadsheets.set(id, copy); c.spreadsheetId = id; }
+        return fileObj(c);
+      },
+    };
+  }
+  function folderObj(d) {
+    return {
+      getId: () => d.id, getName: () => d.name,
+      createFolder: (name) => { const x = { id: nid('FOLDER'), name, parents: new Set([d.id]) }; folders.set(x.id, x); return folderObj(x); },
+      createFile: (blob) => {
+        const x = { id: nid('FILE'), name: blob.getName(), mime: blob.getContentType(), bytes: blob._bytes, parents: new Set([d.id]), created: Date.now() };
+        files.set(x.id, x); return fileObj(x);
+      },
+      getFiles: () => iter([...files.values()].filter((f) => f.parents.has(d.id) && !f.trashed).map(fileObj)),
+      getParents: () => iter([...d.parents].filter((id) => folders.has(id)).map((id) => folderObj(folders.get(id)))),
+      isTrashed: () => false,
+    };
+  }
+  folders.set('ROOT', { id: 'ROOT', name: 'My Drive', parents: new Set() });
+  files.set(ss.getId(), { id: ss.getId(), name: ss.getName(), mime: 'application/vnd.google-apps.spreadsheet', bytes: Buffer.alloc(0), parents: new Set(['ROOT']), spreadsheetId: ss.getId(), created: Date.now() });
+  const notFound = (id) => { throw new Error('Tidak ditemukan: ' + id); };
+  return {
+    folders, files, blobOf,
+    api: {
+      getRootFolder: () => folderObj(folders.get('ROOT')),
+      createFolder: (name) => folderObj(folders.get('ROOT')).createFolder(name),
+      getFolderById: (id) => (folders.has(id) ? folderObj(folders.get(id)) : notFound(id)),
+      getFileById: (id) => (files.has(id) && !files.get(id).trashed ? fileObj(files.get(id)) : notFound(id)),
+    },
+  };
 }
 
 function makeCache(clock) {
@@ -133,6 +206,8 @@ function makeCache(clock) {
  */
 export function createBackend(opts = {}) {
   const ss = new Spreadsheet();
+  const spreadsheets = new Map([[ss.getId(), ss]]);
+  const drive = makeDrive(ss, spreadsheets);
   const props = new Map();
   const clock = { offsetMs: 0, now() { return Date.now() + this.offsetMs; } };
   const cache = makeCache(clock);
@@ -158,6 +233,7 @@ export function createBackend(opts = {}) {
     Date: FakeDate,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss,
+      openById: (id) => { if (!spreadsheets.has(id)) throw new Error('Spreadsheet tidak ditemukan: ' + id); return spreadsheets.get(id); },
       flush: () => {},
       getUi: () => { throw new Error('UI tidak tersedia dalam tes'); },
     },
@@ -168,8 +244,14 @@ export function createBackend(opts = {}) {
       computeDigest: (alg, value) => toSigned(crypto.createHash(alg).update(toBuffer(value)).digest()),
       computeHmacSha256Signature: (value, key) =>
         toSigned(crypto.createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest()),
-      newBlob: (str) => ({ getBytes: () => toSigned(Buffer.from(String(str), 'utf8')) }),
+      newBlob: (data, mime = 'text/plain', name = 'blob') => drive.blobOf(typeof data === 'string' ? Buffer.from(data, 'utf8') : toBuffer(data), mime, name),
+      base64Decode: (str) => toSigned(Buffer.from(String(str), 'base64')),
+      base64Encode: (bytes) => toBuffer(bytes).toString('base64'),
       formatDate: (date, tz, fmt) => {
+        if (fmt === 'yyyy-MM-dd HH:mm') {
+          const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map((x) => [x.type, x.value]));
+          return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+        }
         if (fmt !== 'yyyy-MM-dd') throw new Error('Format tanggal belum didukung mock: ' + fmt);
         return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
       },
@@ -202,10 +284,13 @@ export function createBackend(opts = {}) {
         return { getResponseCode: () => r.code, getContentText: () => r.body };
       },
     },
+    DriveApp: drive.api,
     ScriptApp: {
-      getProjectTriggers: () => triggers,
+      WeekDay: { MONDAY: 'MONDAY', FRIDAY: 'FRIDAY', SATURDAY: 'SATURDAY', SUNDAY: 'SUNDAY' },
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: (t) => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
       newTrigger: (fn) => {
-        const b = { timeBased: () => b, everyDays: () => b, atHour: () => b, create: () => { triggers.push({ getHandlerFunction: () => fn }); } };
+        const b = { timeBased: () => b, everyDays: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => { const t = { getHandlerFunction: () => fn }; triggers.push(t); return t; } };
         return b;
       },
       getService: () => ({ getUrl: () => '' }),
@@ -231,5 +316,5 @@ export function createBackend(opts = {}) {
     return JSON.parse(out.getContent());
   }
 
-  return { context, ss, props, cache, clock, lockState, triggers, logs, call };
+  return { context, ss, props, cache, clock, lockState, triggers, logs, call, drive, spreadsheets };
 }

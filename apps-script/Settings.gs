@@ -23,6 +23,16 @@ var SETTING_RULES = {
   maksPerpanjangan: { integer: [0, 5] },
   lamaPerpanjanganHari: { integer: [1, 60] },
   perpanjangSaatTerlambat: { oneOf: ['true', 'false'] },
+  jenisKegiatan: { max: 500 },
+  cetakKertas: { oneOf: ['A4', 'F4'] },
+  cetakBarisKop: { max: 200 },
+  cetakKotaTtd: { max: 60 },
+  cetakTtdKiri: { oneOf: ['kepala_sekolah', 'tidak'] },
+  cetakTtdKanan: { oneOf: ['kepala_perpustakaan', 'petugas', 'tidak'] },
+  cetakNomorDokumen: { oneOf: ['true', 'false'] },
+  cetakFormatNomor: { max: 60, pattern: /\{no\}/, patternMessage: 'Format nomor harus memuat {no}.' },
+  cetakCatatanKaki: { max: 300 },
+  peringkatTampil: { oneOf: ['penuh', 'inisial', 'sembunyi'] },
   hariTutup: { max: 13, pattern: /^([0-6](,[0-6])*)?$/, patternMessage: 'Hari tutup berupa angka 0–6 dipisah koma (0 = Minggu).' }
 };
 

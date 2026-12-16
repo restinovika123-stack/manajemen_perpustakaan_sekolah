@@ -74,7 +74,7 @@ export function createListView(container, cfg) {
     body.setAttribute('aria-busy', 'true');
     try {
       const extra = cfg.payload ? cfg.payload() : {};
-      const res = await api(cfg.action, { q: state.q, page: state.page, pageSize: state.pageSize, filters: { ...state.filters, ...(extra.filters || {}) } });
+      const res = await api(cfg.action, { ...extra, q: state.q, page: state.page, pageSize: state.pageSize, filters: { ...state.filters, ...(extra.filters || {}) } });
       render(res);
     } catch (err) {
       mount(body, html`<div class="alert alert-error list-error">${err.message}</div>`);
@@ -141,6 +141,9 @@ export function formDialog(cfg) {
       if (f.type === 'select') {
         input = html`<select ${common}>${(f.placeholderOption !== false) ? html`<option value="">${f.placeholder || '— pilih —'}</option>` : ''}
           ${(f.options || []).map((o) => html`<option value="${o.value}" ${String(v) === String(o.value) ? 'selected' : ''}>${o.label}</option>`)}</select>`;
+      } else if (f.type === 'file') {
+        input = html`<input name="${f.name}" type="file" accept="${f.accept || FILE_ACCEPT}" ${f.req ? 'required' : ''}>
+          ${f.current ? html`<small class="hint">Sudah ada berkas tersimpan. Pilih berkas baru hanya bila ingin mengganti.</small>` : ''}`;
       } else if (f.type === 'textarea') {
         input = html`<textarea ${common} rows="${f.rows || 3}" placeholder="${f.placeholder || ''}">${v}</textarea>`;
       } else {
@@ -170,9 +173,15 @@ export function formDialog(cfg) {
     const close = () => { d.close(); };
     d.addEventListener('close', () => { d.remove(); resolve(result); });
     $('[data-cancel]', d).addEventListener('click', close);
-    const collect = () => {
+    const collect = async () => {
       const out = {};
-      cfg.fields.forEach((f) => { if (f.name && form.elements[f.name]) out[f.name] = form.elements[f.name].value.trim(); });
+      for (const f of cfg.fields) {
+        const el = f.name && form.elements[f.name];
+        if (!el) continue;
+        if (f.type === 'file') {
+          out[f.name] = el.files[0] ? await readFilePayload(el.files[0]) : null;
+        } else out[f.name] = el.value.trim();
+      }
       return out;
     };
     const run = async (extra) => {
@@ -183,10 +192,10 @@ export function formDialog(cfg) {
       btn.disabled = true;
       btn.textContent = 'Memproses…';
       try {
-        result = await cfg.onSubmit(collect(), { extra, requestId: newRequestId() });
+        result = await cfg.onSubmit(await collect(), { extra, requestId: newRequestId() });
         if (result !== undefined) close();
       } catch (err) {
-        if (cfg.onError && (await cfg.onError(err, collect()))) { result = cfg.onErrorResult; close(); return; }
+        if (cfg.onError && (await cfg.onError(err, await collect()))) { result = cfg.onErrorResult; close(); return; }
         alertBox.textContent = err.message;
         alertBox.hidden = false;
         const fld = err.details?.field && form.elements[err.details.field];
@@ -203,6 +212,56 @@ export function formDialog(cfg) {
     const first = form.querySelector('input:not([readonly]), select, textarea');
     first?.focus();
   });
+}
+
+// ---------------------------------------------------------------------------
+// Berkas (unggah/unduh lewat API; berkas tetap privat di Drive sekolah)
+// ---------------------------------------------------------------------------
+export const FILE_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.xls,.xlsx,.pptx';
+const EXT_MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+
+/** File → { namaFile, mimeType, data(base64) }. Maks 5 MB (sama dengan batas server). */
+export function readFilePayload(file) {
+  return new Promise((resolve, reject) => {
+    if (file.size > 5 * 1024 * 1024) { reject(new Error(`Berkas "${file.name}" lebih dari 5 MB. Perkecil dulu (mis. kompres foto).`)); return; }
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const mimeType = EXT_MIME[ext] || file.type;
+    const r = new FileReader();
+    r.onload = () => resolve({ namaFile: file.name, mimeType, data: String(r.result).split(',')[1] || '' });
+    r.onerror = () => reject(new Error('Berkas tidak dapat dibaca.'));
+    r.readAsDataURL(file);
+  });
+}
+
+/** Ambil berkas dari API lalu tampilkan (gambar) atau unduh (lainnya). */
+export async function openFile(action, payload) {
+  const f = await api(action, payload);
+  if (/^image\//.test(f.mimeType)) {
+    const d = document.createElement('dialog');
+    d.className = 'dialog dialog-wide';
+    d.innerHTML = String(html`<div class="dlg"><h2 class="dialog-title">${f.namaFile}</h2><img class="viewer-img" alt="${f.namaFile}" src="data:${f.mimeType};base64,${f.data}">
+      <div class="dialog-actions"><button type="button" class="btn" data-dl>Unduh</button><button type="button" class="btn btn-primary" data-close>Tutup</button></div></div>`);
+    document.body.appendChild(d);
+    d.addEventListener('close', () => d.remove());
+    $('[data-close]', d).addEventListener('click', () => d.close());
+    $('[data-dl]', d).addEventListener('click', () => downloadBase64(f));
+    d.showModal();
+    return;
+  }
+  downloadBase64(f);
+}
+
+export function downloadBase64(f) {
+  const bin = atob(f.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: f.mimeType }));
+  const a = document.createElement('a');
+  a.href = url; a.download = f.namaFile; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 /** Ringkas: panggil API tulis dengan requestId baru. */

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { store } from '../store.js';
 import { html, mount, $, $all, toast } from '../ui.js';
 import { pageHead, createListView, formDialog, save, tanggal, rupiah, downloadCsv, applyBars } from '../components.js';
-import { printReceipt } from '../print.js';
+import { docPage, docButtons, bindDocButtons, rangeBar, bars, tbl, periodeText } from '../doc.js';
 
 const tone = (t, text) => html`<span class="pill pill-${t}">${text}</span>`;
 const FREK = [['harian', 'Harian'], ['mingguan', 'Mingguan'], ['dwimingguan', 'Dua mingguan'], ['bulanan', 'Bulanan'], ['dwibulanan', 'Dua bulanan'], ['triwulanan', 'Triwulanan'], ['semesteran', 'Semesteran'], ['tahunan', 'Tahunan'], ['tidak_tentu', 'Tidak tentu']];
@@ -91,29 +91,14 @@ async function renderSerialDetail(main, id) {
   });
 }
 
-// =============================================================== Bantuan laporan
-function rangeBar(main, onChange) {
-  const y = new Date().getFullYear();
-  const presets = [['tahun', `Tahun ${y}`, `${y}-01-01`, today()], ['sem', 'Semester ini', new Date().getMonth() >= 6 ? `${y}-07-01` : `${y}-01-01`, today()],
-    ['bulan', 'Bulan ini', today().slice(0, 8) + '01', today()], ['tp', `TP ${y - (new Date().getMonth() < 6 ? 1 : 0)}/${y + (new Date().getMonth() < 6 ? 0 : 1)}`, `${y - (new Date().getMonth() < 6 ? 1 : 0)}-07-01`, today()]];
-  mount($('#range', main), html`<div class="fbar">${presets.map(([k, l]) => html`<button type="button" class="btn btn-small" data-p="${k}">${l}</button>`)}
-    <input type="date" id="dari" aria-label="Dari"> <span class="muted">s.d.</span> <input type="date" id="sampai" aria-label="Sampai"> <button class="btn btn-small" id="go">Tampilkan</button></div>`);
-  const set = (d, s) => { $('#dari', main).value = d; $('#sampai', main).value = s; onChange(d, s); };
-  $all('[data-p]', main).forEach((b) => b.addEventListener('click', () => { const p = presets.find((x) => x[0] === b.dataset.p); set(p[2], p[3]); }));
-  $('#go', main).addEventListener('click', () => onChange($('#dari', main).value, $('#sampai', main).value));
-  set(presets[0][2], presets[0][3]);
-}
-const bars = (rows, total) => html`${rows.map((r) => html`<div class="hbar"><span title="${r.label}">${r.label}</span><div><i class="c-blue" data-w="${total ? Math.round((r.jumlah / total) * 100) : 0}"></i></div><b>${angka(r.jumlah)}</b></div>`)}`;
-const kop = (title, dari, sampai) => { const s = store.getSchool() || {}; return html`<div class="kop"><b>${(s.namaSekolah || '').toUpperCase()}</b><br>${s.namaPerpustakaan || 'Perpustakaan'}</div><h2 class="center">${title}</h2><p class="center">Periode ${tanggal(dari)} s.d. ${tanggal(sampai)}</p>`; };
-const ttd = () => { const s = store.getSchool() || {}; return html`<div class="sign">${s.kabupatenKota || ''}, ${tanggal(new Date().toISOString())}<br>Kepala Perpustakaan,<br><br><br><br><b>${s.kepalaPerpustakaan || '................................'}</b></div>`; };
-const tbl = (head, rows) => html`<table class="doc-table"><thead><tr>${head.map((h) => html`<th>${h}</th>`)}</tr></thead><tbody>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</tbody></table>`;
+// Bantuan laporan (periode, batang, tabel, dokumen cetak) ada di doc.js.
 
 // =============================================================== Laporan inventaris
 export function renderReportInventory(main) {
   document.title = `Laporan Inventaris — ${CONFIG.APP_NAME}`;
   mount(main, html`<div class="page">
     ${pageHead({ crumb: 'Pusat Laporan', title: 'Laporan Inventaris', subtitle: 'Posisi koleksi saat ini, komposisi per jenis koleksi, dan mutasi (masuk, rusak, hilang, dihapus) dalam periode.',
-      actions: html`<button class="btn" id="csv">Unduh Excel</button><button class="btn btn-primary" id="print">Cetak</button>` })}
+      actions: docButtons() })}
     <div id="range"></div><div id="out" class="stack"><div class="boot">Memuat…</div></div></div>`);
   let d = null;
   rangeBar(main, async (dari, sampai) => {
@@ -150,14 +135,13 @@ export function renderReportInventory(main) {
       ...sec('Status', d.perStatus), ...sec('Kondisi', d.perKondisi), ...sec('Kategori', d.perKategori), ...sec('Tahun terbit', d.perTahunTerbit),
       ['Mutasi'], ['Masuk', d.mutasi.masuk], ['Nilai masuk', d.mutasi.nilaiMasuk], ['Rusak', d.mutasi.rusak], ['Hilang', d.mutasi.hilang], ['Dihapus', d.mutasi.dihapus]]);
   });
-  $('#print', main).addEventListener('click', () => {
-    if (!d) return;
-    printReceipt(html`<div class="doc letter">${kop('LAPORAN INVENTARIS PERPUSTAKAAN', d.dari, d.sampai)}
+  bindDocButtons(main, async () => {
+    if (!d) return null;
+    return { jenis: 'inventaris', judul: 'Laporan Inventaris Perpustakaan', dari: d.dari, sampai: d.sampai, content: await docPage({ title: 'LAPORAN INVENTARIS PERPUSTAKAAN', periode: periodeText(d.dari, d.sampai), sumber: 'data buku, eksemplar, dan riwayat kondisi pada aplikasi', body: html`
       <p>Jumlah koleksi: <b>${angka(d.ringkasan.judul)}</b> judul, <b>${angka(d.ringkasan.eksemplar)}</b> eksemplar (nilai perolehan tercatat ${rupiah(d.ringkasan.nilaiPerolehan)}).</p>
       <h3>A. Komposisi koleksi</h3>${tbl(['Jenis koleksi', 'Judul', 'Eksemplar'], d.komposisi.map((k) => [k.label, angka(k.judul), angka(k.eksemplar)]))}
       <h3>B. Status & kondisi</h3>${tbl(['Status', 'Eksemplar'], d.perStatus.map((x) => [x.label, angka(x.jumlah)]))}${tbl(['Kondisi', 'Eksemplar'], d.perKondisi.map((x) => [x.label, angka(x.jumlah)]))}
-      <h3>C. Mutasi periode</h3>${tbl(['Uraian', 'Jumlah'], [['Eksemplar masuk', angka(d.mutasi.masuk)], ['Menjadi rusak', d.mutasi.rusak], ['Menjadi hilang', d.mutasi.hilang], ['Dihapus dari koleksi', d.mutasi.dihapus]])}
-      ${ttd()}</div>`);
+      <h3>C. Mutasi periode</h3>${tbl(['Uraian', 'Jumlah'], [['Eksemplar masuk', angka(d.mutasi.masuk)], ['Menjadi rusak', d.mutasi.rusak], ['Menjadi hilang', d.mutasi.hilang], ['Dihapus dari koleksi', d.mutasi.dihapus]])}` }) };
   });
 }
 
@@ -166,7 +150,7 @@ export function renderReportService(main) {
   document.title = `Laporan Pelayanan — ${CONFIG.APP_NAME}`;
   mount(main, html`<div class="page">
     ${pageHead({ crumb: 'Pusat Laporan', title: 'Laporan Pelayanan', subtitle: 'Peminjaman, pengembalian, ketepatan waktu, denda, kunjungan, serta buku dan peminjam terpopuler.',
-      actions: html`<button class="btn" id="csv">Unduh Excel</button><button class="btn btn-primary" id="print">Cetak</button>` })}
+      actions: docButtons() })}
     <div id="range"></div><div id="out" class="stack"><div class="boot">Memuat…</div></div></div>`);
   let d = null;
   rangeBar(main, async (dari, sampai) => {
@@ -206,15 +190,14 @@ export function renderReportService(main) {
       ['Denda total', d.denda.total], ['Denda lunas', d.denda.lunas], ['Denda belum', d.denda.belum], ['Kunjungan anggota', d.kunjungan.total], ['Tamu', d.kunjungan.tamu], [],
       ...sec('Bulan', d.pinjamPerBulan), ...sec('Buku terpopuler', d.bukuTerpopuler), ...sec('Peminjam teraktif', d.peminjamTeraktif), ...sec('Kelas', d.pinjamPerKelas), ...sec('Jenis koleksi', d.pinjamPerJenis)]);
   });
-  $('#print', main).addEventListener('click', () => {
-    if (!d) return;
+  bindDocButtons(main, async () => {
+    if (!d) return null;
     const c = d.sirkulasi;
-    printReceipt(html`<div class="doc letter">${kop('LAPORAN PELAYANAN PERPUSTAKAAN', d.dari, d.sampai)}
+    return { jenis: 'pelayanan', judul: 'Laporan Pelayanan Perpustakaan', dari: d.dari, sampai: d.sampai, content: await docPage({ title: 'LAPORAN PELAYANAN PERPUSTAKAAN', periode: periodeText(d.dari, d.sampai), sumber: 'transaksi peminjaman, pengembalian, dan kunjungan pada aplikasi', body: html`
       <h3>A. Sirkulasi</h3>${tbl(['Uraian', 'Jumlah'], [['Transaksi peminjaman', angka(c.transaksi)], ['Eksemplar dipinjam', angka(c.eksemplarDipinjam)], ['Peminjam berbeda', angka(c.peminjamBerbeda)],
         ['Dikembalikan', angka(c.dikembalikan)], ['Terlambat', angka(c.terlambat)], ['Ketepatan waktu', `${c.persenTepatWaktu}%`], ['Denda (lunas / belum)', `${rupiah(d.denda.lunas)} / ${rupiah(d.denda.belum)}`]])}
       <h3>B. Kunjungan</h3>${tbl(['Uraian', 'Jumlah'], [['Kunjungan anggota', angka(d.kunjungan.total)], ['Pengunjung berbeda', angka(d.kunjungan.pengunjungUnik)], ['Tamu', angka(d.kunjungan.tamu)], ['Rata-rata per hari layanan', d.kunjungan.rataPerHari]])}
       <h3>C. Buku terpopuler</h3>${tbl(['No', 'Judul', 'Dipinjam'], d.bukuTerpopuler.map((r, i) => [i + 1, r.label, r.jumlah]))}
-      <h3>D. Peminjam teraktif</h3>${tbl(['No', 'Nama', 'Dipinjam'], d.peminjamTeraktif.map((r, i) => [i + 1, r.label, r.jumlah]))}
-      ${ttd()}</div>`);
+      <h3>D. Peminjam teraktif</h3>${tbl(['No', 'Nama', 'Dipinjam'], d.peminjamTeraktif.map((r, i) => [i + 1, r.label, r.jumlah]))}` }) };
   });
 }

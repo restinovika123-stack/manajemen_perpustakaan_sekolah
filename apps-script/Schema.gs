@@ -293,6 +293,19 @@ var DEFAULT_SETTINGS = {
   lamaPerpanjanganHari: '7',
   perpanjangSaatTerlambat: 'false',
   hariTutup: '0',                // 0 = Minggu; mis. "0,6" untuk Sabtu–Minggu
+  // Tahap 3: administrasi
+  jenisKegiatan: 'Membaca bersama,Kunjungan kelas,Pojok baca kelas,Lomba literasi,Bedah buku,Pameran buku,Mendongeng,Lainnya',
+  // Tahap 4: pengaturan cetak (PRD 6.6)
+  cetakKertas: 'A4',
+  cetakBarisKop: '',
+  cetakKotaTtd: '',
+  cetakTtdKiri: 'kepala_sekolah',
+  cetakTtdKanan: 'kepala_perpustakaan',
+  cetakNomorDokumen: 'false',
+  cetakFormatNomor: '{no}/PERPUS/{romawi}/{tahun}',
+  cetakCatatanKaki: 'Dokumen ini merupakan rekap dari aplikasi Pustaka Sekolah dan bukan pengganti dokumen sumber resmi (faktur, kuitansi, berita acara, atau dokumen pengadaan).',
+  peringkatTampil: 'penuh',      // penuh | inisial | sembunyi (PRD 5.39)
+  backupTerakhir: '',
   // Lain-lain
   tahunPelajaranAktif: '',
   schemaVersion: '',      // diisi saat setup

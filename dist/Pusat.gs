@@ -453,6 +453,11 @@ function Table_(name) {
         var cell = sheet.getRange(rowNumber, table.col(field));
         cell.setValue(toCell_(table.typeOf(field), patch[field]));
       });
+    },
+
+    /** Kosongkan satu baris (dianggap terhapus; nomor baris lain tidak bergeser). */
+    clear: function (rowNumber) {
+      sheet.getRange(rowNumber, 1, 1, headers.length).clearContent();
     }
   };
 

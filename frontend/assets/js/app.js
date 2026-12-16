@@ -20,6 +20,8 @@ import { renderVisits, renderVisitRecap, renderGuests } from './pages/services.j
 import { renderSerials, renderReportInventory, renderReportService } from './pages/reports.js';
 import { renderOpname, renderConditions, renderLosses, renderDeletions } from './pages/inventory.js';
 import { renderProposals, renderProcurements, renderReceipts } from './pages/procurement.js';
+import { renderPrograms, renderActivities, renderDocumentation, renderEvaluations, renderRankings, renderFacilities, renderStaff, renderTrainings, renderJournal, renderPartnerships, renderInstitutionDocs } from './pages/admin.js';
+import { renderAccreditation, renderStandards, renderReportActivities, renderReportManagement, renderReportPeriodic, renderIplm, renderArchive, renderPrintSettings, renderBackup } from './pages/tahap4.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
 const app = document.getElementById('app');
@@ -76,6 +78,28 @@ const SHELL_ROUTES = {
   '/modul/berseri': renderSerials,
   '/modul/laporan-inventaris': renderReportInventory,
   '/modul/laporan-pelayanan': renderReportService,
+  // Tahap 3
+  '/modul/program-kerja': renderPrograms,
+  '/modul/kegiatan': renderActivities,
+  '/modul/dokumentasi': renderDocumentation,
+  '/modul/evaluasi': renderEvaluations,
+  '/modul/peringkat': renderRankings,
+  '/modul/sarpras': renderFacilities,
+  '/modul/tenaga': renderStaff,
+  '/modul/pelatihan': renderTrainings,
+  '/modul/jurnal-harian': renderJournal,
+  '/modul/kerja-sama': renderPartnerships,
+  '/modul/dokumen-lembaga': renderInstitutionDocs,
+  // Tahap 4
+  '/modul/bukti-akreditasi': renderAccreditation,
+  '/modul/cek-standar': renderStandards,
+  '/modul/laporan-kegiatan': renderReportActivities,
+  '/modul/laporan-pengelolaan': renderReportManagement,
+  '/modul/laporan-bulanan': renderReportPeriodic,
+  '/modul/ekspor-pendataan': renderIplm,
+  '/modul/arsip-laporan': renderArchive,
+  '/modul/cetak': renderPrintSettings,
+  '/modul/backup': renderBackup,
 };
 
 // Rute berparameter: [awalan, handler, menu yang disorot]

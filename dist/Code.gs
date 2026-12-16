@@ -28,7 +28,7 @@ var APP = {
   VERSION: '0.2.0',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
-  SCHEMA_VERSION: 4,
+  SCHEMA_VERSION: 5,
 
   TIMEZONE: 'Asia/Jakarta',
 
@@ -66,6 +66,586 @@ var STATUS_AKUN = {
   AKTIF: 'aktif',
   NONAKTIF: 'nonaktif'
 };
+
+// ============================================================
+// apps-script/Admin.gs
+// ============================================================
+
+/**
+ * Tahap 3 — administrasi perpustakaan (PRD 5.15–5.20, 5.33, 5.34, 5.35, 5.38).
+ *
+ * Sebagian besar modul berupa data catatan dengan pola sama (daftar, tambah, ubah, hapus, lampiran
+ * berkas opsional). Pola itu ditulis sekali di sini; tiap modul cukup mendeskripsikan tabel, field,
+ * dan kolom turunan untuk tampilan. Rute dibuat otomatis: <nama>.list | create | update | delete.
+ */
+
+var JENIS_DOKUMEN_LEMBAGA = ['SK pendirian perpustakaan', 'SK kepala/tenaga perpustakaan', 'Struktur organisasi', 'Visi dan misi',
+  'Tata tertib', 'Kebijakan pengembangan koleksi', 'Rencana anggaran perpustakaan', 'Lainnya'];
+var KATEGORI_JURNAL = ['pengolahan', 'layanan', 'pembinaan', 'administrasi', 'lainnya'];
+
+/** Rentang hari sebelum masa berlaku habis yang dianggap "segera habis". */
+var MASA_BERLAKU_PERINGATAN_HARI = 60;
+
+function daysBetween_(a, b) { return Math.round((parseDate_(b) - parseDate_(a)) / 864e5); }
+
+function namesById_(table, idField, nameField) {
+  var out = {};
+  Table_(table).all().forEach(function (r) { out[r[idField]] = r[nameField]; });
+  return out;
+}
+
+function countByField_(table, field, where) {
+  var out = {};
+  Table_(table).all().forEach(function (r) { if (!where || where(r)) out[r[field]] = (out[r[field]] || 0) + 1; });
+  return out;
+}
+
+function checkRange_(a, b, label) {
+  if (a && b && b < a) throw AppError_(ERR.VALIDATION, (label || 'Tanggal selesai') + ' tidak boleh sebelum tanggal mulai.', { field: 'periodeSelesai' });
+}
+
+function adminResources_() {
+  var today = todayLocal_();
+  return {
+    // ------------------------------------------------------------- 5.15 Program kerja
+    programs: {
+      table: 'PROGRAM_KERJA', id: 'programId', prefix: 'PRG', label: 'Program kerja',
+      spec: {
+        nama: { label: 'Nama program', req: true, max: 150 },
+        tujuan: { label: 'Tujuan', max: 500 },
+        sasaran: { label: 'Sasaran', max: 300 },
+        jenisPeriode: { label: 'Jangka', oneOf: ['jangka_pendek', 'jangka_panjang'] },
+        periodeMulai: { label: 'Mulai', type: 'date', req: true },
+        periodeSelesai: { label: 'Selesai', type: 'date', req: true },
+        penanggungJawab: { label: 'Penanggung jawab', max: 100 },
+        indikator: { label: 'Indikator keberhasilan', max: 500 },
+        target: { label: 'Target', max: 300 },
+        rencanaWaktu: { label: 'Rencana waktu', max: 200 },
+        anggaran: { label: 'Anggaran', type: 'number', min: 0 },
+        status: { label: 'Status', oneOf: ['rencana', 'berjalan', 'selesai', 'batal'] }
+      },
+      defaults: { status: 'rencana', jenisPeriode: 'jangka_pendek' },
+      validate: function (d) { checkRange_(d.periodeMulai, d.periodeSelesai); },
+      search: ['nama', 'penanggungJawab', 'tujuan'], filters: ['status', 'jenisPeriode'],
+      sort: function (a, b) { return String(b.periodeMulai).localeCompare(String(a.periodeMulai)); },
+      where: function (r, p) { return !p.tahun || String(r.periodeMulai).slice(0, 4) <= p.tahun && String(r.periodeSelesai).slice(0, 4) >= p.tahun; },
+      prepare: function () {
+        return { keg: countByField_('KEGIATAN', 'programId'), done: countByField_('KEGIATAN', 'programId', function (k) { return k.status === 'terlaksana'; }) };
+      },
+      map: function (o, pre) { o.jumlahKegiatan = pre.keg[o.programId] || 0; o.kegiatanTerlaksana = pre.done[o.programId] || 0; return o; }
+    },
+
+    // ------------------------------------------------------------- 5.16 Kegiatan literasi
+    activities: {
+      table: 'KEGIATAN', id: 'kegiatanId', prefix: 'KGT', label: 'Kegiatan',
+      spec: {
+        programId: { label: 'Program', max: 40 },
+        nama: { label: 'Nama kegiatan', req: true, max: 150 },
+        jenis: { label: 'Jenis kegiatan', req: true, max: 60 },
+        tanggal: { label: 'Tanggal', type: 'date', req: true },
+        lokasi: { label: 'Lokasi', max: 100 },
+        sasaran: { label: 'Sasaran/peserta', max: 200 },
+        jumlahPeserta: { label: 'Jumlah peserta', type: 'number', int: true, min: 0 },
+        deskripsi: { label: 'Deskripsi', max: 1000 },
+        hasil: { label: 'Hasil kegiatan', max: 1000 },
+        kendala: { label: 'Kendala', max: 500 },
+        tindakLanjut: { label: 'Tindak lanjut', max: 500 },
+        status: { label: 'Status', oneOf: ['rencana', 'terlaksana', 'batal'] }
+      },
+      defaults: { status: 'rencana' },
+      validate: function (d) { if (d.programId) getById_(Table_('PROGRAM_KERJA'), 'programId', d.programId, 'Program kerja'); },
+      search: ['nama', 'lokasi', 'jenis', 'sasaran'], filters: ['status', 'jenis', 'programId'],
+      sort: function (a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); },
+      where: function (r, p) { return (!p.dari || r.tanggal >= p.dari) && (!p.sampai || r.tanggal <= p.sampai); },
+      prepare: function () {
+        return { prog: namesById_('PROGRAM_KERJA', 'programId', 'nama'), doc: countByField_('DOKUMENTASI', 'refId', function (d) { return d.refTipe === 'kegiatan'; }) };
+      },
+      map: function (o, pre) { o.programNama = pre.prog[o.programId] || ''; o.jumlahDokumentasi = pre.doc[o.kegiatanId] || 0; return o; },
+      onDelete: function (row) {
+        var t = Table_('DOKUMENTASI');
+        t.all().filter(function (d) { return d.refTipe === 'kegiatan' && d.refId === row.kegiatanId; })
+          .forEach(function (d) { trashOwnFile_(d.driveFileId); t.clear(d._row); });
+      }
+    },
+
+    // ------------------------------------------------------------- 5.17 Evaluasi
+    evaluations: {
+      table: 'EVALUASI', id: 'evaluasiId', prefix: 'EVL', label: 'Evaluasi',
+      spec: {
+        periode: { label: 'Periode evaluasi', req: true, max: 60 },
+        programId: { label: 'Program', max: 40 },
+        indikator: { label: 'Indikator yang dievaluasi', req: true, max: 300 },
+        target: { label: 'Target', max: 200 },
+        realisasi: { label: 'Realisasi', max: 200 },
+        capaian: { label: 'Capaian', max: 100 },
+        kendala: { label: 'Kendala', max: 500 },
+        rekomendasi: { label: 'Rekomendasi', max: 500 },
+        tindakLanjut: { label: 'Tindak lanjut', max: 500 },
+        penanggungJawab: { label: 'Penanggung jawab', max: 100 },
+        tenggat: { label: 'Tenggat tindak lanjut', type: 'date' },
+        status: { label: 'Status tindak lanjut', oneOf: ['belum', 'proses', 'selesai'] }
+      },
+      defaults: { status: 'belum' },
+      validate: function (d) { if (d.programId) getById_(Table_('PROGRAM_KERJA'), 'programId', d.programId, 'Program kerja'); },
+      search: ['periode', 'indikator', 'penanggungJawab', 'tindakLanjut'], filters: ['status', 'programId', 'periode'],
+      sort: function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); },
+      prepare: function () { return { prog: namesById_('PROGRAM_KERJA', 'programId', 'nama') }; },
+      map: function (o, pre) {
+        o.programNama = pre.prog[o.programId] || '';
+        o.terlambat = !!(o.tenggat && o.tenggat < today && o.status !== 'selesai');
+        return o;
+      }
+    },
+
+    // ------------------------------------------------------------- 5.18 Sarana-prasarana
+    facilities: {
+      table: 'SARPRAS', id: 'sarprasId', prefix: 'SPR', label: 'Sarana-prasarana', fileField: 'fotoFileId', folder: 'Sarana-Prasarana',
+      spec: {
+        nama: { label: 'Nama fasilitas', req: true, max: 150 },
+        kategori: { label: 'Kategori', req: true, max: 60 },
+        jumlah: { label: 'Jumlah', type: 'number', int: true, min: 0, req: true },
+        kondisi: { label: 'Kondisi', oneOf: ['baik', 'rusak_ringan', 'rusak_berat'] },
+        lokasi: { label: 'Lokasi', max: 100 },
+        tahunPerolehan: { label: 'Tahun perolehan', type: 'number', int: true, min: 1950, maxNum: 2100 },
+        catatan: { label: 'Catatan', max: 300 },
+        status: { label: 'Status', oneOf: ['aktif', 'tidak_aktif'] }
+      },
+      defaults: { status: 'aktif', kondisi: 'baik' },
+      search: ['nama', 'kategori', 'lokasi'], filters: ['kategori', 'kondisi', 'status'],
+      sort: function (a, b) { return byText_('kategori')(a, b) || byText_('nama')(a, b); }
+    },
+
+    // ------------------------------------------------------------- 5.19 Tenaga perpustakaan
+    staff: {
+      table: 'TENAGA', id: 'tenagaId', prefix: 'TNG', label: 'Petugas',
+      spec: {
+        nama: { label: 'Nama', req: true, max: 100 },
+        jabatan: { label: 'Jabatan/tugas', req: true, max: 100 },
+        statusPenugasan: { label: 'Status penugasan', max: 60 },
+        kualifikasi: { label: 'Kualifikasi pendidikan', max: 150 },
+        userId: { label: 'Akun aplikasi', max: 40 },
+        status: { label: 'Status', oneOf: ['aktif', 'nonaktif'] }
+      },
+      defaults: { status: 'aktif' },
+      search: ['nama', 'jabatan', 'kualifikasi'], filters: ['status'],
+      sort: byText_('nama'),
+      prepare: function () { return { pel: countByField_('PELATIHAN', 'tenagaId') }; },
+      map: function (o, pre) { o.jumlahPelatihan = pre.pel[o.tenagaId] || 0; return o; },
+      onDelete: function (row) {
+        if (Table_('PELATIHAN').all().some(function (p) { return p.tenagaId === row.tenagaId; })) {
+          throw AppError_(ERR.CONFLICT, 'Petugas ini punya riwayat pelatihan. Ubah statusnya menjadi nonaktif saja.');
+        }
+      }
+    },
+
+    trainings: {
+      table: 'PELATIHAN', id: 'pelatihanId', prefix: 'PLT', label: 'Pelatihan', fileField: 'sertifikatFileId', folder: 'Sertifikat Pelatihan',
+      spec: {
+        tenagaId: { label: 'Petugas', req: true, max: 40 },
+        namaPelatihan: { label: 'Nama pelatihan', req: true, max: 200 },
+        tanggal: { label: 'Tanggal', type: 'date', req: true },
+        penyelenggara: { label: 'Penyelenggara', max: 150 },
+        catatan: { label: 'Catatan (jumlah JP, tingkat, dll.)', max: 300 }
+      },
+      validate: function (d) { if (d.tenagaId) getById_(Table_('TENAGA'), 'tenagaId', d.tenagaId, 'Petugas'); },
+      search: ['namaPelatihan', 'penyelenggara'], filters: ['tenagaId'],
+      sort: function (a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)); },
+      prepare: function () { return { nama: namesById_('TENAGA', 'tenagaId', 'nama') }; },
+      map: function (o, pre) { o.namaTenaga = pre.nama[o.tenagaId] || '(dihapus)'; return o; }
+    },
+
+    // ------------------------------------------------------------- 5.20 Kerja sama
+    partnerships: {
+      table: 'KERJA_SAMA', id: 'kerjaSamaId', prefix: 'KS', label: 'Kerja sama', fileField: 'dokumenFileId', folder: 'Kerja Sama',
+      spec: {
+        mitra: { label: 'Nama mitra', req: true, max: 150 },
+        bentuk: { label: 'Bentuk kerja sama', req: true, max: 100 },
+        tujuan: { label: 'Tujuan', max: 300 },
+        periodeMulai: { label: 'Mulai', type: 'date' },
+        periodeSelesai: { label: 'Selesai', type: 'date' },
+        hasil: { label: 'Hasil kerja sama', max: 500 },
+        status: { label: 'Status', oneOf: ['rencana', 'aktif', 'selesai'] }
+      },
+      defaults: { status: 'aktif' },
+      validate: function (d) { checkRange_(d.periodeMulai, d.periodeSelesai); },
+      search: ['mitra', 'bentuk', 'tujuan'], filters: ['status'],
+      sort: function (a, b) { return String(b.periodeMulai).localeCompare(String(a.periodeMulai)); },
+      map: function (o) {
+        o.sisaHari = o.status === 'aktif' && o.periodeSelesai ? daysBetween_(today, o.periodeSelesai) : '';
+        return o;
+      }
+    },
+
+    // ------------------------------------------------------------- 5.33 Dokumen kelembagaan
+    institutionDocs: {
+      table: 'DOKUMEN_LEMBAGA', id: 'dokumenId', prefix: 'DOK', label: 'Dokumen', fileField: 'fileId', folder: 'Dokumen Kelembagaan',
+      spec: {
+        jenis: { label: 'Jenis dokumen', req: true, max: 60 },
+        judul: { label: 'Judul', req: true, max: 200 },
+        nomor: { label: 'Nomor', max: 100 },
+        tanggal: { label: 'Tanggal', type: 'date' },
+        berlakuSampai: { label: 'Berlaku sampai', type: 'date' },
+        keterangan: { label: 'Keterangan', max: 300 },
+        status: { label: 'Status', oneOf: ['aktif', 'tidak_berlaku'] }
+      },
+      defaults: { status: 'aktif' },
+      validate: function (d) { if (d.tanggal && d.berlakuSampai) checkRange_(d.tanggal, d.berlakuSampai, 'Masa berlaku'); },
+      search: ['judul', 'nomor', 'jenis'], filters: ['jenis', 'status'],
+      sort: function (a, b) { return byText_('jenis')(a, b) || String(b.tanggal).localeCompare(String(a.tanggal)); },
+      map: function (o) {
+        o.masaBerlaku = '';
+        if (o.status === 'aktif' && o.berlakuSampai) {
+          var sisa = daysBetween_(today, o.berlakuSampai);
+          o.sisaHari = sisa;
+          o.masaBerlaku = sisa < 0 ? 'kedaluwarsa' : sisa <= MASA_BERLAKU_PERINGATAN_HARI ? 'segera_habis' : 'berlaku';
+        }
+        return o;
+      }
+    },
+
+    // ------------------------------------------------------------- 5.38 Jurnal harian
+    journal: {
+      table: 'JURNAL_HARIAN', id: 'jurnalId', prefix: 'JRN', label: 'Entri jurnal', ownerField: 'userId',
+      spec: {
+        tanggal: { label: 'Tanggal', type: 'date', req: true },
+        kategori: { label: 'Kategori tugas', req: true, oneOf: KATEGORI_JURNAL },
+        uraian: { label: 'Uraian kegiatan', req: true, max: 500 },
+        volume: { label: 'Volume', type: 'number', min: 0 },
+        satuan: { label: 'Satuan', max: 30 },
+        otomatis: { label: 'Otomatis', type: 'bool' }
+      },
+      beforeCreate: function (d, ctx) { d.userId = ctx.user.userId; d.namaSnapshot = ctx.user.nama; },
+      search: ['uraian', 'namaSnapshot'], filters: ['kategori', 'userId'],
+      where: function (r, p) { return !p.bulan || String(r.tanggal).slice(0, 7) === p.bulan; },
+      sort: function (a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)) || String(b.createdAt).localeCompare(String(a.createdAt)); }
+    },
+
+    // ------------------------------------------------------------- 5.34 Akreditasi
+    accIndicators: {
+      table: 'INDIKATOR_AKREDITASI', id: 'indikatorId', prefix: 'IND', label: 'Indikator', deleteRole: ROLES.ADMIN,
+      spec: {
+        instrumen: { label: 'Instrumen', max: 60 },
+        komponen: { label: 'Komponen', req: true, max: 100 },
+        kode: { label: 'Kode', req: true, max: 20 },
+        uraian: { label: 'Uraian indikator', req: true, max: 500 },
+        buktiDisarankan: { label: 'Bukti yang disarankan', max: 500 },
+        urutan: { label: 'Urutan', type: 'number', int: true, min: 0 },
+        status: { label: 'Status', oneOf: ['aktif', 'nonaktif'] }
+      },
+      defaults: { status: 'aktif' },
+      search: ['kode', 'uraian', 'komponen'], filters: ['komponen', 'status'],
+      sort: function (a, b) { return (+a.urutan || 0) - (+b.urutan || 0) || byText_('kode')(a, b); },
+      onDelete: function (row) {
+        if (Table_('BUKTI_AKREDITASI').all().some(function (b) { return b.indikatorId === row.indikatorId; })) {
+          throw AppError_(ERR.CONFLICT, 'Indikator ini sudah punya bukti. Nonaktifkan saja bila tidak dipakai.');
+        }
+      }
+    },
+
+    accEvidence: {
+      table: 'BUKTI_AKREDITASI', id: 'buktiId', prefix: 'BKT', label: 'Bukti', fileField: 'fileId', folder: 'Bukti Akreditasi',
+      spec: {
+        indikatorId: { label: 'Indikator', req: true, max: 40 },
+        jenisBukti: { label: 'Jenis bukti', req: true, oneOf: ['laporan', 'file', 'foto', 'catatan'] },
+        referensi: { label: 'Referensi', max: 300 },
+        keterangan: { label: 'Keterangan', max: 500 },
+        status: { label: 'Status', oneOf: ['draf', 'siap'] }
+      },
+      defaults: { status: 'siap' },
+      validate: function (d) {
+        if (d.indikatorId) getById_(Table_('INDIKATOR_AKREDITASI'), 'indikatorId', d.indikatorId, 'Indikator');
+      },
+      search: ['referensi', 'keterangan'], filters: ['indikatorId', 'jenisBukti'],
+      sort: function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); }
+    },
+
+    // ------------------------------------------------------------- 5.35 Cek standar (konfigurasi indikator)
+    standards: {
+      table: 'STANDAR', id: 'standarId', prefix: 'STD', label: 'Indikator standar', deleteRole: ROLES.ADMIN,
+      spec: {
+        kode: { label: 'Kode', req: true, max: 30 },
+        uraian: { label: 'Uraian', req: true, max: 300 },
+        rumus: { label: 'Cara hitung', req: true, oneOf: Object.keys(STANDAR_RUMUS) },
+        ambang: { label: 'Nilai ambang (minimal)', type: 'number', min: 0 },
+        satuan: { label: 'Satuan', max: 30 },
+        sumberAturan: { label: 'Sumber aturan', max: 300 },
+        nilaiManual: { label: 'Nilai (isi manual)', max: 30 },
+        aktif: { label: 'Aktif', type: 'bool' }
+      },
+      defaults: { aktif: true },
+      search: ['kode', 'uraian', 'sumberAturan'], filters: [],
+      sort: byText_('kode')
+    }
+  };
+}
+
+// ============================================================ Handler generik
+
+function adminDef_(name) {
+  var d = adminResources_()[name];
+  if (!d) throw AppError_(ERR.INTERNAL, 'Modul tidak dikenal: ' + name);
+  return d;
+}
+
+function adminList_(name, payload, ctx) {
+  var d = adminDef_(name);
+  payload = payload || {};
+  var rows = Table_(d.table).all();
+  if (d.where) rows = rows.filter(function (r) { return d.where(r, payload, ctx); });
+  var pre = d.prepare ? d.prepare() : null;
+  return listQuery_(rows, payload, {
+    search: d.search, filters: d.filters, sort: d.sort,
+    map: function (r) { var o = stripRow_(r); if (d.fileField) o.adaBerkas = !!r[d.fileField]; return d.map ? d.map(o, pre) : o; }
+  });
+}
+
+function adminAttach_(d, data, payload, oldFileId) {
+  if (!d.fileField) return;
+  if (payload.berkas) {
+    data[d.fileField] = saveUpload_(payload.berkas, d.folder).fileId;
+    trashOwnFile_(oldFileId);
+  } else if (payload.hapusBerkas === true || payload.hapusBerkas === 'true') {
+    data[d.fileField] = '';
+    trashOwnFile_(oldFileId);
+  }
+}
+
+function adminCreate_(name, payload, ctx) {
+  var d = adminDef_(name);
+  var data = cleanFields_(payload, d.spec);
+  Object.keys(d.defaults || {}).forEach(function (k) { if (data[k] === '' || data[k] === undefined) data[k] = d.defaults[k]; });
+  if (d.validate) d.validate(data, null);
+  if (d.beforeCreate) d.beforeCreate(data, ctx);
+  adminAttach_(d, data, payload || {}, '');
+  data[d.id] = newId_(d.prefix);
+  var row = Table_(d.table).insert(Object.assign(data, auditNew_(ctx)));
+  logActivity_(ctx, name + '.create', d.table, row[d.id], d.label + ' ditambahkan');
+  return { item: stripRow_(row) };
+}
+
+function adminOwnRow_(d, row, ctx) {
+  if (d.ownerField && ctx.user.role !== ROLES.ADMIN && row[d.ownerField] !== ctx.user.userId) {
+    throw AppError_(ERR.FORBIDDEN, 'Hanya pemilik entri atau admin yang boleh mengubahnya.');
+  }
+}
+
+function adminUpdate_(name, payload, ctx) {
+  var d = adminDef_(name);
+  var t = Table_(d.table);
+  var row = getById_(t, d.id, payload && payload[d.id], d.label);
+  adminOwnRow_(d, row, ctx);
+  var patch = cleanFields_(payload, d.spec, true);
+  if (d.validate) d.validate(Object.assign({}, stripRow_(row), patch), row);
+  adminAttach_(d, patch, payload, d.fileField ? row[d.fileField] : '');
+  return { item: applyUpdate_(t, row, patch, ctx) };
+}
+
+function adminDelete_(name, payload, ctx) {
+  var d = adminDef_(name);
+  var t = Table_(d.table);
+  var row = getById_(t, d.id, payload && payload[d.id], d.label);
+  if (d.ownerField) adminOwnRow_(d, row, ctx);
+  else if (ctx.user.role !== ROLES.ADMIN) throw AppError_(ERR.FORBIDDEN, 'Menghapus data hanya dapat dilakukan admin.');
+  if (d.onDelete) d.onDelete(row);
+  if (d.fileField) trashOwnFile_(row[d.fileField]);
+  t.clear(row._row);
+  logActivity_(ctx, name + '.delete', d.table, row[d.id], d.label + ' dihapus');
+  return { ok: true };
+}
+
+/** Berkas lampiran satu baris (sertifikat, dokumen, foto sarpras, bukti). */
+function adminFile_(name, payload) {
+  var d = adminDef_(name);
+  var row = getById_(Table_(d.table), d.id, payload && payload[d.id], d.label);
+  if (!d.fileField || !row[d.fileField]) throw AppError_(ERR.NOT_FOUND, 'Data ini tidak memiliki berkas.');
+  return filesDownload_({ fileId: row[d.fileField] });
+}
+
+/** Rute untuk semua modul administrasi — digabungkan ke getRoutes_(). */
+function adminRoutes_() {
+  var out = {};
+  Object.keys(adminResources_()).forEach(function (name) {
+    out[name + '.list'] = { handler: function (p, c) { return adminList_(name, p, c); } };
+    out[name + '.create'] = { handler: function (p, c) { return adminCreate_(name, p, c); }, lock: true, idempotent: true };
+    out[name + '.update'] = { handler: function (p, c) { return adminUpdate_(name, p, c); }, lock: true, idempotent: true };
+    out[name + '.delete'] = { handler: function (p, c) { return adminDelete_(name, p, c); }, lock: true, idempotent: true };
+    out[name + '.file'] = { handler: function (p) { return adminFile_(name, p); } };
+  });
+  return out;
+}
+
+// ============================================================ Dokumentasi kegiatan (5.16)
+
+function docsList_(payload) {
+  payload = payload || {};
+  var keg = indexBy_(Table_('KEGIATAN').all(), 'kegiatanId');
+  var rows = Table_('DOKUMENTASI').all().filter(function (d) {
+    if (payload.refId && d.refId !== payload.refId) return false;
+    var k = keg[d.refId];
+    if (payload.dari && (!k || k.tanggal < payload.dari)) return false;
+    if (payload.sampai && (!k || k.tanggal > payload.sampai)) return false;
+    return true;
+  });
+  return listQuery_(rows, payload, {
+    search: ['namaFile', 'keterangan'], filters: ['refTipe'],
+    sort: function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); },
+    map: function (d) {
+      var o = stripRow_(d);
+      var k = keg[d.refId];
+      o.kegiatanNama = k ? k.nama : '(kegiatan dihapus)';
+      o.kegiatanTanggal = k ? k.tanggal : '';
+      o.foto = /^image\//.test(d.mimeType);
+      return o;
+    }
+  });
+}
+
+function docsUpload_(payload, ctx) {
+  var k = getById_(Table_('KEGIATAN'), 'kegiatanId', payload && payload.refId, 'Kegiatan');
+  var up = saveUpload_(payload.berkas, 'Dokumentasi Kegiatan');
+  var row = Table_('DOKUMENTASI').insert({
+    dokumentasiId: newId_('DOC'), refTipe: 'kegiatan', refId: k.kegiatanId, namaFile: up.namaFile, driveFileId: up.fileId,
+    mimeType: up.mimeType, ukuran: up.ukuran, keterangan: optionalString_(payload, 'keterangan', { label: 'Keterangan', max: 300 }),
+    createdAt: nowIso_(), createdBy: ctx.user.userId
+  });
+  return { item: stripRow_(row) };
+}
+
+function docsFile_(payload) {
+  var d = getById_(Table_('DOKUMENTASI'), 'dokumentasiId', payload && payload.dokumentasiId, 'Dokumentasi');
+  return filesDownload_({ fileId: d.driveFileId });
+}
+
+function docsDelete_(payload, ctx) {
+  var t = Table_('DOKUMENTASI');
+  var d = getById_(t, 'dokumentasiId', payload && payload.dokumentasiId, 'Dokumentasi');
+  if (ctx.user.role !== ROLES.ADMIN && d.createdBy !== ctx.user.userId) throw AppError_(ERR.FORBIDDEN, 'Hanya pengunggah atau admin yang boleh menghapus.');
+  trashOwnFile_(d.driveFileId);
+  t.clear(d._row);
+  return { ok: true };
+}
+
+// ============================================================ Jurnal harian: isian otomatis & rekap (5.38)
+
+function localDateOf_(iso) { return iso ? Utilities.formatDate(new Date(iso), APP.TIMEZONE, 'yyyy-MM-dd') : ''; }
+
+/** Usulan entri jurnal dari aktivitas aplikasi petugas pada tanggal tertentu (belum disimpan). */
+function journalSuggest_(payload, ctx) {
+  var tgl = optionalString_(payload, 'tanggal', { max: 10 }) || todayLocal_();
+  if (!DATE_RE.test(tgl)) throw AppError_(ERR.VALIDATION, 'Tanggal tidak valid.', { field: 'tanggal' });
+  var me = ctx.user.userId;
+  var mine = function (r) { return r.createdBy === me; };
+  var created = function (table) { return Table_(table).all().filter(function (r) { return mine(r) && localDateOf_(r.createdAt) === tgl; }); };
+  var pinjam = Table_('PEMINJAMAN').all().filter(function (h) { return mine(h) && h.tanggalPinjam === tgl && h.status !== 'batal'; });
+  var kembali = Table_('PENGEMBALIAN').all().filter(function (h) { return mine(h) && h.tanggalKembali === tgl; });
+  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return mine(k) && k.tanggal === tgl; });
+  var kegiatan = Table_('KEGIATAN').all().filter(function (k) { return k.tanggal === tgl && k.status === 'terlaksana'; });
+  var list = [
+    ['pengolahan', 'Mengolah/mengatalogkan judul buku baru', created('BUKU').length, 'judul'],
+    ['pengolahan', 'Menginput eksemplar dan nomor induk', created('EKSEMPLAR').length, 'eksemplar'],
+    ['pengolahan', 'Perawatan/perbaikan koleksi', created('PERAWATAN').length, 'tindakan'],
+    ['layanan', 'Melayani peminjaman buku', pinjam.reduce(function (s, h) { return s + (+h.jumlahBuku || 0); }, 0), 'buku'],
+    ['layanan', 'Melayani pengembalian buku', kembali.reduce(function (s, h) { return s + (+h.jumlahBuku || 0); }, 0), 'buku'],
+    ['layanan', 'Mencatat kunjungan perpustakaan', kunjungan.length, 'kunjungan'],
+    ['pembinaan', 'Melaksanakan kegiatan literasi: ' + kegiatan.map(function (k) { return k.nama; }).join(', '), kegiatan.length, 'kegiatan'],
+    ['administrasi', 'Mencatat usulan/pengadaan buku', created('USULAN_BUKU').length + created('PENGADAAN').length, 'dokumen']
+  ];
+  var sudah = {};
+  Table_('JURNAL_HARIAN').all().forEach(function (j) { if (j.userId === me && j.tanggal === tgl) sudah[j.uraian] = true; });
+  return {
+    tanggal: tgl,
+    items: list.filter(function (x) { return x[2] > 0; }).map(function (x) {
+      return { kategori: x[0], uraian: x[1], volume: x[2], satuan: x[3], sudahDicatat: !!sudah[x[1]] };
+    })
+  };
+}
+
+/** Rekap bulanan jurnal untuk laporan kinerja. */
+function journalRecap_(payload) {
+  var bulan = optionalString_(payload, 'bulan', { max: 7 }) || todayLocal_().slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw AppError_(ERR.VALIDATION, 'Bulan harus berformat YYYY-MM.', { field: 'bulan' });
+  var rows = Table_('JURNAL_HARIAN').all().filter(function (j) {
+    return String(j.tanggal).slice(0, 7) === bulan && (!payload.userId || j.userId === payload.userId);
+  });
+  var byUser = {};
+  rows.forEach(function (j) {
+    var u = byUser[j.userId] || (byUser[j.userId] = { userId: j.userId, nama: j.namaSnapshot, hari: {}, entri: 0, perKategori: {} });
+    u.entri++;
+    u.hari[j.tanggal] = true;
+    var k = u.perKategori[j.kategori] || (u.perKategori[j.kategori] = { kategori: j.kategori, entri: 0, volume: {} });
+    k.entri++;
+    if (+j.volume) k.volume[j.satuan || ''] = (k.volume[j.satuan || ''] || 0) + (+j.volume);
+  });
+  return {
+    bulan: bulan,
+    petugas: Object.keys(byUser).map(function (id) {
+      var u = byUser[id];
+      return { userId: u.userId, nama: u.nama, entri: u.entri, hariTercatat: Object.keys(u.hari).length,
+        perKategori: KATEGORI_JURNAL.filter(function (k) { return u.perKategori[k]; }).map(function (k) { return u.perKategori[k]; }) };
+    }),
+    entri: rows.sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); }).map(stripRow_)
+  };
+}
+
+// ============================================================ Peringkat pembaca & kelas (5.39)
+
+/**
+ * basis: pinjam (buku dipinjam) | kunjungan; kelompok: anggota | kelas; jenis: siswa | guru | '' (semua)
+ * tampil: penuh | inisial — inisial menyamarkan nama (kebijakan privasi sekolah).
+ */
+function rankingsGet_(payload) {
+  payload = payload || {};
+  var r = reportRange_(payload);
+  var basis = payload.basis === 'kunjungan' ? 'kunjungan' : 'pinjam';
+  var kelompok = payload.kelompok === 'kelas' ? 'kelas' : 'anggota';
+  var jenis = payload.jenis || 'siswa';
+  var limit = Math.min(Math.max(parseInt(payload.limit, 10) || 10, 3), 100);
+  var members = indexBy_(Table_('ANGGOTA').all(), 'anggotaId');
+  var events = [];
+  if (basis === 'pinjam') {
+    var heads = indexBy_(Table_('PEMINJAMAN').all().filter(function (h) { return h.status !== 'batal' && h.jenisPinjam !== 'paket' && r.has(h.tanggalPinjam); }), 'pinjamId');
+    Table_('DETAIL_PINJAM').all().forEach(function (d) {
+      var h = heads[d.pinjamId];
+      if (h) events.push({ anggotaId: h.anggotaId, nama: h.anggotaNamaSnapshot, kelas: h.kelasSnapshot, jenis: h.jenisAnggotaSnapshot });
+    });
+  } else {
+    Table_('KUNJUNGAN').all().forEach(function (k) {
+      if (k.anggotaId && r.has(k.tanggal)) events.push({ anggotaId: k.anggotaId, nama: k.namaSnapshot, kelas: k.kelasSnapshot, jenis: k.jenisAnggotaSnapshot });
+    });
+  }
+  events = events.filter(function (e) {
+    var m = members[e.anggotaId];
+    var j = (m && m.jenisAnggota) || e.jenis;
+    return !jenis || j === jenis;
+  });
+  var agg = {};
+  events.forEach(function (e) {
+    var m = members[e.anggotaId] || {};
+    var key = kelompok === 'kelas' ? (m.kelasSnapshot || e.kelas || '') : e.anggotaId;
+    if (!key) return;
+    var a = agg[key] || (agg[key] = { key: key, nama: kelompok === 'kelas' ? key : (m.nama || e.nama), kelas: m.kelasSnapshot || e.kelas || '', nomorInduk: m.nomorInduk || '', jumlah: 0, anggota: {} });
+    a.jumlah++;
+    a.anggota[e.anggotaId] = true;
+  });
+  var rows = Object.keys(agg).map(function (k) { return agg[k]; });
+  if (kelompok === 'kelas') {
+    var size = {};
+    Table_('ANGGOTA').all().forEach(function (m) { if (m.status === 'aktif' && m.jenisAnggota === 'siswa' && m.kelasSnapshot) size[m.kelasSnapshot] = (size[m.kelasSnapshot] || 0) + 1; });
+    rows.forEach(function (a) { a.jumlahSiswa = size[a.key] || 0; a.rataPerSiswa = a.jumlahSiswa ? Math.round(a.jumlah / a.jumlahSiswa * 10) / 10 : 0; a.anggotaAktif = Object.keys(a.anggota).length; });
+  }
+  rows.sort(function (a, b) { return b.jumlah - a.jumlah || String(a.nama).localeCompare(String(b.nama)); });
+  var rank = 0, prev = null;
+  rows = rows.slice(0, limit).map(function (a, i) {
+    if (a.jumlah !== prev) { rank = i + 1; prev = a.jumlah; }
+    var o = { peringkat: rank, nama: a.nama, kelas: a.kelas, jumlah: a.jumlah };
+    if (kelompok === 'kelas') { o.jumlahSiswa = a.jumlahSiswa; o.rataPerSiswa = a.rataPerSiswa; o.anggotaAktif = a.anggotaAktif; }
+    if (kelompok === 'anggota' && payload.tampil === 'inisial') {
+      o.nama = String(a.nama).split(/\s+/).filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase() + '.'; }).join(' ');
+    }
+    return o;
+  });
+  return { dari: r.dari, sampai: r.sampai, basis: basis, kelompok: kelompok, jenis: jenis, items: rows };
+}
 
 // ============================================================
 // apps-script/Auth.gs
@@ -347,6 +927,154 @@ function cleanupSessions() {
       sessions.sheet.deleteRow(s._row);
     });
   });
+}
+
+// ============================================================
+// apps-script/Backup.gs
+// ============================================================
+
+/**
+ * Backup dan pemulihan (PRD 11).
+ * - Backup = salinan utuh spreadsheet sekolah di folder Drive privat "Backup".
+ * - Setiap backup langsung diuji: salinan dibuka dan setiap sheet data dicocokkan jumlah barisnya.
+ * - Pemulihan hanya oleh admin, wajib ketik konfirmasi, dan selalu didahului backup otomatis kondisi sekarang.
+ * - Akun petugas, sesi login, log aktivitas, dan riwayat backup TIDAK ikut dipulihkan (agar admin tidak terkunci
+ *   dan jejak audit tetap utuh).
+ */
+
+var BACKUP_SKIP_RESTORE = { USERS: 1, SESSIONS: 1, LOG_AKTIVITAS: 1, BACKUP_LOG: 1 };
+var BACKUP_TRIGGER_FN = 'backupTerjadwal';
+
+function dataSheetNames_() {
+  return Object.keys(getSchema_());
+}
+
+function sheetRowCount_(sheet) {
+  return Math.max(sheet.getLastRow() - 1, 0);
+}
+
+/** Buat backup dan uji keterbacaannya. sumber: manual | otomatis | sebelum_pemulihan */
+function backupCore_(sumber, ctx) {
+  var ss = getSpreadsheet_();
+  var t = Table_('BACKUP_LOG');
+  var name = 'Backup ' + ss.getName() + ' — ' + Utilities.formatDate(new Date(), APP.TIMEZONE, 'yyyy-MM-dd HH:mm');
+  var row = { backupId: newId_('BKP'), waktu: nowIso_(), fileId: '', status: 'gagal', keterangan: '', createdBy: ctx && ctx.user ? ctx.user.userId : 'sistem' };
+  try {
+    var copy = DriveApp.getFileById(ss.getId()).makeCopy(name, filesFolder_('Backup'));
+    row.fileId = copy.getId();
+    var v = backupVerifyFile_(copy.getId());
+    row.status = v.ok ? 'berhasil' : 'gagal';
+    row.keterangan = sumber + ' · ' + v.ringkas;
+  } catch (e) {
+    row.keterangan = sumber + ' · ' + String(e && e.message || e).slice(0, 250);
+  }
+  var saved = t.insert(row);
+  if (row.status === 'berhasil') writeSettings_({ backupTerakhir: row.waktu });
+  logActivity_(ctx, 'backup.create', 'BACKUP_LOG', row.backupId, 'Backup ' + row.status + ' (' + sumber + ')');
+  return stripRow_(saved);
+}
+
+/** Uji pulih: buka salinan, pastikan semua sheet data ada dan jumlah barisnya terbaca. */
+function backupVerifyFile_(fileId) {
+  var copy = SpreadsheetApp.openById(fileId);
+  var hilang = [];
+  var total = 0;
+  dataSheetNames_().forEach(function (n) {
+    var sh = copy.getSheetByName(n);
+    if (!sh) { hilang.push(n); return; }
+    total += sheetRowCount_(sh);
+  });
+  var ok = hilang.length === 0;
+  return { ok: ok, sheetHilang: hilang, totalBaris: total,
+    ringkas: ok ? 'terverifikasi ' + dataSheetNames_().length + ' sheet, ' + total + ' baris' : 'sheet tidak ada: ' + hilang.join(', ') };
+}
+
+function backupCreate_(payload, ctx) {
+  return { item: backupCore_('manual', ctx) };
+}
+
+function backupList_(payload) {
+  var users = namesById_('USERS', 'userId', 'nama');
+  var rows = Table_('BACKUP_LOG').all();
+  var res = listQuery_(rows, payload, {
+    search: ['keterangan'], filters: ['status'],
+    sort: function (a, b) { return String(b.waktu).localeCompare(String(a.waktu)); },
+    map: function (b) { var o = stripRow_(b); o.pembuat = users[b.createdBy] || (b.createdBy === 'sistem' ? 'Terjadwal' : ''); return o; }
+  });
+  res.terjadwal = ScriptApp.getProjectTriggers().some(function (tr) { return tr.getHandlerFunction() === BACKUP_TRIGGER_FN; });
+  res.backupTerakhir = readSettings_().backupTerakhir || '';
+  return res;
+}
+
+function backupVerify_(payload, ctx) {
+  var t = Table_('BACKUP_LOG');
+  var b = getById_(t, 'backupId', payload && payload.backupId, 'Backup');
+  var v;
+  try { v = backupVerifyFile_(b.fileId); } catch (e) { v = { ok: false, ringkas: 'salinan tidak dapat dibuka: ' + String(e && e.message || e).slice(0, 200) }; }
+  t.update(b._row, { keterangan: String(b.keterangan).split(' · uji ')[0] + ' · uji ' + todayLocal_() + ': ' + v.ringkas, status: v.ok ? 'berhasil' : 'gagal' });
+  return { ok: v.ok, ringkas: v.ringkas };
+}
+
+/** Pulihkan data dari backup. Kolom dicocokkan menurut nama header, sehingga backup versi lama tetap bisa dipakai. */
+function backupRestore_(payload, ctx) {
+  if (String(payload && payload.konfirmasi).trim().toUpperCase() !== 'PULIHKAN') {
+    throw AppError_(ERR.VALIDATION, 'Ketik PULIHKAN untuk mengonfirmasi.', { field: 'konfirmasi' });
+  }
+  var b = getById_(Table_('BACKUP_LOG'), 'backupId', payload.backupId, 'Backup');
+  var src;
+  try { src = SpreadsheetApp.openById(b.fileId); } catch (e) { throw AppError_(ERR.NOT_FOUND, 'File backup tidak dapat dibuka (mungkin sudah dihapus dari Drive).'); }
+  var pengaman = backupCore_('sebelum_pemulihan', ctx);
+  if (pengaman.status !== 'berhasil') throw AppError_(ERR.INTERNAL, 'Backup pengaman sebelum pemulihan gagal; pemulihan dibatalkan.');
+  var schemaVersion = readSettings_().schemaVersion;
+  var ss = getSpreadsheet_();
+  var hasil = [];
+  dataSheetNames_().forEach(function (n) {
+    if (BACKUP_SKIP_RESTORE[n]) return;
+    var from = src.getSheetByName(n);
+    var to = ss.getSheetByName(n);
+    if (!from || !to) return;
+    var fLastCol = from.getLastColumn(), fLastRow = from.getLastRow();
+    var tCols = to.getLastColumn();
+    if (tCols < 1) return;
+    var tHead = to.getRange(1, 1, 1, tCols).getValues()[0].map(String);
+    var fHead = fLastCol ? from.getRange(1, 1, 1, fLastCol).getValues()[0].map(String) : [];
+    var map = tHead.map(function (h) { return fHead.indexOf(h); });
+    var data = fLastRow > 1 ? from.getRange(2, 1, fLastRow - 1, fLastCol).getValues() : [];
+    var rows = data.filter(function (r) { return !isEmptyRow_(r); }).map(function (r) { return map.map(function (i) { return i < 0 ? '' : r[i]; }); });
+    var oldLast = to.getLastRow();
+    if (oldLast > 1) to.getRange(2, 1, oldLast - 1, tCols).clearContent();
+    if (rows.length) {
+      ensureRows_(to, rows.length + 1);
+      to.getRange(2, 1, rows.length, tCols).setValues(rows);
+    }
+    hasil.push({ sheet: n, baris: rows.length });
+  });
+  resetDbCache_();
+  writeSettings_({ schemaVersion: schemaVersion });
+  logActivity_(ctx, 'backup.restore', 'BACKUP_LOG', b.backupId, 'Data dipulihkan dari backup ' + b.waktu + '; backup pengaman ' + pengaman.backupId);
+  return { ok: true, pengaman: pengaman, sheet: hasil };
+}
+
+function backupDelete_(payload, ctx) {
+  var t = Table_('BACKUP_LOG');
+  var b = getById_(t, 'backupId', payload && payload.backupId, 'Backup');
+  trashOwnFile_(b.fileId);
+  t.update(b._row, { status: 'dihapus', keterangan: String(b.keterangan) + ' · dihapus ' + todayLocal_() });
+  return { ok: true };
+}
+
+/** Aktif/nonaktifkan backup mingguan (Minggu dini hari). */
+function backupSchedule_(payload, ctx) {
+  var aktif = payload && (payload.aktif === true || payload.aktif === 'true');
+  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === BACKUP_TRIGGER_FN) ScriptApp.deleteTrigger(tr); });
+  if (aktif) ScriptApp.newTrigger(BACKUP_TRIGGER_FN).timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(2).create();
+  logActivity_(ctx, 'backup.schedule', 'BACKUP_LOG', '', 'Backup mingguan ' + (aktif ? 'diaktifkan' : 'dimatikan'));
+  return { terjadwal: aktif };
+}
+
+/** Dipanggil pemicu waktu (nama tanpa garis bawah agar bisa dipakai trigger). */
+function backupTerjadwal() {
+  withLock_(function () { backupCore_('otomatis', null); });
 }
 
 // ============================================================
@@ -1628,6 +2356,11 @@ function Table_(name) {
         var cell = sheet.getRange(rowNumber, table.col(field));
         cell.setValue(toCell_(table.typeOf(field), patch[field]));
       });
+    },
+
+    /** Kosongkan satu baris (dianggap terhapus; nomor baris lain tidak bergeser). */
+    clear: function (rowNumber) {
+      sheet.getRange(rowNumber, 1, 1, headers.length).clearContent();
     }
   };
 
@@ -1743,6 +2476,90 @@ function withLock_(fn) {
 /** Kosongkan cache header (dipakai setelah setup mengubah struktur sheet). */
 function resetDbCache_() {
   DB_CACHE_ = {};
+}
+
+// ============================================================
+// apps-script/Files.gs
+// ============================================================
+
+/**
+ * Berkas privat sekolah di Google Drive (foto kegiatan, sertifikat, dokumen kelembagaan, arsip laporan, backup).
+ * Semua berkas disimpan di satu folder milik akun yang men-deploy Web App; tidak dibagikan ke siapa pun.
+ * Frontend mengunggah sebagai base64 dan mengunduh lewat API (bukan tautan Drive), sehingga hak akses
+ * tetap mengikuti login aplikasi.
+ */
+
+var FILE_MAX_BYTES = 5 * 1024 * 1024;
+var FILE_MIME_OK = {
+  'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'application/pdf': 1,
+  'application/msword': 1, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 1,
+  'application/vnd.ms-excel': 1, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 1,
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 1,
+  'text/csv': 1
+};
+
+/** Folder berkas (dibuat sekali). sub: nama sub-folder, mis. "Dokumentasi". */
+function filesFolder_(sub) {
+  var props = PropertiesService.getScriptProperties();
+  var map = JSON.parse(props.getProperty('FILES_FOLDERS') || '{}');
+  var root = null;
+  if (map._root) { try { root = DriveApp.getFolderById(map._root); } catch (e) { root = null; map = {}; } }
+  if (!root) {
+    var s = readSettings_();
+    root = DriveApp.createFolder('Pustaka Sekolah — Berkas' + (s.namaSekolah ? ' (' + s.namaSekolah + ')' : ''));
+    map = { _root: root.getId() };
+    props.setProperty('FILES_FOLDERS', JSON.stringify(map));
+  }
+  if (!sub) return root;
+  if (map[sub]) { try { return DriveApp.getFolderById(map[sub]); } catch (e) { /* dibuat ulang */ } }
+  var f = root.createFolder(sub);
+  map[sub] = f.getId();
+  props.setProperty('FILES_FOLDERS', JSON.stringify(map));
+  return f;
+}
+
+function ownFolderIds_() {
+  var map = JSON.parse(PropertiesService.getScriptProperties().getProperty('FILES_FOLDERS') || '{}');
+  var out = {};
+  Object.keys(map).forEach(function (k) { out[map[k]] = true; });
+  return out;
+}
+
+/** file: { namaFile, mimeType, data (base64) } → { fileId, namaFile, mimeType, ukuran } */
+function saveUpload_(file, sub, label) {
+  if (!file || typeof file !== 'object' || !file.data) throw AppError_(ERR.VALIDATION, 'Berkas ' + (label || '') + ' belum dipilih.', { field: 'berkas' });
+  var nama = String(file.namaFile || 'berkas').replace(/[\\\/:*?"<>|]+/g, '_').slice(0, 120);
+  var mime = String(file.mimeType || '').toLowerCase();
+  if (!FILE_MIME_OK[mime]) throw AppError_(ERR.VALIDATION, 'Jenis berkas tidak didukung. Gunakan JPG/PNG/WEBP, PDF, Word, Excel, atau PowerPoint.', { field: 'berkas' });
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(file.data)); } catch (e) { throw AppError_(ERR.VALIDATION, 'Berkas rusak atau tidak terbaca.', { field: 'berkas' }); }
+  if (bytes.length > FILE_MAX_BYTES) throw AppError_(ERR.VALIDATION, 'Ukuran berkas maksimal 5 MB.', { field: 'berkas' });
+  var f = filesFolder_(sub).createFile(Utilities.newBlob(bytes, mime, nama));
+  return { fileId: f.getId(), namaFile: nama, mimeType: mime, ukuran: bytes.length };
+}
+
+/** Pastikan fileId berada di folder berkas sekolah ini (mencegah membaca berkas Drive lain). */
+function ownFile_(fileId) {
+  if (!fileId) throw AppError_(ERR.NOT_FOUND, 'Berkas tidak ditemukan.');
+  var f;
+  try { f = DriveApp.getFileById(String(fileId)); } catch (e) { throw AppError_(ERR.NOT_FOUND, 'Berkas tidak ditemukan atau sudah dihapus dari Drive.'); }
+  var own = ownFolderIds_();
+  var it = f.getParents();
+  while (it.hasNext()) { if (own[it.next().getId()]) return f; }
+  throw AppError_(ERR.FORBIDDEN, 'Berkas ini bukan milik aplikasi perpustakaan.');
+}
+
+function filesDownload_(payload) {
+  var f = ownFile_(payload && payload.fileId);
+  var blob = f.getBlob();
+  if (blob.getBytes().length > FILE_MAX_BYTES * 2) throw AppError_(ERR.VALIDATION, 'Berkas terlalu besar untuk dibuka lewat aplikasi; buka langsung dari Google Drive.');
+  return { namaFile: f.getName(), mimeType: f.getMimeType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+
+/** Pindahkan berkas lama ke sampah Drive (bisa dipulihkan 30 hari). */
+function trashOwnFile_(fileId) {
+  if (!fileId) return;
+  try { ownFile_(fileId).setTrashed(true); } catch (e) { /* abaikan berkas yang sudah tidak ada */ }
 }
 
 // ============================================================
@@ -3216,6 +4033,289 @@ function classLoansReturn_(payload, ctx) {
 }
 
 // ============================================================
+// apps-script/Periodic.gs
+// ============================================================
+
+/**
+ * Tahap 4 — laporan kegiatan, pengelolaan, periodik (bulanan/semester/tahunan), ekspor IPLM, dan arsip laporan.
+ * Angka ditarik otomatis; narasi diisi petugas di layar dan ikut tersimpan ketika laporan diarsipkan
+ * (PRD 6.5: sistem tidak membuat narasi capaian sendiri).
+ */
+
+var BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function monthsBetween_(dari, sampai) {
+  var out = [];
+  var y = +dari.slice(0, 4), m = +dari.slice(5, 7);
+  while (y * 100 + m <= +sampai.slice(0, 4) * 100 + +sampai.slice(5, 7)) {
+    out.push(y + '-' + (m < 10 ? '0' : '') + m);
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+
+// ============================================================ Laporan kegiatan (PRD 6.4)
+
+function reportsActivities_(payload) {
+  var r = reportRange_(payload);
+  var prog = namesById_('PROGRAM_KERJA', 'programId', 'nama');
+  var docs = countByField_('DOKUMENTASI', 'refId', function (d) { return d.refTipe === 'kegiatan'; });
+  var keg = Table_('KEGIATAN').all().filter(function (k) { return r.has(k.tanggal); })
+    .sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
+  var done = keg.filter(function (k) { return k.status === 'terlaksana'; });
+  var perJenis = {};
+  done.forEach(function (k) {
+    var j = perJenis[k.jenis] || (perJenis[k.jenis] = { label: k.jenis, jumlah: 0, peserta: 0 });
+    j.jumlah++; j.peserta += +k.jumlahPeserta || 0;
+  });
+  // Pemanfaatan perpustakaan per bulan.
+  var bulan = {};
+  monthsBetween_(r.dari, r.sampai).forEach(function (b) { bulan[b] = { bulan: b, kunjungan: 0, peminjaman: 0, kegiatan: 0, peserta: 0 }; });
+  Table_('KUNJUNGAN').all().forEach(function (k) { if (r.has(k.tanggal) && bulan[k.tanggal.slice(0, 7)]) bulan[k.tanggal.slice(0, 7)].kunjungan++; });
+  Table_('BUKU_TAMU').all().forEach(function (k) { if (r.has(k.tanggal) && bulan[k.tanggal.slice(0, 7)]) bulan[k.tanggal.slice(0, 7)].kunjungan++; });
+  var heads = indexBy_(Table_('PEMINJAMAN').all().filter(function (h) { return h.status !== 'batal' && h.jenisPinjam !== 'paket' && r.has(h.tanggalPinjam); }), 'pinjamId');
+  Table_('DETAIL_PINJAM').all().forEach(function (d) { var h = heads[d.pinjamId]; if (h && bulan[h.tanggalPinjam.slice(0, 7)]) bulan[h.tanggalPinjam.slice(0, 7)].peminjaman++; });
+  done.forEach(function (k) { var b = bulan[k.tanggal.slice(0, 7)]; if (b) { b.kegiatan++; b.peserta += +k.jumlahPeserta || 0; } });
+  return {
+    dari: r.dari, sampai: r.sampai,
+    ringkasan: { direncanakan: keg.length, terlaksana: done.length, batal: keg.filter(function (k) { return k.status === 'batal'; }).length,
+      peserta: done.reduce(function (s, k) { return s + (+k.jumlahPeserta || 0); }, 0),
+      dokumentasi: done.reduce(function (s, k) { return s + (docs[k.kegiatanId] || 0); }, 0) },
+    perJenis: Object.keys(perJenis).map(function (k) { return perJenis[k]; }).sort(function (a, b) { return b.jumlah - a.jumlah; }),
+    kegiatan: keg.map(function (k) {
+      var o = stripRow_(k); o.programNama = prog[k.programId] || ''; o.jumlahDokumentasi = docs[k.kegiatanId] || 0; return o;
+    }),
+    pemanfaatan: Object.keys(bulan).map(function (k) { return bulan[k]; })
+  };
+}
+
+// ============================================================ Laporan pengelolaan (PRD 6.3)
+
+function reportsManagement_(payload) {
+  var r = reportRange_(payload);
+  var s = readSettings_();
+  var pel = {};
+  Table_('PELATIHAN').all().forEach(function (p) { (pel[p.tenagaId] = pel[p.tenagaId] || []).push(p); });
+  var overlap = function (a, b) { return (!a || a <= r.sampai) && (!b || b >= r.dari); };
+  var kegByProg = {}, doneByProg = {};
+  Table_('KEGIATAN').all().forEach(function (k) {
+    if (!k.programId || !r.has(k.tanggal)) return;
+    kegByProg[k.programId] = (kegByProg[k.programId] || 0) + 1;
+    if (k.status === 'terlaksana') doneByProg[k.programId] = (doneByProg[k.programId] || 0) + 1;
+  });
+  var tenaga = indexBy_(Table_('TENAGA').all(), 'tenagaId');
+  var sarpras = Table_('SARPRAS').all().filter(function (x) { return x.status === 'aktif'; }).sort(function (a, b) { return byText_('kategori')(a, b) || byText_('nama')(a, b); });
+  var jurnal = Table_('JURNAL_HARIAN').all().filter(function (j) { return r.has(j.tanggal); });
+  var jUser = {};
+  jurnal.forEach(function (j) {
+    var u = jUser[j.userId] || (jUser[j.userId] = { nama: j.namaSnapshot, entri: 0, hari: {}, perKategori: {} });
+    u.entri++; u.hari[j.tanggal] = 1; u.perKategori[j.kategori] = (u.perKategori[j.kategori] || 0) + 1;
+  });
+  return {
+    dari: r.dari, sampai: r.sampai,
+    profil: { namaSekolah: s.namaSekolah, npsn: s.npsn, jenjang: s.jenjang, alamat: s.alamat, kabupatenKota: s.kabupatenKota, provinsi: s.provinsi,
+      kepalaSekolah: s.kepalaSekolah, namaPerpustakaan: s.namaPerpustakaan, kepalaPerpustakaan: s.kepalaPerpustakaan },
+    petugas: Table_('TENAGA').all().filter(function (t) { return t.status === 'aktif'; }).sort(byText_('nama')).map(function (t) {
+      return { nama: t.nama, jabatan: t.jabatan, statusPenugasan: t.statusPenugasan, kualifikasi: t.kualifikasi, pelatihan: (pel[t.tenagaId] || []).length };
+    }),
+    program: Table_('PROGRAM_KERJA').all().filter(function (p) { return p.status !== 'batal' && overlap(p.periodeMulai, p.periodeSelesai); })
+      .sort(function (a, b) { return String(a.periodeMulai).localeCompare(String(b.periodeMulai)); })
+      .map(function (p) { var o = stripRow_(p); o.kegiatan = kegByProg[p.programId] || 0; o.terlaksana = doneByProg[p.programId] || 0; return o; }),
+    evaluasi: Table_('EVALUASI').all().filter(function (e) { return r.has(localDateOf_(e.createdAt)) || (e.tenggat && r.has(e.tenggat)); }).map(stripRow_),
+    sarpras: sarpras.map(stripRow_),
+    pelatihan: Table_('PELATIHAN').all().filter(function (p) { return r.has(p.tanggal); }).sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); })
+      .map(function (p) { var o = stripRow_(p); o.namaTenaga = (tenaga[p.tenagaId] || {}).nama || ''; return o; }),
+    kerjaSama: Table_('KERJA_SAMA').all().filter(function (k) { return k.status !== 'rencana' && overlap(k.periodeMulai, k.periodeSelesai); }).map(stripRow_),
+    dokumen: Table_('DOKUMEN_LEMBAGA').all().filter(function (d) { return d.status === 'aktif'; }).sort(byText_('jenis')).map(stripRow_),
+    jurnal: Object.keys(jUser).map(function (id) {
+      var u = jUser[id];
+      return { nama: u.nama, entri: u.entri, hariTercatat: Object.keys(u.hari).length, perKategori: u.perKategori };
+    })
+  };
+}
+
+// ============================================================ Laporan periodik (PRD 5.37, 6.5)
+
+/** jenis: bulanan (bulan YYYY-MM) | semester (tahun + semester 1/2, semester 1 = Jul–Des) | tahunan (tahun) | tahun_pelajaran (tahun awal) */
+function periodicRange_(p) {
+  var jenis = p.jenis || 'bulanan';
+  if (jenis === 'bulanan') {
+    var b = String(p.bulan || todayLocal_().slice(0, 7));
+    if (!/^\d{4}-\d{2}$/.test(b)) throw AppError_(ERR.VALIDATION, 'Bulan tidak valid.', { field: 'bulan' });
+    var last = new Date(Date.UTC(+b.slice(0, 4), +b.slice(5, 7), 0)).getUTCDate();
+    return { jenis: jenis, dari: b + '-01', sampai: b + '-' + last, label: 'Bulan ' + BULAN_ID[+b.slice(5, 7) - 1] + ' ' + b.slice(0, 4) };
+  }
+  var y = parseInt(p.tahun, 10);
+  if (!(y > 2000 && y < 2100)) throw AppError_(ERR.VALIDATION, 'Tahun tidak valid.', { field: 'tahun' });
+  if (jenis === 'semester') {
+    var ganjil = String(p.semester) !== '2';
+    return ganjil ? { jenis: jenis, dari: y + '-07-01', sampai: y + '-12-31', label: 'Semester Ganjil TP ' + y + '/' + (y + 1) }
+      : { jenis: jenis, dari: (y + 1) + '-01-01', sampai: (y + 1) + '-06-30', label: 'Semester Genap TP ' + y + '/' + (y + 1) };
+  }
+  if (jenis === 'tahun_pelajaran') return { jenis: jenis, dari: y + '-07-01', sampai: (y + 1) + '-06-30', label: 'Tahun Pelajaran ' + y + '/' + (y + 1) };
+  if (jenis === 'tahunan') return { jenis: jenis, dari: y + '-01-01', sampai: y + '-12-31', label: 'Tahun ' + y };
+  throw AppError_(ERR.VALIDATION, 'Jenis laporan tidak dikenal.', { field: 'jenis' });
+}
+
+function reportsPeriodic_(payload) {
+  var pr = periodicRange_(payload || {});
+  var dari = pr.dari, sampai = pr.sampai;
+  var has = function (d) { return !!d && String(d).slice(0, 10) >= dari && String(d).slice(0, 10) <= sampai; };
+  var copies = Table_('EKSEMPLAR').all();
+  var dihapusPada = {};
+  Table_('KONDISI_BUKU').all().forEach(function (k) { if (k.statusBaru === 'dihapus') dihapusPada[k.eksemplarId] = k.tanggal; });
+  var adaPada = function (tgl) {
+    return copies.filter(function (e) { return e.tanggalPerolehan && e.tanggalPerolehan <= tgl && !(dihapusPada[e.eksemplarId] && dihapusPada[e.eksemplarId] <= tgl); });
+  };
+  var awal = adaPada(addDays_(dari, -1));
+  var akhir = adaPada(sampai);
+  var judul = function (rows) { var o = {}; rows.forEach(function (e) { o[e.bukuId] = 1; }); return Object.keys(o).length; };
+  var riwayat = Table_('KONDISI_BUKU').all().filter(function (k) { return has(k.tanggal) && k.statusBaru !== k.statusLama; });
+  var pengadaan = Table_('PENGADAAN').all().filter(function (p) { return has(p.tanggal) && p.status !== 'batal'; });
+  var terima = Table_('PENERIMAAN').all().filter(function (p) { return has(p.tanggalTerima); });
+  var anggota = Table_('ANGGOTA').all();
+  var svc = reportsService_({ dari: dari, sampai: sampai });
+  var act = reportsActivities_({ dari: dari, sampai: sampai });
+  return {
+    jenis: pr.jenis, label: pr.label, dari: dari, sampai: sampai,
+    koleksi: { judulAwal: judul(awal), eksemplarAwal: awal.length, judulAkhir: judul(akhir), eksemplarAkhir: akhir.length,
+      masuk: copies.filter(function (e) { return has(e.tanggalPerolehan); }).length },
+    pengadaan: { pesanan: pengadaan.length, eksemplarDipesan: pengadaan.reduce(function (s, p) { return s + (+p.totalEksemplar || 0); }, 0),
+      penerimaan: terima.length, eksemplarDiterima: terima.reduce(function (s, p) { return s + (+p.jumlahDiterima || 0); }, 0) },
+    kondisi: { rusak: riwayat.filter(function (k) { return k.statusBaru === 'rusak'; }).length, hilang: riwayat.filter(function (k) { return k.statusBaru === 'hilang'; }).length,
+      diusulkanDihapus: Table_('PENGHAPUSAN').all().filter(function (p) { return has(p.tanggalUsulan); }).length,
+      dihapus: riwayat.filter(function (k) { return k.statusBaru === 'dihapus'; }).length },
+    anggota: { aktif: anggota.filter(function (m) { return m.status === 'aktif'; }).length,
+      siswa: anggota.filter(function (m) { return m.status === 'aktif' && m.jenisAnggota === 'siswa'; }).length,
+      baru: anggota.filter(function (m) { return has(m.tanggalBergabung); }).length },
+    sirkulasi: svc.sirkulasi, denda: svc.denda, kunjungan: svc.kunjungan, bukuTerpopuler: svc.bukuTerpopuler.slice(0, 5),
+    kegiatan: { ringkasan: act.ringkasan, daftar: act.kegiatan.filter(function (k) { return k.status === 'terlaksana'; }).map(function (k) { return { tanggal: k.tanggal, nama: k.nama, jenis: k.jenis, jumlahPeserta: k.jumlahPeserta }; }) },
+    evaluasi: Table_('EVALUASI').all().filter(function (e) { return has(localDateOf_(e.createdAt)); }).map(function (e) {
+      return { indikator: e.indikator, capaian: e.capaian, kendala: e.kendala, tindakLanjut: e.tindakLanjut, status: e.status };
+    })
+  };
+}
+
+// ============================================================ Ekspor pendataan / IPLM (PRD 5.36)
+
+function reportsIplm_(payload) {
+  var r = reportRange_(payload);
+  var s = readSettings_();
+  var inv = reportsInventory_({ dari: r.dari, sampai: r.sampai });
+  var svc = reportsService_({ dari: r.dari, sampai: r.sampai });
+  var act = reportsActivities_({ dari: r.dari, sampai: r.sampai });
+  var anggota = Table_('ANGGOTA').all().filter(function (m) { return m.status === 'aktif'; });
+  var tenaga = Table_('TENAGA').all().filter(function (t) { return t.status === 'aktif'; });
+  var terlatih = {};
+  Table_('PELATIHAN').all().forEach(function (p) { terlatih[p.tenagaId] = 1; });
+  var sar = Table_('SARPRAS').all().filter(function (x) { return x.status === 'aktif'; });
+  var kom = {};
+  inv.komposisi.forEach(function (k) { kom[k.label] = k; });
+  var f = [];
+  var add = function (grup, key, label, nilai, ket) { f.push({ grup: grup, key: key, label: label, nilai: nilai === undefined || nilai === null ? '' : nilai, keterangan: ket || '' }); };
+  add('Identitas', 'npsn', 'NPSN', s.npsn);
+  add('Identitas', 'namaSekolah', 'Nama sekolah', s.namaSekolah);
+  add('Identitas', 'namaPerpustakaan', 'Nama perpustakaan', s.namaPerpustakaan);
+  add('Identitas', 'jenjang', 'Jenjang', s.jenjang);
+  add('Identitas', 'alamat', 'Alamat', s.alamat);
+  add('Identitas', 'kabupatenKota', 'Kabupaten/kota', s.kabupatenKota);
+  add('Identitas', 'provinsi', 'Provinsi', s.provinsi);
+  add('Identitas', 'kepalaPerpustakaan', 'Kepala perpustakaan', s.kepalaPerpustakaan);
+  add('Koleksi', 'judul', 'Jumlah judul koleksi', inv.ringkasan.judul, 'posisi saat ekspor');
+  add('Koleksi', 'eksemplar', 'Jumlah eksemplar koleksi', inv.ringkasan.eksemplar, 'posisi saat ekspor');
+  inv.komposisi.forEach(function (k) { add('Koleksi', 'jenis_' + k.label, 'Eksemplar ' + k.label.toLowerCase(), k.eksemplar, k.judul + ' judul'); });
+  add('Koleksi', 'eksemplarBaru', 'Penambahan eksemplar dalam periode', inv.mutasi.masuk);
+  add('Anggota', 'anggotaTotal', 'Jumlah anggota aktif', anggota.length);
+  add('Anggota', 'anggotaSiswa', 'Anggota siswa', anggota.filter(function (m) { return m.jenisAnggota === 'siswa'; }).length);
+  add('Anggota', 'anggotaGuru', 'Anggota guru/tendik', anggota.filter(function (m) { return m.jenisAnggota !== 'siswa'; }).length);
+  add('Pemanfaatan', 'kunjunganTotal', 'Jumlah kunjungan dalam periode', svc.kunjungan.total + svc.kunjungan.tamu);
+  add('Pemanfaatan', 'kunjunganHarian', 'Rata-rata kunjungan per hari layanan', svc.kunjungan.rataPerHari, svc.kunjungan.hariLayanan + ' hari layanan');
+  add('Pemanfaatan', 'peminjamanEksemplar', 'Jumlah eksemplar dipinjam', svc.sirkulasi.eksemplarDipinjam);
+  add('Pemanfaatan', 'peminjamBerbeda', 'Jumlah peminjam berbeda', svc.sirkulasi.peminjamBerbeda);
+  add('Pemanfaatan', 'bacaDiTempat', 'Buku dibaca di tempat', svc.kunjungan.bacaDiTempat);
+  add('Tenaga', 'tenagaTotal', 'Jumlah tenaga perpustakaan', tenaga.length);
+  add('Tenaga', 'tenagaTerlatih', 'Tenaga yang pernah mengikuti pelatihan', tenaga.filter(function (t) { return terlatih[t.tenagaId]; }).length);
+  add('Kegiatan', 'kegiatanLiterasi', 'Kegiatan literasi terlaksana', act.ringkasan.terlaksana);
+  add('Kegiatan', 'pesertaKegiatan', 'Jumlah peserta kegiatan', act.ringkasan.peserta);
+  add('Sarana', 'sarprasJenis', 'Jenis sarana tercatat', sar.length);
+  add('Sarana', 'sarprasUnit', 'Unit sarana tercatat', sar.reduce(function (t, x) { return t + (+x.jumlah || 0); }, 0));
+  var luas = Table_('STANDAR').all().filter(function (x) { return x.rumus === 'manual' && /luas/i.test(x.uraian) && x.nilaiManual !== ''; })[0];
+  add('Sarana', 'luasRuang', 'Luas ruang perpustakaan (m²)', luas ? luas.nilaiManual : '', luas ? 'dari Cek Pemenuhan Standar' : 'isi di Cek Pemenuhan Standar');
+  return { dari: r.dari, sampai: r.sampai, fields: f };
+}
+
+// ============================================================ Arsip laporan (PRD 6.7)
+
+var JENIS_ARSIP = ['inventaris', 'pelayanan', 'kegiatan', 'pengelolaan', 'bulanan', 'semester', 'tahunan', 'tahun_pelajaran', 'iplm', 'standar', 'akreditasi', 'peringkat', 'jurnal', 'lainnya'];
+
+/** Nomor dokumen dari format pengaturan cetak, mis. "{no}/PERPUS/{romawi}/{tahun}". */
+function documentNumber_(s, seq, tgl) {
+  var romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][+tgl.slice(5, 7) - 1];
+  return String(s.cetakFormatNomor || '{no}/PERPUS/{romawi}/{tahun}')
+    .replace('{no}', (seq < 10 ? '00' : seq < 100 ? '0' : '') + seq).replace('{romawi}', romawi)
+    .replace('{bulan}', tgl.slice(5, 7)).replace('{tahun}', tgl.slice(0, 4));
+}
+
+function archiveNext_(payload) {
+  var s = readSettings_();
+  if (s.cetakNomorDokumen !== 'true') return { nomor: '' };
+  var tgl = todayLocal_();
+  var seq = Table_('ARSIP_LAPORAN').all().filter(function (a) { return localDateOf_(a.createdAt).slice(0, 4) === tgl.slice(0, 4); }).length + 1;
+  return { nomor: documentNumber_(s, seq, tgl) };
+}
+
+/** Simpan snapshot laporan (HTML siap cetak) ke Drive; data transaksi berikutnya tidak mengubahnya. */
+function archiveCreate_(payload, ctx) {
+  var jenis = requireString_(payload, 'jenisLaporan', { label: 'Jenis laporan', oneOf: JENIS_ARSIP });
+  var judul = requireString_(payload, 'judul', { label: 'Judul', max: 200 });
+  var dari = optionalString_(payload, 'periodeMulai', { max: 10 });
+  var sampai = optionalString_(payload, 'periodeSelesai', { max: 10 });
+  var htmlStr = String(payload.html || '');
+  if (!htmlStr) throw AppError_(ERR.VALIDATION, 'Isi laporan kosong.');
+  if (htmlStr.length > 3 * 1024 * 1024) throw AppError_(ERR.VALIDATION, 'Laporan terlalu besar untuk diarsipkan (maks 3 MB).');
+  var nomor = archiveNext_().nomor;
+  if (nomor) htmlStr = htmlStr.replace('{{NOMOR_DOKUMEN}}', nomor);
+  var fname = judul.replace(/[\\\/:*?"<>|]+/g, '_') + ' — ' + todayLocal_() + '.html';
+  var file = filesFolder_('Arsip Laporan').createFile(Utilities.newBlob(htmlStr, 'text/html', fname));
+  var param = payload.parameter && typeof payload.parameter === 'object' ? payload.parameter : {};
+  if (nomor) param.nomorDokumen = nomor;
+  var row = Table_('ARSIP_LAPORAN').insert({
+    arsipId: newId_('ARS'), jenisLaporan: jenis, judul: judul, periodeMulai: dari, periodeSelesai: sampai,
+    parameter: param, snapshotFileId: file.getId(), createdAt: nowIso_(), createdBy: ctx.user.userId
+  });
+  logActivity_(ctx, 'archive.create', 'ARSIP_LAPORAN', row.arsipId, 'Arsip laporan "' + judul + '"');
+  return { item: stripRow_(row), nomor: nomor };
+}
+
+function archiveList_(payload) {
+  var users = namesById_('USERS', 'userId', 'nama');
+  var rows = Table_('ARSIP_LAPORAN').all();
+  if (payload && payload.tahun) rows = rows.filter(function (a) { return String(a.createdAt).slice(0, 4) === String(payload.tahun) || String(a.periodeMulai).slice(0, 4) === String(payload.tahun); });
+  return listQuery_(rows, payload, {
+    search: ['judul'], filters: ['jenisLaporan'],
+    sort: function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); },
+    map: function (a) { var o = stripRow_(a); o.pembuat = users[a.createdBy] || ''; o.nomorDokumen = (a.parameter && a.parameter.nomorDokumen) || ''; return o; }
+  });
+}
+
+function archiveGet_(payload) {
+  var a = getById_(Table_('ARSIP_LAPORAN'), 'arsipId', payload && payload.arsipId, 'Arsip');
+  var f = ownFile_(a.snapshotFileId);
+  var o = stripRow_(a);
+  o.html = f.getBlob().getDataAsString();
+  return { item: o };
+}
+
+function archiveDelete_(payload, ctx) {
+  var t = Table_('ARSIP_LAPORAN');
+  var a = getById_(t, 'arsipId', payload && payload.arsipId, 'Arsip');
+  trashOwnFile_(a.snapshotFileId);
+  t.clear(a._row);
+  logActivity_(ctx, 'archive.delete', 'ARSIP_LAPORAN', a.arsipId, 'Arsip laporan "' + a.judul + '" dihapus');
+  return { ok: true };
+}
+
+// ============================================================
 // apps-script/Procurement.gs
 // ============================================================
 
@@ -3615,7 +4715,7 @@ function reportsService_(payload) {
  * tidak dijamin: handler di file lain mungkin belum terdefinisi saat file ini dimuat.
  */
 function getRoutes_() {
-  return {
+  var routes = {
     'system.info': { handler: systemInfo_, public: true },
 
     'auth.login': { handler: authLogin_, public: true, lock: true },
@@ -3750,8 +4850,41 @@ function getRoutes_() {
     'serials.receive': { handler: serialsReceive_, lock: true, idempotent: true },
     'serials.missing': { handler: serialsMissing_, lock: true, idempotent: true },
     'reports.inventory': { handler: reportsInventory_ },
-    'reports.service': { handler: reportsService_ }
+    'reports.service': { handler: reportsService_ },
+
+    // ---- Tahap 3: administrasi (modul CRUD dibuat oleh adminRoutes_) ----
+    'docs.list': { handler: docsList_ },
+    'docs.upload': { handler: docsUpload_, lock: true, idempotent: true },
+    'docs.file': { handler: docsFile_ },
+    'docs.delete': { handler: docsDelete_, lock: true, idempotent: true },
+    'journal.suggest': { handler: journalSuggest_ },
+    'journal.recap': { handler: journalRecap_ },
+    'rankings.get': { handler: rankingsGet_ },
+
+    // ---- Tahap 4: laporan, standar, akreditasi, arsip, backup ----
+    'reports.activities': { handler: reportsActivities_ },
+    'reports.management': { handler: reportsManagement_ },
+    'reports.periodic': { handler: reportsPeriodic_ },
+    'reports.iplm': { handler: reportsIplm_ },
+    'standards.check': { handler: standardsCheck_ },
+    'standards.seed': { handler: standardsSeed_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'accreditation.summary': { handler: accreditationSummary_ },
+    'accreditation.seed': { handler: accreditationSeed_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'archive.next': { handler: archiveNext_ },
+    'archive.list': { handler: archiveList_ },
+    'archive.get': { handler: archiveGet_ },
+    'archive.create': { handler: archiveCreate_, lock: true, idempotent: true },
+    'archive.delete': { handler: archiveDelete_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.list': { handler: backupList_, roles: [ROLES.ADMIN] },
+    'backup.create': { handler: backupCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.verify': { handler: backupVerify_, roles: [ROLES.ADMIN], lock: true },
+    'backup.restore': { handler: backupRestore_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.delete': { handler: backupDelete_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.schedule': { handler: backupSchedule_, roles: [ROLES.ADMIN], lock: true }
   };
+  var admin = adminRoutes_();
+  Object.keys(admin).forEach(function (k) { routes[k] = admin[k]; });
+  return routes;
 }
 
 /** Pemeriksaan sebelum setiap aksi: lisensi harus aktif (kecuali system.info). */
@@ -4081,6 +5214,19 @@ var DEFAULT_SETTINGS = {
   lamaPerpanjanganHari: '7',
   perpanjangSaatTerlambat: 'false',
   hariTutup: '0',                // 0 = Minggu; mis. "0,6" untuk Sabtu–Minggu
+  // Tahap 3: administrasi
+  jenisKegiatan: 'Membaca bersama,Kunjungan kelas,Pojok baca kelas,Lomba literasi,Bedah buku,Pameran buku,Mendongeng,Lainnya',
+  // Tahap 4: pengaturan cetak (PRD 6.6)
+  cetakKertas: 'A4',
+  cetakBarisKop: '',
+  cetakKotaTtd: '',
+  cetakTtdKiri: 'kepala_sekolah',
+  cetakTtdKanan: 'kepala_perpustakaan',
+  cetakNomorDokumen: 'false',
+  cetakFormatNomor: '{no}/PERPUS/{romawi}/{tahun}',
+  cetakCatatanKaki: 'Dokumen ini merupakan rekap dari aplikasi Pustaka Sekolah dan bukan pengganti dokumen sumber resmi (faktur, kuitansi, berita acara, atau dokumen pengadaan).',
+  peringkatTampil: 'penuh',      // penuh | inisial | sembunyi (PRD 5.39)
+  backupTerakhir: '',
   // Lain-lain
   tahunPelajaranAktif: '',
   schemaVersion: '',      // diisi saat setup
@@ -4595,6 +5741,16 @@ var SETTING_RULES = {
   maksPerpanjangan: { integer: [0, 5] },
   lamaPerpanjanganHari: { integer: [1, 60] },
   perpanjangSaatTerlambat: { oneOf: ['true', 'false'] },
+  jenisKegiatan: { max: 500 },
+  cetakKertas: { oneOf: ['A4', 'F4'] },
+  cetakBarisKop: { max: 200 },
+  cetakKotaTtd: { max: 60 },
+  cetakTtdKiri: { oneOf: ['kepala_sekolah', 'tidak'] },
+  cetakTtdKanan: { oneOf: ['kepala_perpustakaan', 'petugas', 'tidak'] },
+  cetakNomorDokumen: { oneOf: ['true', 'false'] },
+  cetakFormatNomor: { max: 60, pattern: /\{no\}/, patternMessage: 'Format nomor harus memuat {no}.' },
+  cetakCatatanKaki: { max: 300 },
+  peringkatTampil: { oneOf: ['penuh', 'inisial', 'sembunyi'] },
   hariTutup: { max: 13, pattern: /^([0-6](,[0-6])*)?$/, patternMessage: 'Hari tutup berupa angka 0–6 dipisah koma (0 = Minggu).' }
 };
 
@@ -4851,6 +6007,188 @@ function installTriggers_() {
   if (!exists) {
     ScriptApp.newTrigger('cleanupSessions').timeBased().everyDays(1).atHour(2).create();
   }
+}
+
+// ============================================================
+// apps-script/Standards.gs
+// ============================================================
+
+/**
+ * Cek pemenuhan standar (PRD 5.35) dan pusat bukti akreditasi (PRD 5.34).
+ *
+ * Nilai ambang TIDAK diisi otomatis: PRD mewajibkan angka diverifikasi terhadap Standar Nasional
+ * Perpustakaan Sekolah/Madrasah yang berlaku (Peraturan Perpusnas No. 4 Tahun 2024) sebelum dipakai.
+ * Template hanya menyediakan indikator dan cara hitung; sekolah mengisi ambang dan sumber aturannya.
+ */
+
+var STANDAR_RUMUS = {
+  judul_per_siswa: { label: 'Judul koleksi per peserta didik', satuan: 'judul/siswa' },
+  eksemplar_per_siswa: { label: 'Eksemplar koleksi per peserta didik', satuan: 'eks/siswa' },
+  judul_total: { label: 'Jumlah judul koleksi', satuan: 'judul' },
+  eksemplar_total: { label: 'Jumlah eksemplar koleksi', satuan: 'eksemplar' },
+  pertumbuhan_judul_tahun: { label: 'Judul baru dalam 12 bulan terakhir', satuan: 'judul' },
+  pertumbuhan_eksemplar_tahun: { label: 'Eksemplar baru dalam 12 bulan terakhir', satuan: 'eksemplar' },
+  persen_nonteks: { label: 'Persentase eksemplar buku nonteks', satuan: '%' },
+  persen_teks: { label: 'Persentase eksemplar buku teks', satuan: '%' },
+  jumlah_tenaga: { label: 'Jumlah tenaga perpustakaan aktif', satuan: 'orang' },
+  tenaga_terlatih: { label: 'Tenaga yang pernah mengikuti pelatihan', satuan: 'orang' },
+  kegiatan_tahun: { label: 'Kegiatan literasi terlaksana dalam 12 bulan', satuan: 'kegiatan' },
+  rata_kunjungan_harian: { label: 'Rata-rata kunjungan per hari layanan (12 bulan)', satuan: 'kunjungan/hari' },
+  persen_siswa_meminjam: { label: 'Siswa aktif yang meminjam minimal sekali (12 bulan)', satuan: '%' },
+  manual: { label: 'Diisi manual (mis. luas ruang, jam buka)', satuan: '' }
+};
+
+var STANDAR_TEMPLATE = [
+  ['KOL-1', 'Rasio judul koleksi per peserta didik', 'judul_per_siswa'],
+  ['KOL-2', 'Rasio eksemplar koleksi per peserta didik', 'eksemplar_per_siswa'],
+  ['KOL-3', 'Penambahan judul koleksi per tahun', 'pertumbuhan_judul_tahun'],
+  ['KOL-4', 'Komposisi buku nonteks', 'persen_nonteks'],
+  ['SAR-1', 'Luas ruang perpustakaan (m²)', 'manual'],
+  ['TEN-1', 'Jumlah tenaga perpustakaan', 'jumlah_tenaga'],
+  ['TEN-2', 'Tenaga perpustakaan yang telah mengikuti pelatihan', 'tenaga_terlatih'],
+  ['LAY-1', 'Rata-rata kunjungan per hari layanan', 'rata_kunjungan_harian'],
+  ['LAY-2', 'Persentase siswa yang memanfaatkan layanan peminjaman', 'persen_siswa_meminjam'],
+  ['PRG-1', 'Kegiatan pembudayaan kegemaran membaca per tahun', 'kegiatan_tahun']
+];
+
+/** Hitung semua metrik sekali per permintaan. */
+function standardMetrics_() {
+  var today = todayLocal_();
+  var setahun = addDays_(today, -365);
+  var copies = Table_('EKSEMPLAR').all().filter(function (e) { return e.status !== 'dihapus'; });
+  var books = indexBy_(Table_('BUKU').all(), 'bukuId');
+  var jenis = indexBy_(Table_('JENIS_KOLEKSI').all(), 'jenisKoleksiId');
+  var judul = {};
+  copies.forEach(function (e) { judul[e.bukuId] = true; });
+  var judulAktif = Object.keys(judul).length;
+  var siswa = Table_('ANGGOTA').all().filter(function (m) { return m.status === 'aktif' && m.jenisAnggota === 'siswa'; });
+  var kelompok = function (e) { var b = books[e.bukuId] || {}; return (jenis[b.jenisKoleksiId] || {}).kelompok || ''; };
+  var baru = copies.filter(function (e) { return e.tanggalPerolehan >= setahun; });
+  var judulBaru = {};
+  baru.forEach(function (e) {
+    var b = books[e.bukuId];
+    if (b && localDateOf_(b.createdAt) >= setahun) judulBaru[e.bukuId] = true;
+  });
+  var tenaga = Table_('TENAGA').all().filter(function (t) { return t.status === 'aktif'; });
+  var terlatih = {};
+  Table_('PELATIHAN').all().forEach(function (p) { terlatih[p.tenagaId] = true; });
+  var heads = Table_('PEMINJAMAN').all().filter(function (h) { return h.status !== 'batal' && h.jenisPinjam !== 'paket' && h.tanggalPinjam >= setahun; });
+  var peminjam = {};
+  heads.forEach(function (h) { peminjam[h.anggotaId] = true; });
+  var vis = visitsRecap_({ periode: 'rentang', dari: setahun, sampai: today });
+  var pct = function (a, b) { return b ? Math.round(a / b * 1000) / 10 : null; };
+  var ratio = function (a, b) { return b ? Math.round(a / b * 100) / 100 : null; };
+  return {
+    judul_per_siswa: ratio(judulAktif, siswa.length),
+    eksemplar_per_siswa: ratio(copies.length, siswa.length),
+    judul_total: judulAktif,
+    eksemplar_total: copies.length,
+    pertumbuhan_judul_tahun: Object.keys(judulBaru).length,
+    pertumbuhan_eksemplar_tahun: baru.length,
+    persen_nonteks: pct(copies.filter(function (e) { return kelompok(e) === 'Buku nonteks'; }).length, copies.length),
+    persen_teks: pct(copies.filter(function (e) { return kelompok(e) === 'Buku teks'; }).length, copies.length),
+    jumlah_tenaga: tenaga.length,
+    tenaga_terlatih: tenaga.filter(function (t) { return terlatih[t.tenagaId]; }).length,
+    kegiatan_tahun: Table_('KEGIATAN').all().filter(function (k) { return k.status === 'terlaksana' && k.tanggal >= setahun && k.tanggal <= today; }).length,
+    rata_kunjungan_harian: vis.hariLayanan ? vis.rataPerHari : null,
+    persen_siswa_meminjam: pct(siswa.filter(function (m) { return peminjam[m.anggotaId]; }).length, siswa.length),
+    _konteks: { siswaAktif: siswa.length, dari: setahun, sampai: today }
+  };
+}
+
+function standardsCheck_() {
+  var m = standardMetrics_();
+  var items = Table_('STANDAR').all().filter(function (s) { return s.aktif; }).sort(byText_('kode')).map(function (s) {
+    var o = stripRow_(s);
+    var nilai = s.rumus === 'manual' ? (s.nilaiManual === '' ? null : Number(String(s.nilaiManual).replace(',', '.'))) : m[s.rumus];
+    if (nilai !== null && nilai !== undefined && !isFinite(nilai)) nilai = null;
+    o.caraHitung = (STANDAR_RUMUS[s.rumus] || {}).label || s.rumus;
+    o.nilai = nilai === undefined ? null : nilai;
+    if (o.nilai === null) o.hasil = 'data_belum_lengkap';
+    else if (s.ambang === '' || s.ambang === null) o.hasil = 'ambang_belum_diatur';
+    else o.hasil = o.nilai >= +s.ambang ? 'memenuhi' : 'belum_memenuhi';
+    return o;
+  });
+  var c = { memenuhi: 0, belum_memenuhi: 0, data_belum_lengkap: 0, ambang_belum_diatur: 0 };
+  items.forEach(function (i) { c[i.hasil]++; });
+  return { items: items, ringkasan: c, konteks: m._konteks, rumus: Object.keys(STANDAR_RUMUS).map(function (k) { return { value: k, label: STANDAR_RUMUS[k].label, satuan: STANDAR_RUMUS[k].satuan }; }) };
+}
+
+function standardsSeed_(payload, ctx) {
+  var t = Table_('STANDAR');
+  var have = {};
+  t.all().forEach(function (s) { have[s.kode] = true; });
+  var rows = STANDAR_TEMPLATE.filter(function (x) { return !have[x[0]]; }).map(function (x) {
+    return Object.assign({ standarId: newId_('STD'), kode: x[0], uraian: x[1], rumus: x[2], ambang: '', satuan: STANDAR_RUMUS[x[2]].satuan,
+      sumberAturan: 'Isi ambang sesuai Peraturan Perpusnas No. 4 Tahun 2024 / ketentuan yang berlaku', nilaiManual: '', aktif: true }, auditNew_(ctx));
+  });
+  t.insertMany(rows);
+  return { ditambahkan: rows.length };
+}
+
+// ============================================================ Akreditasi (5.34)
+
+/** Template indikator umum. Bukan instrumen resmi: sekolah menyesuaikan dengan instrumen akreditasi terbaru. */
+var AKREDITASI_TEMPLATE = [
+  ['Koleksi', 'K.1', 'Jumlah dan jenis koleksi sesuai kebutuhan kurikulum dan peserta didik', 'Laporan Inventaris (komposisi koleksi); daftar buku teks per mapel'],
+  ['Koleksi', 'K.2', 'Penambahan koleksi secara berkala', 'Laporan Inventaris (mutasi masuk); dokumen pengadaan/penerimaan'],
+  ['Koleksi', 'K.3', 'Koleksi diolah: inventarisasi, klasifikasi, katalog, label', 'Buku induk (ekspor Data Eksemplar); foto rak berlabel'],
+  ['Koleksi', 'K.4', 'Pemeriksaan (stock opname) dan perawatan koleksi', 'Laporan selisih stock opname; catatan perawatan'],
+  ['Sarana dan Prasarana', 'S.1', 'Gedung/ruang perpustakaan dengan luas memadai', 'Denah dan foto ruang; data Sarana-Prasarana'],
+  ['Sarana dan Prasarana', 'S.2', 'Perabot penyimpanan dan ruang baca', 'Data Sarana-Prasarana (rak, meja, kursi)'],
+  ['Sarana dan Prasarana', 'S.3', 'Peralatan TIK untuk layanan', 'Data Sarana-Prasarana (komputer, printer, pemindai)'],
+  ['Pelayanan', 'P.1', 'Layanan sirkulasi (peminjaman dan pengembalian)', 'Laporan Pelayanan; tata tertib peminjaman'],
+  ['Pelayanan', 'P.2', 'Layanan baca di tempat dan referensi', 'Rekap Kunjungan; rekap baca di tempat'],
+  ['Pelayanan', 'P.3', 'Jam buka perpustakaan', 'Jadwal layanan; Pengaturan hari tutup'],
+  ['Pelayanan', 'P.4', 'Kegiatan pembudayaan kegemaran membaca dan literasi', 'Laporan Kegiatan; dokumentasi kegiatan'],
+  ['Tenaga', 'T.1', 'Kepala perpustakaan dengan SK penugasan', 'SK kepala perpustakaan (Dokumen Kelembagaan)'],
+  ['Tenaga', 'T.2', 'Tenaga perpustakaan sesuai kebutuhan', 'Data Petugas dan pembagian tugas'],
+  ['Tenaga', 'T.3', 'Pengembangan kompetensi tenaga perpustakaan', 'Data Pelatihan dan sertifikat'],
+  ['Penyelenggaraan', 'Y.1', 'Perpustakaan memiliki dasar pendirian', 'SK pendirian perpustakaan'],
+  ['Penyelenggaraan', 'Y.2', 'Struktur organisasi dan visi-misi perpustakaan', 'Struktur organisasi; visi dan misi'],
+  ['Penyelenggaraan', 'Y.3', 'Anggaran perpustakaan dari sekolah', 'Rencana anggaran perpustakaan'],
+  ['Pengelolaan', 'G.1', 'Program kerja perpustakaan', 'Program Kerja (laporan pengelolaan)'],
+  ['Pengelolaan', 'G.2', 'Evaluasi dan tindak lanjut program', 'Evaluasi dan Tindak Lanjut'],
+  ['Pengelolaan', 'G.3', 'Laporan berkala kepada kepala sekolah', 'Laporan Bulanan & Semester; Laporan Tahunan (arsip)'],
+  ['Pengelolaan', 'G.4', 'Kerja sama dengan pihak lain', 'Data Kerja Sama dan dokumen MoU'],
+  ['Komponen Pendukung', 'D.1', 'Promosi dan publikasi perpustakaan', 'Foto papan informasi, media sosial, pameran'],
+  ['Komponen Pendukung', 'D.2', 'Pemanfaatan TIK dalam pengelolaan', 'Aplikasi pengelolaan perpustakaan (tangkapan layar)']
+];
+
+function accreditationSeed_(payload, ctx) {
+  var t = Table_('INDIKATOR_AKREDITASI');
+  var have = {};
+  t.all().forEach(function (r) { have[r.kode] = true; });
+  var rows = AKREDITASI_TEMPLATE.filter(function (x) { return !have[x[1]]; }).map(function (x, i) {
+    return Object.assign({ indikatorId: newId_('IND'), instrumen: 'Template umum (sesuaikan)', komponen: x[0], kode: x[1], uraian: x[2],
+      buktiDisarankan: x[3], urutan: (i + 1) * 10, status: 'aktif' }, auditNew_(ctx));
+  });
+  t.insertMany(rows);
+  return { ditambahkan: rows.length };
+}
+
+/** Ringkasan per komponen + indikator yang belum punya bukti. */
+function accreditationSummary_() {
+  var bukti = {};
+  Table_('BUKTI_AKREDITASI').all().forEach(function (b) {
+    (bukti[b.indikatorId] = bukti[b.indikatorId] || []).push(stripRow_(b));
+  });
+  var komponen = {};
+  var order = [];
+  Table_('INDIKATOR_AKREDITASI').all().filter(function (i) { return i.status === 'aktif'; })
+    .sort(function (a, b) { return (+a.urutan || 0) - (+b.urutan || 0) || byText_('kode')(a, b); })
+    .forEach(function (i) {
+      if (!komponen[i.komponen]) { komponen[i.komponen] = { komponen: i.komponen, indikator: [], lengkap: 0 }; order.push(i.komponen); }
+      var o = stripRow_(i);
+      o.bukti = (bukti[i.indikatorId] || []).map(function (b) { b.adaBerkas = !!b.fileId; return b; });
+      o.siap = o.bukti.some(function (b) { return b.status === 'siap'; });
+      komponen[i.komponen].indikator.push(o);
+      if (o.siap) komponen[i.komponen].lengkap++;
+    });
+  var list = order.map(function (k) { return komponen[k]; });
+  var total = list.reduce(function (s, k) { return s + k.indikator.length; }, 0);
+  var lengkap = list.reduce(function (s, k) { return s + k.lengkap; }, 0);
+  return { komponen: list, total: total, lengkap: lengkap, belum: total - lengkap };
 }
 
 // ============================================================

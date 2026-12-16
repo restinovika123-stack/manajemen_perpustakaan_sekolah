@@ -4,7 +4,7 @@
  * tidak dijamin: handler di file lain mungkin belum terdefinisi saat file ini dimuat.
  */
 function getRoutes_() {
-  return {
+  var routes = {
     'system.info': { handler: systemInfo_, public: true },
 
     'auth.login': { handler: authLogin_, public: true, lock: true },
@@ -139,8 +139,41 @@ function getRoutes_() {
     'serials.receive': { handler: serialsReceive_, lock: true, idempotent: true },
     'serials.missing': { handler: serialsMissing_, lock: true, idempotent: true },
     'reports.inventory': { handler: reportsInventory_ },
-    'reports.service': { handler: reportsService_ }
+    'reports.service': { handler: reportsService_ },
+
+    // ---- Tahap 3: administrasi (modul CRUD dibuat oleh adminRoutes_) ----
+    'docs.list': { handler: docsList_ },
+    'docs.upload': { handler: docsUpload_, lock: true, idempotent: true },
+    'docs.file': { handler: docsFile_ },
+    'docs.delete': { handler: docsDelete_, lock: true, idempotent: true },
+    'journal.suggest': { handler: journalSuggest_ },
+    'journal.recap': { handler: journalRecap_ },
+    'rankings.get': { handler: rankingsGet_ },
+
+    // ---- Tahap 4: laporan, standar, akreditasi, arsip, backup ----
+    'reports.activities': { handler: reportsActivities_ },
+    'reports.management': { handler: reportsManagement_ },
+    'reports.periodic': { handler: reportsPeriodic_ },
+    'reports.iplm': { handler: reportsIplm_ },
+    'standards.check': { handler: standardsCheck_ },
+    'standards.seed': { handler: standardsSeed_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'accreditation.summary': { handler: accreditationSummary_ },
+    'accreditation.seed': { handler: accreditationSeed_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'archive.next': { handler: archiveNext_ },
+    'archive.list': { handler: archiveList_ },
+    'archive.get': { handler: archiveGet_ },
+    'archive.create': { handler: archiveCreate_, lock: true, idempotent: true },
+    'archive.delete': { handler: archiveDelete_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.list': { handler: backupList_, roles: [ROLES.ADMIN] },
+    'backup.create': { handler: backupCreate_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.verify': { handler: backupVerify_, roles: [ROLES.ADMIN], lock: true },
+    'backup.restore': { handler: backupRestore_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.delete': { handler: backupDelete_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
+    'backup.schedule': { handler: backupSchedule_, roles: [ROLES.ADMIN], lock: true }
   };
+  var admin = adminRoutes_();
+  Object.keys(admin).forEach(function (k) { routes[k] = admin[k]; });
+  return routes;
 }
 
 /** Pemeriksaan sebelum setiap aksi: lisensi harus aktif (kecuali system.info). */
