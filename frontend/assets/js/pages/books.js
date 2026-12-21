@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { api } from '../api.js';
 import { html, mount, $, $all, toast, dialog, formatDateTime } from '../ui.js';
 import { pageHead, pill, createListView, formDialog, save, rupiah, tanggal } from '../components.js';
+import { icon } from '../icons.js';
 
 const KONDISI = [{ value: 'baik', label: 'Baik' }, { value: 'rusak_ringan', label: 'Rusak ringan' }, { value: 'rusak_berat', label: 'Rusak berat' }];
 const STATUS_MANUAL = [{ value: 'tersedia', label: 'Tersedia' }, { value: 'perbaikan', label: 'Dalam perbaikan' }, { value: 'rusak', label: 'Rusak (tidak dipinjamkan)' }, { value: 'hilang', label: 'Hilang' }];
@@ -78,32 +79,86 @@ export async function editBook(item, { prefill, withCopies = true } = {}) {
 }
 
 // ---------------- Daftar buku (S-06) ----------------
+const COVER_TONES = ['blue', 'orange', 'green', 'purple', 'red', 'teal', 'gold', 'navy'];
+function coverTone(id) {
+  let h = 0;
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return COVER_TONES[h % COVER_TONES.length];
+}
+
 export async function renderBooks(main, { navigate }) {
   document.title = `Data Buku — ${CONFIG.APP_NAME}`;
   const opts = await options(true);
   mount(main, html`<div class="page">
     ${pageHead({ crumb: 'Data Master', title: 'Data Buku',
-      actions: html`<a class="btn" href="#/modul/eksemplar">Lihat semua eksemplar</a><button class="btn btn-primary" id="add">+ Tambah buku</button>` })}
+      actions: html`<a class="btn" href="#/modul/eksemplar">${icon('copy')}<span>Lihat semua eksemplar</span></a>
+        <button class="btn btn-primary" id="add">${icon('plus')}<span>Tambah Buku</span></button>` })}
     <div id="list"></div></div>`);
+  const detail = (r) => navigate(`/buku/${encodeURIComponent(r.bukuId)}`);
+  let items = [];
   const list = createListView($('#list', main), {
     action: 'books.list', searchPlaceholder: 'Cari judul, pengarang, ISBN, klasifikasi…',
+    title: 'Daftar Buku', titleIcon: 'book',
     filters: [
-      { name: 'kategoriId', label: 'Kategori', options: [{ value: '', label: 'Semua kategori' }, ...opts.kategori] },
-      { name: 'jenisKoleksiId', label: 'Jenis koleksi', options: [{ value: '', label: 'Semua jenis' }, ...opts.jenisKoleksi] },
-      { name: 'status', label: 'Status', value: 'aktif', options: [{ value: 'aktif', label: 'Aktif' }, { value: 'arsip', label: 'Diarsipkan' }, { value: 'semua', label: 'Semua' }] },
+      { name: 'kategoriId', label: 'Kategori', icon: 'stack', options: [{ value: '', label: 'Semua Kategori' }, ...opts.kategori] },
+      { name: 'jenisKoleksiId', label: 'Jenis koleksi', icon: 'grid', options: [{ value: '', label: 'Semua Jenis' }, ...opts.jenisKoleksi] },
+      { name: 'status', label: 'Status', icon: 'tag', value: 'aktif', options: [{ value: 'aktif', label: 'Status Aktif' }, { value: 'arsip', label: 'Diarsipkan' }, { value: 'semua', label: 'Semua Status' }] },
     ],
+    stats: async () => {
+      const d = await api('dashboard.summary');
+      return [
+        { icon: 'book', label: 'Total Buku', value: d.judul },
+        { icon: 'package', label: 'Total Eksemplar', value: d.eksemplar },
+        { icon: 'users', label: 'Kategori', value: opts.kategori.length },
+        { icon: 'file', label: 'Jenis Koleksi', value: opts.jenisKoleksi.length },
+        { icon: 'check', label: 'Eksemplar Tersedia', value: d.tersedia },
+      ];
+    },
     columns: [
-      { label: 'Judul / pengarang', render: (r) => html`<b>${r.judul}</b><span class="cell-sub">${r.pengarang}${r.isbn ? html` · ISBN ${r.isbn}` : ''}</span>` },
-      { label: 'No. panggil', cls: 'mono', render: (r) => r.nomorPanggil || '—' },
+      { label: 'Judul Buku', cls: 'col-title', render: (r) => html`<span class="book-cell"><span class="book-cover cover-${coverTone(r.bukuId)}" aria-hidden="true">${icon('book')}</span>
+        <span><b>${r.judul}</b>${r.isbn ? html`<span class="cell-sub">ISBN ${r.isbn}</span>` : ''}</span></span>` },
+      { label: 'Pengarang', render: (r) => r.pengarang },
       { label: 'Kategori', render: (r) => html`${r.kategoriNama}<span class="cell-sub">${r.jenisNama}</span>` },
-      { label: 'Penerbit · tahun', render: (r) => `${r.penerbit} · ${r.tahunTerbit}` },
-      { label: 'Eks.', cls: 'num', render: (r) => r.eksTotal },
+      { label: 'Penerbit', render: (r) => r.penerbit },
+      { label: 'Tahun', cls: 'num', render: (r) => r.tahunTerbit },
+      { label: 'Eksemplar', cls: 'num', render: (r) => r.eksTotal },
       { label: 'Tersedia', cls: 'num', render: (r) => (r.eksTotal && !r.eksTersedia ? html`<b class="text-danger">0</b>` : r.eksTersedia) },
       { label: 'Status', render: (r) => pill(r.status, r.status === 'arsip' ? 'Diarsipkan' : 'Aktif') },
     ],
+    rowActions: (r) => html`<span class="act-group">
+      <button type="button" class="act act-view" data-act="view" data-id="${r.bukuId}" title="Lihat detail" aria-label="Lihat detail ${r.judul}">${icon('eye')}</button>
+      <button type="button" class="act act-edit" data-act="edit" data-id="${r.bukuId}" title="Ubah" aria-label="Ubah ${r.judul}">${icon('edit')}</button>
+      <button type="button" class="act act-del" data-act="arsip" data-id="${r.bukuId}" title="${r.status === 'arsip' ? 'Aktifkan kembali' : 'Arsipkan'}"
+        aria-label="${r.status === 'arsip' ? 'Aktifkan kembali' : 'Arsipkan'} ${r.judul}">${icon(r.status === 'arsip' ? 'undo' : 'archive')}</button></span>`,
+    bindActions: (root, rows) => {
+      items = rows;
+      $all('[data-act]', root).forEach((b) => b.addEventListener('click', async () => {
+        const r = items.find((x) => x.bukuId === b.dataset.id);
+        if (!r) return;
+        if (b.dataset.act === 'view') return detail(r);
+        if (b.dataset.act === 'edit') {
+          const res = await editBook(r);
+          if (res) { toast('Data buku diperbarui.', 'success'); list.reload(); }
+          return;
+        }
+        const toArsip = r.status !== 'arsip';
+        const ok = await dialog({
+          title: toArsip ? 'Arsipkan buku ini?' : 'Aktifkan kembali buku ini?',
+          body: toArsip ? html`<p><b>${r.judul}</b> akan disembunyikan dari daftar aktif. Data dan riwayatnya tetap tersimpan dan dapat diaktifkan kembali.</p>`
+            : html`<p><b>${r.judul}</b> akan tampil lagi di daftar buku aktif.</p>`,
+          confirmText: toArsip ? 'Arsipkan' : 'Aktifkan', danger: toArsip,
+        });
+        if (!ok) return;
+        try {
+          await save('books.setStatus', { bukuId: r.bukuId, status: toArsip ? 'arsip' : 'aktif' });
+          toast(toArsip ? 'Buku diarsipkan.' : 'Buku diaktifkan kembali.', 'success');
+          list.reload();
+        } catch (err) { toast(err.message, 'error'); }
+      }));
+    },
     emptyText: 'Belum ada data buku',
-    emptyHint: 'Tambahkan buku satu per satu dengan tombol “+ Tambah buku”.',
-    onRowClick: (r) => navigate(`/buku/${encodeURIComponent(r.bukuId)}`),
+    emptyHint: 'Tambahkan buku satu per satu dengan tombol “Tambah Buku”.',
+    onRowClick: detail,
   });
   $('#add', main).addEventListener('click', async () => {
     const res = await editBook(null);

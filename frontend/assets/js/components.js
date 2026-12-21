@@ -1,15 +1,32 @@
 // Komponen yang dipakai ulang oleh modul: kepala halaman, daftar (cari/filter/paginasi), dialog formulir.
 import { api, newRequestId } from './api.js';
-import { html, mount, $, $all, escapeHtml } from './ui.js';
+import { html, mount, $, $all, escapeHtml, toast } from './ui.js';
+import { icon } from './icons.js';
+import { findMenuItem } from './menu.js';
 
-/** Kepala halaman (bar judul) dengan breadcrumb dan tombol aksi. */
+const currentRoute = () => (location.hash.slice(1).split('?')[0] || '/dashboard');
+
+/**
+ * Kepala halaman: banner berilustrasi (buku terbuka + rak buku) dengan judul, keterangan, dan tombol aksi.
+ * Bila subtitle kosong, keterangan diambil dari menu (desc) sesuai rute aktif.
+ */
 export function pageHead({ crumb, title, subtitle, actions }) {
+  const sub = subtitle || findMenuItem(currentRoute())?.desc || '';
   return html`<header class="page-head">
     <div class="page-head-row">
-      <div>${crumb ? html`<p class="eyebrow">${crumb}</p>` : ''}<h1>${title}</h1>
-        ${subtitle ? html`<p class="muted">${subtitle}</p>` : ''}</div>
+      <div class="page-head-text">${crumb ? html`<p class="eyebrow">${crumb}</p>` : ''}<h1>${title}</h1>
+        ${sub ? html`<p class="muted">${sub}</p>` : ''}</div>
       ${actions ? html`<div class="page-actions">${actions}</div>` : ''}
     </div></header>`;
+}
+
+/** Kartu ringkasan angka berwarna (dipakai di atas daftar). items: [{ icon, label, value, tone }] */
+const TONES = ['blue', 'green', 'purple', 'orange', 'teal', 'red'];
+export function statCards(items) {
+  return html`${items.map((it, i) => html`<div class="lstat lstat-${it.tone || TONES[i % TONES.length]}">
+    <span class="lstat-ico">${icon(it.icon || 'book')}</span>
+    <div><span class="lstat-label">${it.label}</span><b class="lstat-value">${typeof it.value === 'number' ? it.value.toLocaleString('id-ID') : it.value}</b></div>
+  </div>`)}`;
 }
 
 /** Label status berwarna. */
@@ -47,17 +64,40 @@ export function tanggal(iso) {
 export function createListView(container, cfg) {
   const state = { q: '', filters: {}, page: 1, pageSize: cfg.pageSize || 20 };
   (cfg.filters || []).forEach((f) => { if (f.value !== undefined) state.filters[f.name] = f.value; });
+  const page = container.closest('.page');
+  const menu = findMenuItem(currentRoute());
+  const h1 = page?.querySelector('.page-head h1')?.textContent.trim() || menu?.label || 'Data';
+  const title = cfg.title || (/^(daftar|riwayat|laporan|arsip|rekap)\b/i.test(h1) ? h1 : `Daftar ${h1.replace(/^data\s+/i, '')}`);
+  const FILTER_ICONS = ['stack', 'grid', 'tag', 'tag', 'tag'];
+  const numbered = cfg.numbered !== false;
 
   mount(container, html`
     <div class="fbar">
-      <input type="search" class="fbar-search" placeholder="${cfg.searchPlaceholder || 'Cari…'}" aria-label="Cari">
-      ${(cfg.filters || []).map((f) => html`
-        <select data-filter="${f.name}" aria-label="${f.label}">
+      <label class="fsearch">${icon('search')}<input type="search" class="fbar-search" placeholder="${cfg.searchPlaceholder || 'Cari…'}" aria-label="Cari"></label>
+      ${(cfg.filters || []).map((f, i) => html`
+        <label class="fselect">${icon(f.icon || FILTER_ICONS[i])}<select data-filter="${f.name}" aria-label="${f.label}">
           ${f.options.map((o) => html`<option value="${o.value}" ${String(state.filters[f.name] ?? '') === String(o.value) ? 'selected' : ''}>${o.label}</option>`)}
-        </select>`)}
-      <span class="fbar-count muted small"></span>
+        </select>${icon('down', 'fcaret')}</label>`)}
+      <span class="fbar-actions"></span>
     </div>
-    <section class="card card-flush"><div class="list-body"><div class="boot">Memuat…</div></div></section>`);
+    ${cfg.stats ? html`<div class="lstats" aria-live="polite"></div>` : ''}
+    <section class="card card-flush list-card">
+      <div class="list-card-head">
+        <h2>${icon(cfg.titleIcon || menu?.icon || 'list')}<span>${title}</span></h2>
+        <span class="fbar-count muted small"></span>
+        ${cfg.exportable !== false ? html`<button type="button" class="btn btn-small btn-export" data-export>${icon('download')}<span>Export Data</span></button>` : ''}
+      </div>
+      <div class="list-body"><div class="boot">Memuat…</div></div>
+    </section>`);
+
+  // Tombol aksi utama halaman (mis. "+ Tambah buku") dipindah ke ujung bar filter, seperti desain.
+  const prims = [...(page?.querySelectorAll('.page-head .page-actions .btn-primary') || [])];
+  const primary = prims.find((b) => /^\s*\+|tambah|baru/i.test(b.textContent)) || (prims.length === 1 ? prims[0] : null);
+  if (primary && cfg.moveAction !== false) {
+    const holder = primary.parentElement;
+    $('.fbar-actions', container).append(primary);
+    if (!holder.children.length) holder.remove();
+  }
 
   const body = $('.list-body', container);
   const count = $('.fbar-count', container);
@@ -70,17 +110,38 @@ export function createListView(container, cfg) {
     state.filters[sel.dataset.filter] = sel.value; state.page = 1; load();
   }));
 
+  const query = (pageNo, size) => {
+    const extra = cfg.payload ? cfg.payload() : {};
+    return api(cfg.action, { ...extra, q: state.q, page: pageNo, pageSize: size, filters: { ...state.filters, ...(extra.filters || {}) } });
+  };
+
   async function load() {
     body.setAttribute('aria-busy', 'true');
     try {
-      const extra = cfg.payload ? cfg.payload() : {};
-      const res = await api(cfg.action, { ...extra, q: state.q, page: state.page, pageSize: state.pageSize, filters: { ...state.filters, ...(extra.filters || {}) } });
-      render(res);
+      render(await query(state.page, state.pageSize));
     } catch (err) {
       mount(body, html`<div class="alert alert-error list-error">${err.message}</div>`);
     } finally {
       body.removeAttribute('aria-busy');
     }
+  }
+
+  async function loadStats() {
+    const box = $('.lstats', container);
+    if (!box) return;
+    try { mount(box, statCards(await cfg.stats())); } catch { box.remove(); }
+  }
+
+  function pageButtons(cur, pages) {
+    let start = Math.max(1, cur - 2);
+    const end = Math.min(pages, start + 4);
+    start = Math.max(1, end - 4);
+    const nums = [];
+    for (let n = start; n <= end; n++) nums.push(n);
+    return html`<nav class="pager-nums" aria-label="Halaman">
+      <button class="pg" data-go="${cur - 1}" ${cur <= 1 ? 'disabled' : ''} aria-label="Halaman sebelumnya">«</button>
+      ${nums.map((n) => html`<button class="pg ${n === cur ? 'is-on' : ''}" data-go="${n}" ${n === cur ? html`aria-current="page"` : ''}>${n}</button>`)}
+      <button class="pg" data-go="${cur + 1}" ${cur >= pages ? 'disabled' : ''} aria-label="Halaman berikutnya">»</button></nav>`;
   }
 
   function render(res) {
@@ -92,20 +153,20 @@ export function createListView(container, cfg) {
     }
     const from = (res.page - 1) * res.pageSize + 1;
     const to = from + res.items.length - 1;
-    const pages = Math.ceil(res.total / res.pageSize);
+    const pages = Math.max(1, Math.ceil(res.total / res.pageSize));
     mount(body, html`
       <div class="table-wrap"><table class="table">
-        <thead><tr>${cfg.columns.map((c) => html`<th class="${c.cls || ''}">${c.label}</th>`)}${cfg.rowActions ? html`<th><span class="sr-only">Aksi</span></th>` : ''}</tr></thead>
+        <thead><tr>${numbered ? html`<th class="col-no">No.</th>` : ''}${cfg.columns.map((c) => html`<th class="${c.cls || ''}">${c.label}</th>`)}${cfg.rowActions ? html`<th class="col-act">Aksi</th>` : ''}</tr></thead>
         <tbody>${res.items.map((it, i) => html`<tr data-i="${i}" class="${cfg.onRowClick ? 'is-clickable' : ''}">
+          ${numbered ? html`<td class="col-no" data-label="No.">${from + i}</td>` : ''}
           ${cfg.columns.map((c) => html`<td data-label="${c.label}" class="${c.cls || ''}">${c.render(it)}</td>`)}
-          ${cfg.rowActions ? html`<td class="row-actions">${cfg.rowActions(it)}</td>` : ''}</tr>`)}
+          ${cfg.rowActions ? html`<td class="row-actions" data-label="Aksi">${cfg.rowActions(it)}</td>` : ''}</tr>`)}
         </tbody></table></div>
-      <div class="pager"><span>Menampilkan ${from.toLocaleString('id-ID')}–${to.toLocaleString('id-ID')} dari ${res.total.toLocaleString('id-ID')}</span>
-        <span><button class="btn btn-small" data-page="prev" ${res.page <= 1 ? 'disabled' : ''}>‹ Sebelumnya</button>
-        <span class="muted small">${res.page} / ${pages}</span>
-        <button class="btn btn-small" data-page="next" ${res.page >= pages ? 'disabled' : ''}>Berikutnya ›</button></span></div>`);
-    $all('[data-page]', body).forEach((b) => b.addEventListener('click', () => {
-      state.page += b.dataset.page === 'next' ? 1 : -1; load();
+      <div class="pager"><span>Menampilkan ${from.toLocaleString('id-ID')} - ${to.toLocaleString('id-ID')} dari ${res.total.toLocaleString('id-ID')} data</span>
+        ${pages > 1 ? pageButtons(res.page, pages) : ''}</div>`);
+    $all('[data-go]', body).forEach((b) => b.addEventListener('click', () => {
+      state.page = Number(b.dataset.go); load();
+      container.querySelector('.list-card')?.scrollIntoView({ block: 'nearest' });
     }));
     if (cfg.onRowClick) {
       $all('tbody tr', body).forEach((tr) => tr.addEventListener('click', (e) => {
@@ -116,8 +177,38 @@ export function createListView(container, cfg) {
     cfg.bindActions?.(body, res.items);
   }
 
+  // Ekspor CSV: semua baris sesuai pencarian & filter saat ini (bukan hanya halaman yang tampil).
+  const exportBtn = $('[data-export]', container);
+  exportBtn?.addEventListener('click', async () => {
+    exportBtn.disabled = true;
+    try {
+      const items = [];
+      for (let p = 1; p <= 40; p++) {
+        const res = await query(p, 500);
+        items.push(...res.items);
+        if (items.length >= res.total || !res.items.length) break;
+      }
+      const tmp = document.createElement('div');
+      const text = (v) => {
+        tmp.innerHTML = String(v ?? '');
+        $all('.cell-sub', tmp).forEach((el) => el.prepend(' — '));
+        return tmp.textContent.replace(/\s+/g, ' ').trim();
+      };
+      const rows = [[...(numbered ? ['No.'] : []), ...cfg.columns.map((c) => c.label)],
+        ...items.map((it, i) => [...(numbered ? [i + 1] : []), ...cfg.columns.map((c) => text(c.render(it)))])];
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      downloadCsv(`${slug || 'data'}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      toast(`${items.length.toLocaleString('id-ID')} baris diekspor ke CSV.`, 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      exportBtn.disabled = false;
+    }
+  });
+
   load();
-  return { reload: load, state };
+  loadStats();
+  return { reload: () => { loadStats(); return load(); }, state };
 }
 
 // ---------------------------------------------------------------------------

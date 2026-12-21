@@ -181,7 +181,7 @@ function renderShell(path, session) {
     const active = item.route === path;
     return html`<li><a href="#${item.route}" class="nav-link ${active ? 'is-active' : ''} ${item.ready ? '' : 'is-planned'}"
       ${active ? html`aria-current="page"` : ''}>
-      <span>${item.label}</span>${item.ready ? '' : html`<span class="badge">Tahap ${item.tahap}</span>`}</a></li>`;
+      ${icon(item.icon || 'file')}<span>${item.label}</span>${item.ready ? '' : html`<span class="badge">Tahap ${item.tahap}</span>`}</a></li>`;
   };
 
   const nav = MENU.map((group) => {
@@ -213,9 +213,9 @@ function renderShell(path, session) {
       <div class="sidebar-backdrop" id="backdrop"></div>
       <div class="content">
         <header class="topbar">
-          <button class="icon-btn" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button>
+          <button class="icon-btn icon-box" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button>
           <nav class="crumb" aria-label="Lokasi">
-            <a href="#/dashboard" aria-label="Dashboard">${icon('home')}</a>
+            <a class="icon-box" href="#/dashboard" aria-label="Dashboard">${icon('home')}</a>
             ${current && current.parent ? html`<span class="crumb-parent">${current.parent}</span>${icon('chevron', 'crumb-sep')}` : ''}
             <span class="topbar-title">${current ? current.label : 'Dashboard'}</span>
           </nav>
