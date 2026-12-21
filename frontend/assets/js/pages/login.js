@@ -1,46 +1,49 @@
 import { CONFIG } from '../config.js';
 import { store, IS_DEMO } from '../store.js';
 import { api } from '../api.js';
-import { html, mount, authLayout, $, withBusy, showFormError, formValues, dialog } from '../ui.js';
+import { html, mount, authLayout, $, withBusy, showFormError, formValues, dialog, bindPasswordToggles } from '../ui.js';
+import { icon } from '../icons.js';
 
 export function renderLogin(root, { navigate }) {
   const school = store.getSchool() || {};
 
   mount(root, authLayout(html`
-        <div class="auth-brand">
-          <img src="assets/img/icon.svg" alt="" width="40" height="40">
-          <h1>${CONFIG.APP_NAME}</h1>
-        </div>
-        <p class="school-chip">${school.namaSekolah || 'Sekolah (profil belum diisi)'}</p>
-        <h2>Masuk petugas</h2>
+        <div class="auth-badge"><img src="assets/img/logo.svg" alt="" width="84" height="70"></div>
+        <h2 class="auth-title">Masuk ke Akun Admin</h2>
+        <p class="auth-sub">Akses aplikasi ${CONFIG.APP_NAME}</p>
+        ${school.namaSekolah ? html`<p class="auth-school"><span class="school-chip">${school.namaSekolah}</span></p>` : ''}
         ${IS_DEMO ? html`<div class="alert alert-info demo-hint"><b>Mode demo.</b> Username <code>admin</code>, password <code>demo1234</code> (sudah terisi). Semua data adalah contoh dan hanya tersimpan di browser ini.</div>` : ''}
         <form id="loginForm" novalidate>
           <div class="form-alert alert alert-error" hidden></div>
-          <label class="field">
-            <span>Username</span>
-            <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <div class="field field-lg">
+            <label for="lgUser">${icon('user')} Username</label>
+            <input id="lgUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="Masukkan username Anda">
+          </div>
+          <div class="field field-lg">
+            <label for="lgPass">${icon('lock')} Password</label>
+            <div class="input-pw">
+              <input id="lgPass" name="password" type="password" autocomplete="current-password" required placeholder="Masukkan password Anda">
+              <button type="button" class="pw-toggle" data-pw-toggle aria-label="Tampilkan password" aria-pressed="false">${icon('eyeOff')}</button>
+            </div>
+          </div>
+          <label class="check check-lg">
+            <input type="checkbox" name="remember"> Ingat saya di perangkat ini
           </label>
-          <label class="field">
-            <span>Password</span>
-            <input name="password" type="password" autocomplete="current-password" required>
-          </label>
-          <label class="check">
-            <input type="checkbox" name="remember"> Ingat saya di perangkat ini (jangan dipakai di komputer bersama)
-          </label>
-          <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+          <button class="btn btn-primary btn-block btn-xl" type="submit">${icon('login')}<span>Masuk</span></button>
         </form>
-        <div class="auth-footer">
-          <button class="link" id="changeSchool" type="button">Ganti sekolah</button>
-          <span class="muted">Lupa password? Hubungi admin perpustakaan sekolah.</span>
-        </div>
+        <div class="auth-or"><span>atau</span></div>
+        ${IS_DEMO
+          ? html`<a class="auth-back" href="../pasang/"><span>${icon('arrowLeft')}</span>Pasang aplikasi untuk sekolah saya</a>`
+          : html`<button class="auth-back" id="changeSchool" type="button"><span>${icon('arrowLeft')}</span>Ganti sekolah</button>`}
+        <p class="auth-help">Lupa password? Hubungi admin perpustakaan sekolah. Tidak memakai komputer bersama? Centang “Ingat saya”.</p>
 `));
 
   const form = $('#loginForm', root);
+  bindPasswordToggles(root);
   if (IS_DEMO) {
     form.elements.username.value = 'admin';
     form.elements.password.value = 'demo1234';
-    form.querySelector('button[type=submit]').focus();
-    $('#changeSchool', root).hidden = true;
+    form.querySelector('button[type=submit]').focus({ preventScroll: true });
   } else {
     form.elements.username.focus();
   }
@@ -66,7 +69,7 @@ export function renderLogin(root, { navigate }) {
     });
   });
 
-  $('#changeSchool', root).addEventListener('click', async () => {
+  $('#changeSchool', root)?.addEventListener('click', async () => {
     const ok = await dialog({
       title: 'Ganti sekolah?',
       body: 'Perangkat ini akan diputus dari database sekolah saat ini. Data di spreadsheet tidak terpengaruh.',

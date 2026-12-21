@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProblem } from '../api.js';
 import { icon } from '../icons.js';
 import { initSaveStatus } from '../save-status.js';
-import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime } from '../ui.js';
+import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime, bindPasswordToggles } from '../ui.js';
 
 const app = document.getElementById('app');
 
@@ -65,15 +65,18 @@ function authCard(inner) {
     <div class="auth-brand"><img src="../assets/img/icon.svg" alt="" width="40" height="40">
       <h1>Pusat Lisensi</h1></div>
     <p class="school-chip">Khusus penyedia aplikasi</p>
-    ${inner}`, {
-    icon: '../assets/img/icon.svg',
-    title: 'Pusat Lisensi',
-    subtitle: CONFIG.APP_NAME,
-    headline: 'Kelola lisensi sekolah pembeli aplikasi.',
-    lead: 'Buat kode lisensi, pantau pemakaian, nonaktifkan, perpanjang, atau pindahkan lisensi.',
-    foot: 'Pusat tidak menyimpan dan tidak dapat melihat data perpustakaan sekolah.',
-  });
+    ${inner}`, AUTH_OPTS);
 }
+
+const AUTH_OPTS = {
+  base: '../',
+  title: 'Pusat Lisensi',
+  tagline: CONFIG.APP_NAME + ' · Panel Super Admin',
+  headline: html`Kelola <em>Lisensi</em> Sekolah dalam Satu Tempat`,
+  lead: 'Buat kode lisensi, pantau pemakaian, nonaktifkan, perpanjang, atau pindahkan lisensi sekolah pembeli aplikasi.',
+  pill: 'Pusat tidak menyimpan data perpustakaan sekolah',
+  features: [['key', 'Kelola Lisensi'], ['activity', 'Pantau Pemakaian'], ['shield', 'Aman & Terkendali']],
+};
 
 function renderConnect() {
   mount(app, authCard(html`
@@ -104,15 +107,29 @@ function renderConnect() {
 }
 
 function renderLogin() {
-  mount(app, authCard(html`
-    <h2>Masuk super admin</h2>
+  mount(app, authLayout(html`
+    <div class="auth-badge"><img src="../assets/img/logo.svg" alt="" width="84" height="70"></div>
+    <h2 class="auth-title">Masuk Super Admin</h2>
+    <p class="auth-sub">Pusat Lisensi ${CONFIG.APP_NAME}</p>
+    <p class="auth-school"><span class="school-chip">Khusus penyedia aplikasi</span></p>
     <form id="f" novalidate>
       <div class="form-alert alert alert-error" hidden></div>
-      <label class="field"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" required></label>
-      <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+      <div class="field field-lg">
+        <label for="pUser">${icon('user')} Username</label>
+        <input id="pUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="Masukkan username Anda">
+      </div>
+      <div class="field field-lg">
+        <label for="pPass">${icon('lock')} Password</label>
+        <div class="input-pw">
+          <input id="pPass" name="password" type="password" autocomplete="current-password" required placeholder="Masukkan password Anda">
+          <button type="button" class="pw-toggle" data-pw-toggle aria-label="Tampilkan password" aria-pressed="false">${icon('eyeOff')}</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block btn-xl" type="submit">${icon('login')}<span>Masuk</span></button>
     </form>
-    ${CONFIG.CENTRAL_API_URL ? '' : html`<div class="auth-footer"><button class="link" id="chg" type="button">Ganti URL pusat</button></div>`}`));
+    ${CONFIG.CENTRAL_API_URL ? '' : html`<div class="auth-or"><span>atau</span></div>
+      <button class="auth-back" id="chg" type="button"><span>${icon('arrowLeft')}</span>Ganti URL pusat</button>`}`, AUTH_OPTS));
+  bindPasswordToggles(app);
   const f = $('#f');
   f.elements.username.focus();
   f.addEventListener('submit', async (e) => {
