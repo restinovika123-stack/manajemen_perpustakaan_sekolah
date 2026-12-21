@@ -26,9 +26,12 @@ import { renderPrograms, renderActivities, renderDocumentation, renderEvaluation
 import { renderAccreditation, renderStandards, renderReportActivities, renderReportManagement, renderReportPeriodic, renderIplm, renderArchive, renderPrintSettings, renderBackup } from './pages/tahap4.js';
 import { renderUpdate, checkUpdateNotice } from './pages/update.js';
 import { renderClosing } from './pages/closing.js';
+import { renderInstall } from './pages/install.js';
+import { initPwa } from './pwa.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
 const app = document.getElementById('app');
+initPwa();
 
 // Halaman tanpa kerangka (layar penuh).
 const AUTH_ROUTES = {
@@ -45,6 +48,7 @@ const SHELL_ROUTES = {
   '/pengaturan/pengguna': renderUsers,
   '/pengaturan/pembaruan': renderUpdate,
   '/modul/tutup-buku': renderClosing,
+  '/pengaturan/pasang-perangkat': renderInstall,
   // Tahap 1A — data master
   '/modul/kategori': renderKategori,
   '/modul/jenis-koleksi': renderKategori,
@@ -235,6 +239,7 @@ function renderShell(path, session) {
             <div class="user-pop">
               <a href="#/pengaturan/akun">${icon('key')} Akun saya</a>
               <a href="panduan/index.html" target="_blank" rel="noopener">${icon('book')} Panduan petugas</a>
+              <a href="#/pengaturan/pasang-perangkat">${icon('download')} Pasang ke perangkat</a>
               ${isAdmin ? html`<a href="#/pengaturan/profil">${icon('gear')} Profil & aturan</a>` : ''}
               <button type="button" id="logoutBtn">${icon('logout')} Keluar</button>
             </div>

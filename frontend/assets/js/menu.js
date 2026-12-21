@@ -87,6 +87,7 @@ export const MENU = [
       { label: 'Pengaturan Cetak', route: '/modul/cetak', icon: 'printer', desc: 'Atur kop surat, tanda tangan, dan format cetak', ready: true },
       { label: 'Backup dan Pemulihan', route: '/modul/backup', icon: 'save', desc: 'Cadangkan dan pulihkan data perpustakaan', ready: true, adminOnly: true },
       { label: 'Tutup Buku Tahunan', route: '/modul/tutup-buku', icon: 'archive', desc: 'Pindahkan transaksi tahun lama ke arsip agar aplikasi tetap cepat', ready: true, adminOnly: true },
+      { label: 'Pasang ke Perangkat', route: '/pengaturan/pasang-perangkat', icon: 'download', desc: 'Pasang aplikasi di laptop, HP, MacBook, iPad, dan tablet', ready: true },
       { label: 'Akun Saya', route: '/pengaturan/akun', icon: 'user', desc: 'Lihat informasi akun, ganti password, dan kelola sesi login Anda', ready: true },
       { label: 'Kelola Pengguna', route: '/pengaturan/pengguna', icon: 'users', desc: 'Kelola akun petugas yang dapat masuk ke aplikasi', ready: true, adminOnly: true },
       { label: 'Pembaruan Aplikasi', route: '/pengaturan/pembaruan', icon: 'download', desc: 'Periksa versi server sekolah dan perbarui ke versi terbaru', ready: true, adminOnly: true },

@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Pustaka Sekolah — Administrasi Perpustakaan",
+  "short_name": "Pustaka Sekolah",
+  "description": "Aplikasi administrasi perpustakaan sekolah: sirkulasi, kunjungan, inventaris, kegiatan, dan laporan.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7fd",
+  "theme_color": "#1d4ed8",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "assets/img/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/pwa/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/img/pwa/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Peminjaman", "url": "./#/modul/peminjaman", "icons": [{ "src": "assets/img/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Pengembalian", "url": "./#/modul/pengembalian", "icons": [{ "src": "assets/img/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Kunjungan", "url": "./#/modul/kunjungan", "icons": [{ "src": "assets/img/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

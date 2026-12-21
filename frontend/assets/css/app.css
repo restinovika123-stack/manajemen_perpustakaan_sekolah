@@ -1154,3 +1154,23 @@ textarea { min-height: 90px; }
 .closing-check li.is-ok .icon { color: var(--c-success, #15803d); }
 .closing-check li.is-warn .icon { color: #b45309; }
 .closing-act { display: flex; justify-content: flex-end; }
+
+/* ---------- Pasang ke perangkat (PWA) ---------- */
+.install-status { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.install-status > .icon { width: 28px; height: 28px; flex: none; color: var(--c-primary, #1d4ed8); }
+.install-status.is-ok > .icon { color: var(--c-success, #15803d); }
+.install-status > div { flex: 1 1 260px; }
+.install-status p { margin: 4px 0 0; }
+.install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.install-card { margin: 0; }
+.install-card.is-match { border-color: #f5b82e; box-shadow: 0 0 0 2px rgba(245, 184, 46, .35); }
+.install-card-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.install-card-head h2 { margin: 0; font-size: 16px; }
+.install-card-head p { margin: 2px 0 0; }
+.install-card-head .pill { margin-left: auto; white-space: nowrap; }
+.install-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #eaf2ff; color: #1d4ed8; flex: none; }
+.install-ico .icon { width: 22px; height: 22px; }
+.install-card ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.55; }
+.install-notes { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.auth-install { margin: 10px auto 0; display: flex; }
+@media (max-width: 820px) { .install-grid { grid-template-columns: minmax(0, 1fr); } }
