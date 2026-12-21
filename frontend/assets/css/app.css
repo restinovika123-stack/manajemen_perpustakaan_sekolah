@@ -780,3 +780,144 @@ body.sidebar-collapsed .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
   .auth-card .auth-title { font-size: 24px; }
   .auth-sub { font-size: 15px; }
 }
+
+/* =====================================================================
+   Tema 3 — komponen semua halaman diselaraskan dengan desain login &
+   dashboard (sudut lebih bulat, isian lebih tinggi, judul biru tua).
+   ===================================================================== */
+:root { --radius: 18px; --radius-ctl: 12px; --c-text: #0f1b33; --c-muted: #5b6780; --ring: 0 0 0 4px rgb(37 99 235 / .14); }
+body { background: #f1f5fb; }
+h1, h2, h3 { color: var(--navy); }
+
+/* Judul halaman */
+.page > .page-head { padding: 22px 28px 6px; }
+.page > * { margin-left: 28px; margin-right: 28px; }
+.page-head h1 { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.page-head p { font-size: 14px; color: var(--c-muted); margin-top: 4px; }
+.eyebrow { font-size: 12.5px; font-weight: 600; color: #64748b; }
+.page { gap: 16px; padding-bottom: 32px; }
+
+/* Tombol */
+.btn { min-height: 40px; padding: .45rem 1.05rem; border-radius: var(--radius-ctl); border: 1.5px solid #d7deea; color: var(--navy); font: 650 13.5px var(--font); transition: background .15s, border-color .15s, box-shadow .15s; }
+.btn:hover { background: #f5f8fe; border-color: #c3cee2; }
+.btn .ico { width: 18px; height: 18px; }
+.btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; box-shadow: 0 6px 16px rgb(29 78 216 / .22); }
+.btn-primary:hover { background: #1e40af; border-color: #1e40af; }
+.btn-danger { background: #dc2626; border-color: #dc2626; color: #fff; box-shadow: 0 6px 16px rgb(220 38 38 / .2); }
+.btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+.btn-danger-ghost { color: #dc2626; }
+.btn-ghost { border-color: transparent; box-shadow: none; }
+.btn-small { min-height: 32px; padding: .2rem .7rem; font-size: 12.5px; border-radius: 9px; border-width: 1px; }
+.btn-block { min-height: 46px; }
+.btn-wide { min-width: 220px; }
+.btn.btn-xl { min-height: 56px; padding: .6rem 1.4rem; border-radius: 14px; font-size: 17px; font-weight: 750; }
+.btn.btn-xl .ico { width: 22px; height: 22px; }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, .link:focus-visible { box-shadow: var(--ring); }
+
+/* Isian */
+input, select, textarea { min-height: 42px; padding: .5rem .85rem; border: 1.5px solid #d7deea; border-radius: var(--radius-ctl); font-size: 14px; transition: border-color .15s, box-shadow .15s; }
+input::placeholder, textarea::placeholder { color: #94a3b8; }
+input:focus, select:focus, textarea:focus { border-color: #2563eb; box-shadow: var(--ring); outline: none; }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 18px; height: 18px; padding: 0; accent-color: #1d4ed8; box-shadow: none; }
+textarea { min-height: 90px; }
+.field > span, .field:not(.field-lg) > label { color: var(--navy); font-size: 13.5px; font-weight: 700; }
+.field { gap: .4rem; margin-bottom: 1rem; }
+.hint { color: #64748b; font-size: 12.5px; }
+.fbar { gap: 10px; }
+.fbar input, .fbar select { min-height: 42px; }
+.form-section { color: var(--navy); font-weight: 750; letter-spacing: .05em; border-top-color: #e6ebf5; }
+
+/* Kartu & panel */
+.card { padding: 20px 22px; border: 1px solid #e6ebf5; border-radius: var(--radius); box-shadow: 0 2px 6px rgb(15 37 87 / .04), 0 12px 32px rgb(15 37 87 / .06); }
+.card > h2 { margin: -20px -22px 16px; padding: 14px 22px; font-size: 16px; font-weight: 800; border-bottom: 1px solid #eef2f8; }
+.card > h2:only-child { margin-bottom: -20px; }
+.card h3 { color: #64748b; font-size: 12px; }
+.card-flush { padding: 0; }
+.mini-stats { gap: 14px; }
+.mini-stats > div { padding: 16px 18px; border: 1px solid #e6ebf5; border-radius: 16px; box-shadow: 0 2px 6px rgb(15 37 87 / .04), 0 10px 26px rgb(15 37 87 / .05); }
+.mini-stats b { color: var(--navy); font-size: 24px; font-weight: 800; }
+.mini-stats span { font-size: 12.5px; }
+.stats { border-radius: var(--radius); }
+.stat-value { color: var(--navy); font-weight: 800; }
+
+/* Tabel */
+.table { font-size: 13.5px; }
+.table th, .table td { padding: .75rem 1rem; border-bottom-color: #eef2f8; }
+.table th { background: #f6f8fd; color: #5b6780; font-size: 11.5px; letter-spacing: .05em; border-bottom-color: #e6ebf5; }
+.table tbody tr:hover td { background: #f7faff; }
+.table td b, .table td strong { color: var(--navy); }
+.pager { padding: 12px 16px; font-size: 12.5px; border-top-color: #eef2f8; }
+
+/* Status */
+.pill { padding: .2rem .65rem; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+
+/* Pesan */
+.alert { padding: .8rem 1rem; border-radius: 12px; font-size: 13.5px; border-width: 1px; }
+.toast { padding: .8rem 1.05rem; border-radius: 12px; font-size: 13.5px; box-shadow: 0 12px 30px rgb(15 37 87 / .25); }
+.toast-success { background: #16a34a; }
+.toast-error { background: #dc2626; }
+.toast-warn { background: #d97706; }
+.empty { padding: 48px 24px; border: 1.5px dashed #c9d4e7; border-radius: var(--radius); background: #fff; color: var(--c-muted); }
+.empty::before { width: 56px; height: 56px; border-radius: 50%; background: #e7efff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5c3-1.3 6.5-1.3 10 1v14c-3.5-2.3-7-2.3-10-1z'/%3E%3Cpath d='M22 5c-3-1.3-6.5-1.3-10 1v14c3.5-2.3 7-2.3 10-1z'/%3E%3C/svg%3E") center / 26px no-repeat; }
+
+/* Dialog */
+.dialog { border-radius: 22px; box-shadow: 0 30px 80px rgb(15 37 87 / .3); }
+.dialog::backdrop { background: rgb(15 37 87 / .45); backdrop-filter: blur(2px); }
+.dialog > form, .dialog .dlg { padding: 24px 26px 0; }
+.dialog-title { font-size: 20px; font-weight: 800; color: var(--navy); margin-bottom: .6rem; }
+.dialog-body { font-size: 14px; color: #334155; }
+.dialog-actions { margin: 20px -26px 0; padding: 14px 26px; gap: .6rem; background: #f8fafd; border-top: 1px solid #eef2f8; border-radius: 0 0 22px 22px; }
+
+/* Tab & langkah */
+.tabs { display: inline-flex; gap: 4px; padding: 4px; border: 0; border-radius: 14px; background: #e6ecf7; align-self: flex-start; }
+.tabs a, .tabs button { margin: 0; padding: 8px 16px; border: 0; border-radius: 10px; color: #475569; font-weight: 650; }
+.tabs a:hover, .tabs button:hover { color: var(--navy); }
+.tabs .is-active { background: #fff; color: var(--navy); box-shadow: 0 2px 8px rgb(15 37 87 / .12); }
+.steps { border: 1px solid #e6ebf5; border-radius: 16px; box-shadow: 0 2px 6px rgb(15 37 87 / .04); }
+.steps > div { padding: 12px 16px; font-size: 13.5px; border-right-color: #eef2f8; }
+.steps i { width: 26px; height: 26px; font-size: 12px; background: #eef2f8; color: #475569; }
+.steps .is-on { background: #eef4ff; color: var(--navy); }
+.steps .is-on i { background: #2563eb; color: #fff; }
+
+/* ---------- Ganti password & Akun Saya ---------- */
+.auth-badge-lock { color: #1d4ed8; }
+.auth-badge-lock .ico { width: 54px; height: 54px; stroke-width: 1.8; }
+.auth-sub b { color: var(--navy); }
+.pw-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: -.2rem 0 1.2rem; padding: 12px 14px; list-style: none; border-radius: 12px; background: #f6f8fd; font-size: 13px; color: #64748b; }
+.pw-rules li { display: flex; align-items: center; gap: 8px; }
+.pw-rules .ico { width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: #e2e8f0; color: #fff; stroke-width: 3; transition: background .15s; }
+.pw-rules li.is-ok { color: #15803d; font-weight: 600; }
+.pw-rules li.is-ok .ico { background: #16a34a; }
+.account-grid { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
+.profile-top { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.profile-top h2 { margin: 0; font-size: 20px; font-weight: 800; }
+.profile-top p { margin: 0 0 6px; }
+.avatar-lg { display: grid; place-items: center; flex: none; width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #0f2557); color: #fff; font-size: 26px; font-weight: 800; box-shadow: 0 0 0 5px #e7efff; }
+.info-list { margin: 0 0 18px; padding: 0; list-style: none; border: 1px solid #eef2f8; border-radius: 14px; }
+.info-list li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; font-size: 13.5px; }
+.info-list li + li { border-top: 1px solid #eef2f8; }
+.info-list .ico { width: 19px; height: 19px; color: #2563eb; }
+.info-list span { color: var(--c-muted); }
+.info-list b { color: var(--navy); text-align: right; }
+.security-box { display: flex; gap: 14px; padding: 16px; border-radius: 14px; background: #fff8e6; border: 1px solid #fde7b0; }
+.security-box b { color: var(--navy); }
+.security-box p { margin: 4px 0 10px; }
+.security-ico { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: #f5b82e; color: #0f2557; }
+.card-title-ico { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.card-title-ico > span { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 14px; background: #e7efff; color: #1d4ed8; }
+.card-title-ico h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.card-title-ico p { margin: 2px 0 0; }
+.password-card .field-lg input { min-height: 50px; }
+@media (max-width: 1100px) { .account-grid { grid-template-columns: minmax(0, 1fr); } }
+.info-list b { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 820px) {
+  .page > .page-head { padding: 16px 16px 4px; }
+  .page > * { margin-left: 16px; margin-right: 16px; }
+  .page-head h1 { font-size: 22px; }
+  .pw-rules { grid-template-columns: 1fr; }
+  .tabs { max-width: 100%; overflow-x: auto; }
+}
+.install-cta { margin-top: 1.25rem; padding: 14px 16px; border: 1.5px dashed #c9d4e7; border-radius: 14px; background: #f8fafd; color: #475569; }
+.install-cta b { color: var(--navy); }
+.auth-sub code { font-size: .85em; }
+.demo-cta a { font-weight: 650; }

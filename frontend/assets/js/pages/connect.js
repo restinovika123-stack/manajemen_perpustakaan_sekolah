@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { store } from '../store.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError } from '../api.js';
 import { html, mount, authLayout, $, withBusy, showFormError } from '../ui.js';
+import { icon } from '../icons.js';
 
 export function renderConnect(root, { navigate }) {
   // Mendukung tautan siap pakai: .../#/hubungkan?api=<URL Web App>
@@ -10,25 +11,22 @@ export function renderConnect(root, { navigate }) {
   const prefill = params.get('api') || store.getApiUrl() || '';
 
   mount(root, authLayout(html`
-        <div class="auth-brand">
-          <img src="assets/img/icon.svg" alt="" width="40" height="40">
-          <h1>${CONFIG.APP_NAME}</h1>
-        </div>
-        <h2>Hubungkan ke database sekolah</h2>
-        <p class="muted">Tempel URL Web App dari spreadsheet perpustakaan sekolah Anda.
+        <div class="auth-badge auth-badge-lock">${icon('database')}</div>
+        <h2 class="auth-title">Hubungkan Database Sekolah</h2>
+        <p class="auth-sub">Tempel URL Web App dari spreadsheet perpustakaan sekolah Anda.
           URL ini didapat setelah menjalankan <em>Deploy → New deployment → Web app</em> di Apps Script.</p>
         <form id="connectForm" novalidate>
           <div class="form-alert alert alert-error" hidden></div>
-          <label class="field">
-            <span>URL Web App</span>
-            <input name="apiUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" required
+          <div class="field field-lg">
+            <label for="apiUrl">${icon('database')} URL Web App</label>
+            <input id="apiUrl" name="apiUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" required
               placeholder="https://script.google.com/macros/s/…/exec" value="${prefill}">
-          </label>
-          <button class="btn btn-primary btn-block" type="submit">Hubungkan</button>
+          </div>
+          <button class="btn btn-primary btn-block btn-xl" type="submit">${icon('arrow')}<span>Hubungkan</span></button>
         </form>
         <div class="install-cta">
           <b>Sekolah baru?</b> Pasang aplikasi dalam ±2–3 menit dengan panduan langkah demi langkah.
-          <a class="btn btn-block" href="pasang/">Pasang aplikasi untuk sekolah saya →</a>
+          <a class="btn btn-block" href="pasang/">${icon('plus')}<span>Pasang aplikasi untuk sekolah saya</span></a>
         </div>
         <p class="demo-cta">Ingin melihat dulu? <a href="demo/">Coba demo dengan data contoh →</a></p>
 `));

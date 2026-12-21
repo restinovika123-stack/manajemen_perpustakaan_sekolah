@@ -60,14 +60,6 @@ onAuthProblem((err) => {
   route();
 });
 
-function authCard(inner) {
-  return authLayout(html`
-    <div class="auth-brand"><img src="../assets/img/icon.svg" alt="" width="40" height="40">
-      <h1>Pusat Lisensi</h1></div>
-    <p class="school-chip">Khusus penyedia aplikasi</p>
-    ${inner}`, AUTH_OPTS);
-}
-
 const AUTH_OPTS = {
   base: '../',
   title: 'Pusat Lisensi',
@@ -79,22 +71,26 @@ const AUTH_OPTS = {
 };
 
 function renderConnect() {
-  mount(app, authCard(html`
-    <h2>Hubungkan ke Pusat Lisensi</h2>
-    <p class="muted">Tempel URL Web App dari spreadsheet Pusat Lisensi Anda (berakhiran <code>/exec</code>).
+  mount(app, authLayout(html`
+    <div class="auth-badge auth-badge-lock">${icon('database')}</div>
+    <h2 class="auth-title">Hubungkan Pusat Lisensi</h2>
+    <p class="auth-sub">Tempel URL Web App dari spreadsheet Pusat Lisensi Anda (berakhiran <code>/exec</code>).
       Agar langkah ini tidak muncul lagi, isi <code>CENTRAL_API_URL</code> di <code>assets/js/config.js</code>.</p>
     <form id="f" novalidate>
       <div class="form-alert alert alert-error" hidden></div>
-      <label class="field"><span>URL Web App Pusat</span><input name="url" type="url" spellcheck="false" required></label>
-      <button class="btn btn-primary btn-block" type="submit">Hubungkan</button>
-    </form>`));
+      <div class="field field-lg">
+        <label for="pusatUrl">${icon('database')} URL Web App Pusat</label>
+        <input id="pusatUrl" name="url" type="url" spellcheck="false" required placeholder="https://script.google.com/macros/s/…/exec">
+      </div>
+      <button class="btn btn-primary btn-block btn-xl" type="submit">${icon('arrow')}<span>Hubungkan</span></button>
+    </form>`, AUTH_OPTS));
   const f = $('#f');
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const url = normalizeApiUrl(f.elements.url.value);
     showFormError(f, null);
     if (!isValidApiUrl(url)) return showFormError(f, new ApiError('VALIDATION', 'URL Web App tidak valid.', { field: 'url' }));
-    await withBusy(f.querySelector('button'), async () => {
+    await withBusy(f.querySelector('button[type=submit]'), async () => {
       try {
         const info = await api('system.info', {}, { url, token: null });
         if (info.kind !== 'pusat') throw new ApiError('WRONG', 'URL ini adalah backend sekolah, bukan Pusat Lisensi.');
@@ -135,7 +131,7 @@ function renderLogin() {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     showFormError(f, null);
-    await withBusy(f.querySelector('button'), async () => {
+    await withBusy(f.querySelector('button[type=submit]'), async () => {
       try {
         const r = await call('auth.login', { username: f.elements.username.value.trim(), password: f.elements.password.value, userAgent: navigator.userAgent }, { noAuth: true });
         store.setSession({ token: r.token, expiresAt: r.expiresAt, user: r.user });
@@ -146,31 +142,61 @@ function renderLogin() {
   $('#chg')?.addEventListener('click', () => { store.clearUrl(); route(); });
 }
 
-function passwordFormHtml(oldLabel) {
+function pwFieldHtml(id, name, label, autocomplete, placeholder) {
+  return html`<div class="field field-lg">
+      <label for="${id}">${icon('lock')} ${label}</label>
+      <div class="input-pw">
+        <input id="${id}" name="${name}" type="password" autocomplete="${autocomplete}" required placeholder="${placeholder}">
+        <button type="button" class="pw-toggle" data-pw-toggle aria-label="Tampilkan password" aria-pressed="false">${icon('eyeOff')}</button>
+      </div>
+    </div>`;
+}
+
+function passwordFormHtml(oldLabel, { block = false } = {}) {
   return html`<form id="pw" novalidate>
     <div class="form-alert alert alert-error" hidden></div>
-    <label class="field"><span>${oldLabel}</span><input name="oldPassword" type="password" autocomplete="current-password" required></label>
-    <label class="field"><span>Password baru</span><input name="newPassword" type="password" autocomplete="new-password" required>
-      <small class="hint">Minimal 10 karakter, mengandung huruf dan angka.</small></label>
-    <label class="field"><span>Ulangi password baru</span><input name="confirm" type="password" autocomplete="new-password" required></label>
-    <button class="btn btn-primary" type="submit">Simpan password</button>
+    ${pwFieldHtml('pwOld', 'oldPassword', oldLabel, 'current-password', `Masukkan ${oldLabel.toLowerCase()}`)}
+    ${pwFieldHtml('pwNew', 'newPassword', 'Password baru', 'new-password', 'Buat password baru')}
+    ${pwFieldHtml('pwConfirm', 'confirm', 'Ulangi password baru', 'new-password', 'Ketik ulang password baru')}
+    <ul class="pw-rules" aria-live="polite">
+      <li data-rule="len">${icon('check')}Minimal 10 karakter</li>
+      <li data-rule="alpha">${icon('check')}Mengandung huruf</li>
+      <li data-rule="digit">${icon('check')}Mengandung angka</li>
+      <li data-rule="same">${icon('check')}Ulangan password sama</li>
+    </ul>
+    <button class="btn btn-primary btn-xl ${block ? 'btn-block' : 'btn-wide'}" type="submit">${icon('check')}<span>Simpan password</span></button>
   </form>`;
 }
 
 function bindPasswordForm(onDone) {
   const f = $('#pw');
+  bindPasswordToggles(f);
+  const rules = {
+    len: (v) => v.length >= 10,
+    alpha: (v) => /[A-Za-z]/.test(v),
+    digit: (v) => /[0-9]/.test(v),
+    same: (v, c) => v !== '' && v === c,
+  };
+  const refresh = () => {
+    const v = f.elements.newPassword.value;
+    const c = f.elements.confirm.value;
+    $all('[data-rule]', f).forEach((li) => li.classList.toggle('is-ok', rules[li.dataset.rule](v, c)));
+  };
+  f.elements.newPassword.addEventListener('input', refresh);
+  f.elements.confirm.addEventListener('input', refresh);
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     showFormError(f, null);
     if (f.elements.newPassword.value !== f.elements.confirm.value) {
       return showFormError(f, new ApiError('VALIDATION', 'Ulangan password baru tidak sama.', { field: 'confirm' }));
     }
-    await withBusy(f.querySelector('button'), async () => {
+    await withBusy(f.querySelector('button[type=submit]'), async () => {
       try {
         const r = await call('auth.changePassword', { oldPassword: f.elements.oldPassword.value, newPassword: f.elements.newPassword.value });
         const s = store.session();
         store.setSession({ ...s, user: r.user });
         f.reset();
+        refresh();
         toast('Password berhasil diganti.', 'success');
         onDone?.();
       } catch (err) { showFormError(f, err); }
@@ -179,9 +205,24 @@ function bindPasswordForm(onDone) {
 }
 
 function renderForceChange(s) {
-  mount(app, authCard(html`<h2>Buat password baru</h2>
-    <p class="muted">Halo, ${s.user.nama}. Ganti password sementara sebelum melanjutkan.</p>${passwordFormHtml('Password sementara')}`));
+  mount(app, authLayout(html`
+    <div class="auth-badge auth-badge-lock">${icon('key')}</div>
+    <h2 class="auth-title">Buat Password Baru</h2>
+    <p class="auth-sub">Halo, <b>${s.user.nama}</b>. Ganti password sementara sebelum melanjutkan.</p>
+    ${passwordFormHtml('Password sementara', { block: true })}
+    <div class="auth-or"><span>atau</span></div>
+    <button class="auth-back" id="cancelPw" type="button"><span>${icon('logout')}</span>Keluar</button>`, {
+    ...AUTH_OPTS,
+    headline: html`Amankan <em>Akun</em> Pusat Lisensi`,
+    lead: 'Password sementara hanya untuk masuk pertama kali. Buat password pribadi yang kuat sebelum mengelola lisensi sekolah.',
+    pill: 'Jangan bagikan password kepada siapa pun',
+  }));
   bindPasswordForm(() => go('/'));
+  $('#cancelPw').addEventListener('click', async () => {
+    try { await call('auth.logout'); } catch { /* tetap keluar */ }
+    store.clearSession();
+    route();
+  });
 }
 
 // ---------- Kerangka ----------
@@ -330,7 +371,7 @@ async function pageLicenses(main, s) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     showFormError(form, null);
-    await withBusy(form.querySelector('button'), async () => {
+    await withBusy(form.querySelector('button[type=submit]'), async () => {
       try {
         const r = await call('licenses.create', formValues(form), { requestId: newRequestId() });
         await dialog({
@@ -462,7 +503,7 @@ async function pageAccounts(main, s) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     showFormError(f, null);
-    await withBusy(f.querySelector('button'), async () => {
+    await withBusy(f.querySelector('button[type=submit]'), async () => {
       try {
         const v = formValues(f);
         v.username = v.username.toLowerCase();
@@ -503,8 +544,31 @@ async function pageActivity(main) {
 // ---------- Halaman: Akun saya ----------
 async function pageMe(main, s) {
   document.title = 'Akun saya — Pusat Lisensi';
-  mount(main, html`<div class="page"><header class="page-head"><h1>Akun saya</h1></header>
-    <section class="card narrow"><h2>Ganti password</h2>${passwordFormHtml('Password lama')}</section></div>`);
+  const u = s.user;
+  const initials = String(u.nama || u.username || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  const role = u.role === 'superadmin' ? 'Super Admin' : 'Admin Pusat';
+  mount(main, html`<div class="page">
+    <header class="page-head"><h1>Akun saya</h1><p class="muted">Informasi akun dan penggantian password Pusat Lisensi.</p></header>
+    <div class="account-grid">
+      <section class="card profile-card">
+        <div class="profile-top">
+          <div class="avatar-lg" aria-hidden="true">${initials}</div>
+          <div><h2>${u.nama}</h2><p class="muted">@${u.username}</p><span class="pill pill-info">${role}</span></div>
+        </div>
+        <ul class="info-list">
+          <li>${icon('user')}<span>Username</span><b>${u.username}</b></li>
+          <li>${icon('badge')}<span>Peran</span><b>${role}</b></li>
+          <li>${icon('clock')}<span>Login terakhir</span><b>${formatDateTime(u.lastLoginAt)}</b></li>
+        </ul>
+      </section>
+      <section class="card password-card">
+        <div class="card-title-ico">
+          <span>${icon('key')}</span>
+          <div><h2>Ganti Password</h2><p class="muted small">Password baru berlaku untuk login berikutnya.</p></div>
+        </div>
+        ${passwordFormHtml('Password lama')}
+      </section>
+    </div></div>`);
   bindPasswordForm();
 }
 
