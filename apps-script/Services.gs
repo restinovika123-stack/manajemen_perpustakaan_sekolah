@@ -79,7 +79,7 @@ function visitsDelete_(payload, ctx) {
   var t = Table_('KUNJUNGAN');
   var row = getById_(t, 'kunjunganId', payload.kunjunganId, 'Kunjungan');
   if (row.tanggal !== todayLocal_()) throw AppError_(ERR.CONFLICT, 'Hanya kunjungan hari ini yang dapat dihapus (salah catat).');
-  t.sheet.deleteRow(row._row);
+  t.deleteRow(row._row);
   logActivity_(ctx, 'visits.delete', 'KUNJUNGAN', row.kunjunganId, 'Menghapus kunjungan salah catat: ' + row.namaSnapshot);
   return { deleted: true };
 }

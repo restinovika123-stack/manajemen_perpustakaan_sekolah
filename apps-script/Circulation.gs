@@ -103,7 +103,7 @@ function holidaysCreate_(payload, ctx) {
 function holidaysDelete_(payload, ctx) {
   var t = Table_('HARI_LIBUR');
   var row = getById_(t, 'liburId', payload.liburId, 'Hari libur');
-  t.sheet.deleteRow(row._row);
+  t.deleteRow(row._row);
   logActivity_(ctx, 'holidays.delete', 'HARI_LIBUR', row.liburId, 'Menghapus libur ' + row.tanggal + ' ' + row.keterangan);
   return { deleted: true };
 }

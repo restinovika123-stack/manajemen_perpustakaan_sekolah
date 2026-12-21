@@ -271,7 +271,7 @@ function cleanupSessions() {
     });
     // Hapus dari bawah agar nomor baris di atasnya tidak bergeser.
     rows.sort(function (a, b) { return b._row - a._row; }).forEach(function (s) {
-      sessions.sheet.deleteRow(s._row);
+      sessions.deleteRow(s._row);
     });
   });
 }

@@ -3,12 +3,16 @@
  *
  * - Kolom dipetakan dari baris header (baris 1), sehingga urutan kolom bebas.
  * - Nilai dikonversi sesuai tipe di SCHEMA saat dibaca dan ditulis.
- * - Baca/tulis memakai operasi batch (getValues/setValues).
+ * - Baca/tulis memakai operasi batch (getValues/setValues). Isi sheet dibaca
+ *   paling banyak sekali per eksekusi, lalu dilayani dari memori.
  * - Penulisan yang mengubah stok/status harus dibungkus withLock_() (router
  *   melakukannya otomatis untuk route bertanda lock: true).
  */
 
-var DB_CACHE_ = {}; // cache header per eksekusi
+var DB_CACHE_ = {}; // tabel (header + salinan isi) per eksekusi
+
+/** Tabel yang hanya ditambah barisnya dan bisa sangat besar: isinya tidak dibaca utuh. */
+var APPEND_ONLY_TABLES_ = { LOG_AKTIVITAS: true };
 
 function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet();
@@ -29,8 +33,19 @@ function Table_(name) {
   specs.forEach(function (s) { typeByName[s.name] = s.type; });
 
   var sheet = getSheet_(name);
-  var lastCol = sheet.getLastColumn();
-  var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+  // Tabel yang hanya ditambah (log) cukup dibaca header-nya; tabel lain dibaca
+  // utuh sekali (header + isi) dalam satu panggilan.
+  var snap = null;      // array baris (tanpa header), indeks 0 = baris 2
+  var lastRowKnown = -1;
+  var headers;
+  if (APPEND_ONLY_TABLES_[name]) {
+    headers = readHeadersCached_(name, sheet);
+  } else {
+    var all = sheet.getDataRange().getValues();
+    headers = all.length ? all[0].map(String) : [];
+    snap = all.slice(1);
+    lastRowKnown = headers.some(function (h) { return h; }) || snap.length ? all.length : 0;
+  }
   var indexByName = {};
   headers.forEach(function (h, i) { if (h) indexByName[h] = i; });
   specs.forEach(function (s) {
@@ -38,6 +53,23 @@ function Table_(name) {
       throw AppError_(ERR.NOT_SETUP, 'Kolom "' + s.name + '" tidak ada di sheet ' + name + '. Jalankan menu Setup untuk memperbarui struktur.');
     }
   });
+
+  // Salinan isi sheet untuk satu eksekusi: dibaca sekali (satu panggilan
+  // getValues), lalu semua pencarian berikutnya dilayani dari memori. Setiap
+  // penulisan lewat tabel ini memperbarui salinan agar tetap sama dengan sheet.
+  var maxRowsKnown = -1;
+
+  function lastRow_() {
+    if (lastRowKnown < 0) lastRowKnown = sheet.getLastRow();
+    return lastRowKnown;
+  }
+  function load_() {
+    if (snap) return snap;
+    var lr = lastRow_();
+    snap = lr < 2 || !headers.length ? [] : sheet.getRange(2, 1, lr - 1, headers.length).getValues();
+    return snap;
+  }
+  function invalidate_() { snap = null; lastRowKnown = -1; maxRowsKnown = -1; }
 
   var table = {
     name: name,
@@ -53,9 +85,7 @@ function Table_(name) {
 
     /** Semua baris sebagai objek. Setiap objek punya properti _row (nomor baris saat dibaca). */
     all: function () {
-      var lastRow = sheet.getLastRow();
-      if (lastRow < 2) return [];
-      var values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+      var values = load_();
       var out = [];
       for (var r = 0; r < values.length; r++) {
         var row = values[r];
@@ -65,25 +95,26 @@ function Table_(name) {
       return out;
     },
 
-    /** Cari baris pertama dengan field === value. Hanya membaca satu kolom untuk pencarian. */
+    /** Cari baris pertama dengan field === value. */
     findOne: function (field, value) {
       var row = table.findRowNumber(field, value);
       return row ? table.getRow(row) : null;
     },
 
     findRowNumber: function (field, value) {
-      var lastRow = sheet.getLastRow();
-      if (lastRow < 2) return 0;
-      var colValues = sheet.getRange(2, table.col(field), lastRow - 1, 1).getValues();
+      var values = load_();
+      var c = table.col(field) - 1;
       var needle = String(value);
-      for (var i = 0; i < colValues.length; i++) {
-        if (String(colValues[i][0]) === needle) return i + 2;
+      for (var i = 0; i < values.length; i++) {
+        if (String(values[i][c]) === needle) return i + 2;
       }
       return 0;
     },
 
     getRow: function (rowNumber) {
-      var row = sheet.getRange(rowNumber, 1, 1, headers.length).getValues()[0];
+      var values = load_();
+      var row = values[rowNumber - 2];
+      if (!row) row = headers.map(function () { return ''; });
       return rowToObject_(table, row, rowNumber);
     },
 
@@ -93,12 +124,23 @@ function Table_(name) {
 
     insertMany: function (objs) {
       if (!objs.length) return [];
-      var start = sheet.getLastRow() + 1;
-      ensureRows_(sheet, start + objs.length - 1);
+      var start = lastRow_() + 1;
+      var needed = start + objs.length - 1;
+      if (maxRowsKnown < 0) maxRowsKnown = sheet.getMaxRows();
+      if (needed > maxRowsKnown) {
+        var add = Math.max(needed - maxRowsKnown, 100);
+        sheet.insertRowsAfter(maxRowsKnown, add);
+        maxRowsKnown += add;
+      }
       var rows = objs.map(function (o) { return objectToRow_(table, o); });
       var range = sheet.getRange(start, 1, rows.length, headers.length);
       range.setNumberFormats(rows.map(function () { return numberFormatsFor_(table); }));
       range.setValues(rows);
+      lastRowKnown = start + rows.length - 1;
+      if (snap) {
+        while (snap.length < start - 2) snap.push(headers.map(function () { return ''; }));
+        rows.forEach(function (r) { snap.push(r.slice()); });
+      }
       return objs.map(function (o, i) {
         var copy = shallowCopy_(o);
         copy._row = start + i;
@@ -106,23 +148,91 @@ function Table_(name) {
       });
     },
 
-    /** Perbarui sebagian field pada baris tertentu. Hanya menulis kolom yang berubah. */
+    /**
+     * Perbarui sebagian field pada baris tertentu. Kolom yang diubah ditulis
+     * dalam satu panggilan setValues (rentang dari kolom terkiri sampai
+     * terkanan yang berubah; kolom di antaranya ditulis ulang dengan nilai
+     * yang sama dari salinan).
+     */
     update: function (rowNumber, patch) {
-      Object.keys(patch).forEach(function (field) {
-        if (field === '_row') return;
-        var cell = sheet.getRange(rowNumber, table.col(field));
-        cell.setValue(toCell_(table.typeOf(field), patch[field]));
+      var fields = Object.keys(patch).filter(function (f) { return f !== '_row'; });
+      if (!fields.length) return;
+      var cells = {};
+      var minC = Infinity, maxC = -1;
+      fields.forEach(function (f) {
+        var c = table.col(f) - 1;
+        cells[c] = toCell_(table.typeOf(f), patch[f]);
+        if (c < minC) minC = c;
+        if (c > maxC) maxC = c;
       });
+      var values = load_();
+      var current = values[rowNumber - 2];
+      if (!current) {
+        // Baris di luar salinan (seharusnya tidak terjadi): tulis per sel.
+        Object.keys(cells).forEach(function (c) { sheet.getRange(rowNumber, Number(c) + 1).setValue(cells[c]); });
+        invalidate_();
+        return;
+      }
+      var line = [];
+      for (var c = minC; c <= maxC; c++) {
+        var v = Object.prototype.hasOwnProperty.call(cells, c) ? cells[c] : current[c];
+        line.push(v);
+        current[c] = v;
+      }
+      sheet.getRange(rowNumber, minC + 1, 1, line.length).setValues([line]);
     },
 
     /** Kosongkan satu baris (dianggap terhapus; nomor baris lain tidak bergeser). */
     clear: function (rowNumber) {
       sheet.getRange(rowNumber, 1, 1, headers.length).clearContent();
-    }
+      if (snap && snap[rowNumber - 2]) snap[rowNumber - 2] = headers.map(function () { return ''; });
+    },
+
+    /** Hapus baris fisik (nomor baris di bawahnya bergeser; salinan dibaca ulang). */
+    deleteRow: function (rowNumber) {
+      sheet.deleteRow(rowNumber);
+      maxRowsKnown = -1;
+      if (snap && snap.length >= rowNumber - 1) {
+        snap.splice(rowNumber - 2, 1);
+        if (lastRowKnown >= rowNumber) lastRowKnown--;
+      } else {
+        invalidate_();
+      }
+    },
+
+    /** Paksa baca ulang dari sheet pada akses berikutnya. */
+    refresh: invalidate_
   };
 
   DB_CACHE_[name] = table;
   return table;
+}
+
+/**
+ * Header tabel log disimpan di CacheService (1 jam) agar setiap
+ * penulisan log tidak perlu membaca baris header lagi. Cache dikosongkan
+ * setiap kali Setup/migrasi mengubah struktur sheet.
+ */
+function headerCacheKey_(name) {
+  return 'hdr:' + name + ':' + APP.SCHEMA_VERSION;
+}
+
+function readHeadersCached_(name, sheet) {
+  var cache = CacheService.getScriptCache();
+  var key = headerCacheKey_(name);
+  var hit = cache.get(key);
+  if (hit) {
+    try { return JSON.parse(hit); } catch (e) { /* baca ulang */ }
+  }
+  var lastCol = sheet.getLastColumn();
+  var headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+  cache.put(key, JSON.stringify(headers), 3600);
+  return headers;
+}
+
+function clearHeaderCache_() {
+  var cache = CacheService.getScriptCache();
+  Object.keys(APPEND_ONLY_TABLES_).forEach(function (name) { cache.remove(headerCacheKey_(name)); });
 }
 
 function isEmptyRow_(row) {
@@ -215,16 +325,23 @@ function shallowCopy_(o) {
 }
 
 /** Jalankan fn dalam kunci script (mencegah transaksi bersamaan merusak data). */
+var LOCK_DEPTH_ = 0;
+
 function withLock_(fn) {
+  if (LOCK_DEPTH_ > 0) return fn(); // sudah memegang kunci (panggilan bersarang)
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(APP.LOCK_WAIT_MS);
   } catch (e) {
     throw AppError_(ERR.BUSY, 'Server sedang sibuk memproses permintaan lain. Coba lagi beberapa detik lagi.');
   }
+  // Data yang dibaca sebelum kunci didapat bisa sudah diubah permintaan lain.
+  resetDbCache_();
+  LOCK_DEPTH_++;
   try {
     return fn();
   } finally {
+    LOCK_DEPTH_--;
     SpreadsheetApp.flush();
     lock.releaseLock();
   }

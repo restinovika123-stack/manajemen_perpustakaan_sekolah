@@ -36,10 +36,56 @@ export function onAuthProblem(fn) {
   listeners.add(fn);
 }
 
+// ---- Cache baca sementara (di memori tab) ----
+// Data master jarang berubah tetapi diminta oleh banyak halaman. Hasilnya
+// disimpan sebentar; setiap aksi tulis (ber-requestId) atau aksi auth.*
+// mengosongkan seluruh cache sehingga data yang baru disimpan langsung tampil.
+const CACHE_TTL_MS = {
+  'master.options': 5 * 60000,
+  'settings.get': 5 * 60000,
+  'system.info': 2 * 60000,
+  'kategori.list': 5 * 60000,
+  'jenisKoleksi.list': 5 * 60000,
+  'tahun.list': 5 * 60000,
+  'kelas.list': 5 * 60000,
+  'holidays.list': 5 * 60000,
+};
+const cache = new Map();    // key → { at, data }
+const inflight = new Map(); // key → Promise (permintaan baca identik digabung)
+
+export function clearApiCache() {
+  cache.clear();
+}
+
 export async function api(action, payload = {}, opts = {}) {
   const url = opts.url || store.getApiUrl();
   if (!url) throw new ApiError('NO_API_URL', 'Perangkat ini belum terhubung ke sekolah.');
   const token = opts.token !== undefined ? opts.token : store.getToken();
+
+  const isWrite = !!opts.requestId || action.startsWith('auth.');
+  if (isWrite) {
+    clearApiCache();
+    return send(url, token, action, payload, opts);
+  }
+  const key = JSON.stringify([url, token || '', action, payload]);
+  const ttl = CACHE_TTL_MS[action];
+  if (ttl && !opts.fresh) {
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < ttl) return structuredClone(hit.data);
+  }
+  if (inflight.has(key)) return structuredClone(await inflight.get(key));
+  const p = send(url, token, action, payload, opts);
+  inflight.set(key, p);
+  try {
+    const data = await p;
+    if (ttl) cache.set(key, { at: Date.now(), data });
+    return structuredClone(data);
+  } finally {
+    inflight.delete(key);
+  }
+}
+
+async function send(url, token, action, payload, opts) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs || CONFIG.REQUEST_TIMEOUT_MS);

@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT_DIR = path.join(__dirname, '..', 'apps-script');
 
+/** Penghitung panggilan layanan (untuk mengukur jumlah round-trip ke Sheets). */
+export const IO = { read: 0, write: 0, meta: 0, prop: 0, reset() { this.read = this.write = this.meta = this.prop = 0; } };
+
 const toSigned = (buf) => Array.from(buf, (b) => (b > 127 ? b - 256 : b));
 const toBuffer = (v) => (typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.from(v.map((b) => b & 0xff)));
 
@@ -22,6 +25,7 @@ class Range {
     Object.assign(this, { sheet, row, col, nr, nc });
   }
   getValues() {
+    IO.read++;
     const out = [];
     for (let r = 0; r < this.nr; r++) {
       const src = this.sheet.data[this.row - 1 + r] || [];
@@ -49,12 +53,13 @@ class Range {
       }
     }
     this.sheet.writes++;
+    IO.write++;
     return this;
   }
   setValue(v) { return this.setValues([[v]]); }
   clearContent() { return this.setValues(Array.from({ length: this.nr }, () => Array(this.nc).fill(''))); }
   setNumberFormat() { return this; }
-  setNumberFormats() { return this; }
+  setNumberFormats() { IO.write++; return this; }
   setFontWeight() { return this; }
 }
 
@@ -68,12 +73,14 @@ class Sheet {
   }
   getName() { return this.name; }
   getLastRow() {
+    IO.meta++;
     for (let r = this.data.length - 1; r >= 0; r--) {
       if ((this.data[r] || []).some((v) => v !== '' && v !== undefined && v !== null)) return r + 1;
     }
     return 0;
   }
   getLastColumn() {
+    IO.meta++;
     let max = 0;
     for (const row of this.data) {
       for (let c = (row || []).length - 1; c >= 0; c--) {
@@ -82,11 +89,18 @@ class Sheet {
     }
     return max;
   }
-  getMaxRows() { return this.maxRows; }
+  getMaxRows() { IO.meta++; return this.maxRows; }
   getMaxColumns() { return this.maxCols; }
   insertRowsAfter(_after, n) { this.maxRows += n; }
   insertColumnsAfter(_after, n) { this.maxCols += n; }
   getRange(row, col, nr = 1, nc = 1) { return new Range(this, row, col, nr, nc); }
+  getDataRange() {
+    IO.meta++;
+    const m = IO.meta;
+    const r = Math.max(this.getLastRow(), 1), c = Math.max(this.getLastColumn(), 1);
+    IO.meta = m;
+    return new Range(this, 1, 1, r, c);
+  }
   deleteRow(r) { this.data.splice(r - 1, 1); this.maxRows--; }
   setFrozenRows() {}
   /** Bantuan tes: baris sebagai objek berdasarkan header. */
@@ -267,7 +281,7 @@ export function createBackend(opts = {}) {
     },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: (k) => (props.has(k) ? props.get(k) : null),
+        getProperty: (k) => (IO.prop++, props.has(k) ? props.get(k) : null),
         setProperty: (k, v) => { props.set(k, String(v)); },
         deleteProperty: (k) => { props.delete(k); },
       }),

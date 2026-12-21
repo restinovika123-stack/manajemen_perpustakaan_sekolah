@@ -92,6 +92,7 @@ function ensureSheets_() {
   });
 
   resetDbCache_();
+  clearHeaderCache_();
   return { sheetsCreated: sheetsCreated, columnsAdded: columnsAdded };
 }
 

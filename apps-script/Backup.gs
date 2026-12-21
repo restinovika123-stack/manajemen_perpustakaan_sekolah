@@ -115,6 +115,7 @@ function backupRestore_(payload, ctx) {
     hasil.push({ sheet: n, baris: rows.length });
   });
   resetDbCache_();
+  clearHeaderCache_();
   writeSettings_({ schemaVersion: schemaVersion });
   logActivity_(ctx, 'backup.restore', 'BACKUP_LOG', b.backupId, 'Data dipulihkan dari backup ' + b.waktu + '; backup pengaman ' + pengaman.backupId);
   return { ok: true, pengaman: pengaman, sheet: hasil };
