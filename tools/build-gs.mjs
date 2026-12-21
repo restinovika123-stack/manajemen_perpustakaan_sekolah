@@ -88,6 +88,17 @@ fs.copyFileSync(path.join(SCHOOL, 'appsscript.json'), path.join(OUT, 'appsscript
 console.log(`dist/Code.gs  (${schoolSources.length} modul, ${(code.length / 1024).toFixed(1)} KB) — lisensi: ${licenseUrl ? 'aktif' : 'TIDAK DIPERIKSA (licenseServerUrl kosong)'} · tombol "Buka aplikasi": ${frontendUrl || 'NONAKTIF (frontendUrl kosong)'}`);
 console.log(`dist/Pusat.gs (${centralSources.length} modul, ${(pusat.length / 1024).toFixed(1)} KB)`);
 
+// ---- Berkas pembaruan untuk sekolah (disajikan frontend: /pembaruan/Code.gs) ----
+// Halaman "Pembaruan Aplikasi" membandingkan versi server sekolah dengan RILIS.version
+// dan menyalin Code.gs terbaru ke clipboard petugas.
+const pembaruanDir = path.join(root, 'frontend', 'pembaruan');
+fs.mkdirSync(pembaruanDir, { recursive: true });
+fs.writeFileSync(path.join(pembaruanDir, 'Code.gs'), code);
+const rilisVersion = versionOf(cfg.text);
+fs.writeFileSync(path.join(root, 'frontend', 'assets', 'js', 'rilis.js'),
+  `// File hasil build (tools/build-gs.mjs) — JANGAN diedit.\nexport const RILIS = { version: '${rilisVersion}', ukuranKB: ${Math.round(code.length / 1024)} };\n`);
+console.log(`frontend/pembaruan/Code.gs + assets/js/rilis.js (versi ${rilisVersion})`);
+
 // ---- Modul browser untuk halaman demo (frontend/assets/js/demo/gas-bundle.js) ----
 // Kode backend sekolah yang sama dibungkus sebagai fungsi ES module; layanan Google
 // (SpreadsheetApp, dst.) diberikan oleh demo/gas-env.js. Tanpa eval, aman untuk CSP.

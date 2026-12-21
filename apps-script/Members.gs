@@ -91,7 +91,22 @@ function membersUpdate_(payload, ctx) {
 }
 
 /** Angka ringkasan dashboard. Statistik sirkulasi terisi setelah modul transaksi berjalan. */
+var DASH_CACHE_KEY_ = 'dash:summary';
+
+/** Ringkasan dashboard, disimpan di cache 2 menit; dikosongkan setiap ada penyimpanan data (handleRequest_). */
 function dashboardSummary_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get(DASH_CACHE_KEY_);
+  if (hit) {
+    try { var cached = JSON.parse(hit); if (cached && cached._hari === todayLocal_()) return cached; } catch (e) { /* abaikan */ }
+  }
+  var res = dashboardCompute_();
+  res._hari = todayLocal_();
+  try { var str = JSON.stringify(res); if (str.length < 90000) cache.put(DASH_CACHE_KEY_, str, 120); } catch (e) { /* abaikan */ }
+  return res;
+}
+
+function dashboardCompute_() {
   var eks = Table_('EKSEMPLAR').all().filter(function (e) { return e.status !== 'dihapus'; });
   var count = function (st) { return eks.filter(function (e) { return st.indexOf(e.status) >= 0; }).length; };
   var buku = Table_('BUKU').all().filter(function (b) { return b.status !== 'arsip'; });
@@ -104,7 +119,7 @@ function dashboardSummary_() {
   Table_('DETAIL_PINJAM').all().forEach(function (d) {
     if (d.status === 'dipinjam' && d.jatuhTempo && d.jatuhTempo < today) terlambat++;
   });
-  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return String(k.tanggal).slice(0, 7) === month; }).length;
+  var kunjungan = Table_('KUNJUNGAN').recent('tanggal', month + '-01').filter(function (k) { return String(k.tanggal).slice(0, 7) === month; }).length;
   var kondisi = { baik: 0, rusak_ringan: 0, rusak_berat: 0, hilang: 0 };
   eks.forEach(function (e) {
     if (e.status === 'hilang') kondisi.hilang++;

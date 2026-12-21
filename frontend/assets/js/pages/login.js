@@ -36,6 +36,7 @@ export function renderLogin(root, { navigate }) {
           ? html`<a class="auth-back" href="../pasang/"><span>${icon('arrowLeft')}</span>Pasang aplikasi untuk sekolah saya</a>`
           : html`<button class="auth-back" id="changeSchool" type="button"><span>${icon('arrowLeft')}</span>Ganti sekolah</button>`}
         <p class="auth-help">Lupa password? Hubungi admin perpustakaan sekolah. Tidak memakai komputer bersama? Centang “Ingat saya”.</p>
+        <p class="auth-links"><a href="panduan/" target="_blank" rel="noopener">Panduan</a><span aria-hidden="true">·</span><a href="info/privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a><span aria-hidden="true">·</span><a href="info/syarat.html" target="_blank" rel="noopener">Syarat Penggunaan</a></p>
 `));
 
   const form = $('#loginForm', root);

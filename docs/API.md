@@ -49,6 +49,7 @@ Kolom: **Publik** = tanpa token. **Peran** = semua peran yang login kecuali dise
 | Aksi | Publik | Peran | Lock | Idem | Payload → Data |
 |---|---|---|---|---|---|
 | `system.info` | ✓ | | | | `{}` → `{ app, version, apiVersion, setupComplete, namaSekolah, namaPerpustakaan, jenjang }` |
+| `system.updateInfo` | | admin | | | `{}` → `{ version, apiVersion, schemaVersion, editorUrl, spreadsheetUrl }` — untuk halaman Pembaruan Aplikasi |
 | `auth.login` | ✓ | | ✓ | | `{ username, password, userAgent? }` → `{ token, expiresAt, user, mustChangePassword }` |
 | `auth.logout` | | | ✓ | | `{}` → `{ loggedOut }` |
 | `auth.logoutAll` | | | ✓ | | `{}` → `{ done }` (cabut semua sesi lain) |

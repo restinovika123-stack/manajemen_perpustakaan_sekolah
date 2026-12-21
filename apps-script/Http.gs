@@ -90,6 +90,8 @@ function handleRequest_(raw) {
 
     if (!route.lock) return run();
     var out = withLock_(run); // withLock_ memanggil SpreadsheetApp.flush() sebelum kunci dilepas
+    // Data berubah: ringkasan dashboard di cache tidak berlaku lagi.
+    try { CacheService.getScriptCache().remove('dash:summary'); } catch (e) { /* abaikan */ }
     // Tanda bagi aplikasi: semua perubahan sudah benar-benar ditulis ke spreadsheet.
     if (out && out.ok && out.meta) out.meta.saved = true;
     return out;

@@ -465,7 +465,7 @@ function journalSuggest_(payload, ctx) {
   var created = function (table) { return Table_(table).all().filter(function (r) { return mine(r) && localDateOf_(r.createdAt) === tgl; }); };
   var pinjam = Table_('PEMINJAMAN').all().filter(function (h) { return mine(h) && h.tanggalPinjam === tgl && h.status !== 'batal'; });
   var kembali = Table_('PENGEMBALIAN').all().filter(function (h) { return mine(h) && h.tanggalKembali === tgl; });
-  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return mine(k) && k.tanggal === tgl; });
+  var kunjungan = Table_('KUNJUNGAN').recent('tanggal', tgl).filter(function (k) { return mine(k) && k.tanggal === tgl; });
   var kegiatan = Table_('KEGIATAN').all().filter(function (k) { return k.tanggal === tgl && k.status === 'terlaksana'; });
   var list = [
     ['pengolahan', 'Mengolah/mengatalogkan judul buku baru', created('BUKU').length, 'judul'],

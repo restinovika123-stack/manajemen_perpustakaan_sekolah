@@ -1,7 +1,7 @@
 // Konfigurasi frontend. Ganti nama aplikasi di sini (dan APP.NAME di apps-script/Config.gs).
 export const CONFIG = {
   APP_NAME: 'Pustaka Sekolah',
-  VERSION: '0.2.0',
+  VERSION: '0.3.0',
   // Harus sama dengan APP.API_VERSION di backend.
   API_VERSION: 1,
   REQUEST_TIMEOUT_MS: 30000,
@@ -10,5 +10,5 @@ export const CONFIG = {
   // Tautan "buat salinan" template spreadsheet sekolah (…/spreadsheets/d/<ID>/copy). Dipakai installer /pasang/.
   TEMPLATE_COPY_URL: 'https://docs.google.com/spreadsheets/d/1xzxGbIcNjYQKPswTwNS970Ezs5Mp-33cuj-ylsT65jE/copy',
   // Link panduan untuk sekolah (ganti dengan URL dokumentasi Anda di GitHub).
-  GUIDE_URL: 'https://github.com/',
+  GUIDE_URL: 'panduan/',
 };

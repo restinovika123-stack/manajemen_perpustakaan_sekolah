@@ -66,3 +66,32 @@ test('buku tamu & baca di tempat: daftar dan judul terbanyak', () => {
   assert.equal(s.err('inLibraryUse.create', { code: 'tidak-ada' }).code, 'NOT_FOUND');
   assert.equal(s.ok('visits.today').bacaDiTempat, 2);
 });
+
+test('kunjungan dibaca dari bawah (recent) sama dengan membaca semua, termasuk lintas potongan', () => {
+  const s = seeded();
+  const G = s.b.context;
+  const t = G.Table_('KUNJUNGAN');
+  const audit = { createdAt: '2026-01-01T00:00:00.000Z', createdBy: 'x', updatedAt: '2026-01-01T00:00:00.000Z', updatedBy: 'x' };
+  const rows = [];
+  for (let i = 0; i < 1600; i++) {
+    const tgl = G.addDays_('2026-01-01', Math.floor(i / 10));
+    rows.push(Object.assign({ kunjunganId: 'KJ-T' + i, anggotaId: s.siswa.anggotaId, namaSnapshot: 'A', kelasSnapshot: '', jenisAnggotaSnapshot: 'siswa',
+      tahunId: '', tanggal: tgl, waktuKunjungan: tgl + 'T02:00:00.000Z', tujuan: 'membaca', catatan: '' }, audit));
+  }
+  t.insertMany(rows);
+  for (const min of ['2026-05-20', '2026-03-01', '2025-12-01']) {
+    G.resetDbCache_();
+    const viaRecent = G.Table_('KUNJUNGAN').recent('tanggal', min).map((k) => k.kunjunganId);
+    G.resetDbCache_();
+    const viaAll = G.Table_('KUNJUNGAN').all().filter((k) => k.tanggal >= min).map((k) => k.kunjunganId);
+    assert.deepEqual(viaRecent, viaAll, 'min ' + min);
+  }
+});
+
+test('ringkasan dashboard memakai cache dan langsung diperbarui setelah ada penyimpanan', () => {
+  const s = seeded();
+  const a = s.ok('dashboard.summary');
+  assert.equal(s.ok('dashboard.summary').kunjunganBulanIni, a.kunjunganBulanIni);
+  s.ok('visits.create', { code: '2231', tujuan: 'membaca' });
+  assert.equal(s.ok('dashboard.summary').kunjunganBulanIni, a.kunjunganBulanIni + 1);
+});

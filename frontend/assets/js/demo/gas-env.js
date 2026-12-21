@@ -361,6 +361,7 @@ export function createGasEnv(saved) {
       deleteTrigger: () => {},
       newTrigger: () => { const b = { timeBased: () => b, everyDays: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => ({}) }; return b; },
       getService: () => ({ getUrl: () => '' }),
+      getScriptId: () => '',
     },
     HtmlService: { createHtmlOutput: () => ({ setTitle() { return this; }, setWidth() { return this; }, setHeight() { return this; } }) },
     Session: { getActiveUser: () => ({ getEmail: () => 'demo@contoh.sch.id' }), getScriptTimeZone: () => 'Asia/Jakarta' },

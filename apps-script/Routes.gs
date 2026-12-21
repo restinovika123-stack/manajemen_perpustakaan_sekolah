@@ -6,6 +6,7 @@
 function getRoutes_() {
   var routes = {
     'system.info': { handler: systemInfo_, public: true },
+    'system.updateInfo': { handler: systemUpdateInfo_, roles: [ROLES.ADMIN] },
 
     'auth.login': { handler: authLogin_, public: true, lock: true },
     'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },
@@ -183,6 +184,19 @@ function beforeRoute_(action, route) {
 }
 
 /** Info publik untuk layar "Hubungkan Sekolah". Tidak memuat data pribadi. */
+/** Data untuk halaman Pembaruan Aplikasi (khusus admin): versi server + tautan editor Apps Script sekolah. */
+function systemUpdateInfo_() {
+  var scriptId = '';
+  var ssUrl = '';
+  try { scriptId = ScriptApp.getScriptId(); } catch (e) { scriptId = ''; }
+  try { ssUrl = SpreadsheetApp.getActiveSpreadsheet().getUrl(); } catch (e) { ssUrl = ''; }
+  return {
+    version: APP.VERSION, apiVersion: APP.API_VERSION, schemaVersion: APP.SCHEMA_VERSION,
+    editorUrl: scriptId ? 'https://script.google.com/d/' + scriptId + '/edit' : '',
+    spreadsheetUrl: ssUrl
+  };
+}
+
 function systemInfo_() {
   var info = {
     app: APP.NAME,

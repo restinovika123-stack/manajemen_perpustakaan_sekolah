@@ -27,7 +27,7 @@ function visitsCreate_(payload, ctx) {
   var jeda = +readSettings_().jedaKunjunganMenit || 0;
   if (jeda > 0) {
     var batas = new Date(Date.now() - jeda * 60000).toISOString();
-    var last = t.all().filter(function (k) { return k.anggotaId === a.anggotaId && k.waktuKunjungan >= batas; })[0];
+    var last = t.recent('waktuKunjungan', batas).filter(function (k) { return k.anggotaId === a.anggotaId; })[0];
     if (last && !payload.paksa) {
       var menit = Math.max(1, Math.round((Date.now() - new Date(last.waktuKunjungan).getTime()) / 60000));
       throw AppError_(ERR.CONFLICT, a.nama + (a.kelasSnapshot ? ' (' + a.kelasSnapshot + ')' : '') + ' sudah tercatat ' + menit +
@@ -65,7 +65,7 @@ function visitsCreateClass_(payload, ctx) {
 
 function visitsToday_(payload) {
   var tgl = (payload && payload.tanggal) || todayLocal_();
-  var rows = Table_('KUNJUNGAN').all().filter(function (k) { return k.tanggal === tgl; })
+  var rows = Table_('KUNJUNGAN').recent('tanggal', tgl).filter(function (k) { return k.tanggal === tgl; })
     .sort(function (a, b) { return String(b.waktuKunjungan).localeCompare(String(a.waktuKunjungan)); });
   var perTujuan = {};
   TUJUAN_KUNJUNGAN.forEach(function (t) { perTujuan[t] = 0; });

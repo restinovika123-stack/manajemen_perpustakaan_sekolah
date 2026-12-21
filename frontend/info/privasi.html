@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <title>Kebijakan Privasi — Pustaka Sekolah</title>
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/info.css">
+</head>
+<body>
+  <header class="info-top"><div class="wrap">
+    <img src="../assets/img/logo.svg" alt="" width="46" height="38"><span class="brand">Pustaka Sekolah</span>
+    <nav aria-label="Halaman informasi">
+      <a href="../panduan/">Panduan Petugas</a>
+      <a href="privasi.html" aria-current="page">Kebijakan Privasi</a>
+      <a href="syarat.html">Syarat Penggunaan</a>
+      <a href="../">Buka Aplikasi</a>
+    </nav>
+  </div></header>
+
+  <div class="wrap info-hero">
+    <h1>Kebijakan Privasi</h1>
+    <p>Berlaku sejak 22 Desember 2026 · versi 1.0 · disusun mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).</p>
+  </div>
+
+  <main class="wrap info-body">
+    <section class="card">
+      <h2>Ringkasan singkat</h2>
+      <ul>
+        <li><b>Data perpustakaan disimpan di akun Google milik sekolah</b> (Google Spreadsheet dan Google Drive sekolah), bukan di server penyedia aplikasi.</li>
+        <li><b>Penyedia aplikasi tidak dapat membuka data anggota, peminjaman, kunjungan, atau laporan sekolah.</b></li>
+        <li>Penyedia hanya menerima data lisensi: kode lisensi, nama sekolah, NPSN, versi aplikasi, dan jumlah akun petugas.</li>
+        <li>Aplikasi tidak memakai iklan, pelacak, atau alat analitik pihak ketiga.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>1. Peran para pihak</h2>
+      <table>
+        <tr><th>Pihak</th><th>Peran menurut UU PDP</th><th>Tanggung jawab utama</th></tr>
+        <tr><td>Sekolah (kepala sekolah dan pengelola perpustakaan)</td><td><b>Pengendali Data Pribadi</b></td><td>Menentukan data yang dicatat, tujuan, siapa yang diberi akun, lama penyimpanan, dan menjawab permintaan pemilik data.</td></tr>
+        <tr><td>Petugas perpustakaan pemegang akun</td><td>Pihak yang bertindak atas nama sekolah</td><td>Memakai data hanya untuk layanan perpustakaan dan menjaga kerahasiaan password.</td></tr>
+        <tr><td>Penyedia aplikasi Pustaka Sekolah</td><td>Penyedia perangkat lunak; pemroses terbatas hanya untuk data lisensi</td><td>Menyediakan aplikasi, pembaruan keamanan, dan pemeriksaan lisensi.</td></tr>
+        <tr><td>Google LLC</td><td>Penyedia layanan penyimpanan yang dipilih sekolah</td><td>Menyimpan spreadsheet dan berkas sesuai ketentuan akun Google sekolah.</td></tr>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>2. Data yang dicatat di aplikasi</h2>
+      <h3>a. Data anggota perpustakaan (siswa, guru, tenaga kependidikan)</h3>
+      <p>Nama, nomor induk, NISN (bila diimpor), jenis anggota, kelas/rombel, angkatan, kontak (opsional), tanggal bergabung/keluar, dan status keanggotaan.</p>
+      <h3>b. Data layanan</h3>
+      <p>Riwayat peminjaman dan pengembalian, keterlambatan, denda, buku hilang/rusak, kunjungan, buku tamu, dan baca di tempat.</p>
+      <h3>c. Data petugas dan kelembagaan</h3>
+      <p>Nama dan nama pengguna petugas, catatan aktivitas (log) di aplikasi, data tenaga perpustakaan, pelatihan, kerja sama, serta dokumen dan foto kegiatan yang diunggah sekolah.</p>
+      <div class="note"><b>Data anak.</b> Sebagian besar anggota adalah anak (di bawah 18 tahun). UU PDP Pasal 25 mewajibkan pemrosesan data anak dilakukan secara khusus dan dengan persetujuan orang tua/wali. Sekolah dianjurkan mencantumkan layanan perpustakaan dalam pemberitahuan atau formulir persetujuan data siswa yang sudah ada, dan <b>tidak mencatat data yang tidak diperlukan</b> (misalnya alamat rumah atau nomor HP siswa bila tidak dipakai).</div>
+    </section>
+
+    <section class="card">
+      <h2>3. Tujuan pemrosesan</h2>
+      <ul>
+        <li>Menjalankan layanan perpustakaan: keanggotaan, sirkulasi, pengingat keterlambatan, dan denda sesuai aturan sekolah.</li>
+        <li>Menyusun laporan perpustakaan sekolah (bulanan, semester, tahunan) dan bukti akreditasi sesuai Peraturan Perpustakaan Nasional No. 4 Tahun 2024.</li>
+        <li>Menjaga keamanan akun dan menelusuri perubahan data (log aktivitas).</li>
+      </ul>
+      <p>Data tidak dipakai untuk iklan, profil komersial, atau dijual kepada pihak mana pun.</p>
+    </section>
+
+    <section class="card">
+      <h2>4. Tempat penyimpanan dan alur data</h2>
+      <ul>
+        <li><b>Spreadsheet dan Apps Script milik sekolah.</b> Setiap sekolah memiliki salinan sendiri di akun Google sekolah. Browser petugas mengirim data langsung ke Apps Script sekolah melalui koneksi terenkripsi (HTTPS).</li>
+        <li><b>Tampilan aplikasi</b> (berkas HTML, CSS, JavaScript) diunduh dari layanan hosting statis. Layanan hosting dapat mencatat log teknis standar (alamat IP, jenis browser, waktu akses) untuk keamanan dan operasional, tetapi <b>tidak menerima isi data perpustakaan</b>.</li>
+        <li><b>Di perangkat petugas</b>, browser menyimpan alamat server sekolah, nama sekolah, dan token sesi login. Bila “Ingat saya” tidak dicentang, token sesi terhapus saat browser ditutup. Aplikasi tidak memakai cookie pelacak.</li>
+        <li><b>Backup</b> dibuat sebagai salinan spreadsheet di Google Drive sekolah (manual atau terjadwal mingguan).</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>5. Data yang diterima penyedia aplikasi</h2>
+      <p>Untuk memeriksa lisensi, server sekolah mengirim ke Pusat Lisensi milik penyedia: <b>kode lisensi, ID pemasangan acak, nama sekolah, NPSN, versi aplikasi, dan jumlah akun petugas</b>. Data ini dipakai untuk mengaktifkan lisensi, memberi dukungan teknis, dan memberi tahu pembaruan. Penyedia tidak menerima nama siswa, riwayat peminjaman, atau isi laporan.</p>
+      <p>Penyedia hanya dapat melihat data perpustakaan bila sekolah sendiri membagikannya (misalnya mengirim tangkapan layar atau memberi akses spreadsheet saat meminta bantuan). Data itu dipakai hanya untuk menyelesaikan permintaan bantuan, lalu dihapus.</p>
+    </section>
+
+    <section class="card">
+      <h2>6. Keamanan</h2>
+      <ul>
+        <li>Password petugas disimpan sebagai hash PBKDF2-HMAC-SHA256 dengan salt per akun dan pepper rahasia; password asli tidak pernah disimpan.</li>
+        <li>Akun terkunci 15 menit setelah 5 kali salah password; sesi login berakhir otomatis setelah 8 jam.</li>
+        <li>Hak akses dibedakan: admin dan petugas. Hanya admin yang dapat mengelola pengguna, backup, dan pengaturan.</li>
+        <li>Halaman aplikasi memakai Content-Security-Policy ketat dan tidak memuat skrip dari pihak ketiga.</li>
+        <li>Setiap perubahan penting dicatat dalam log aktivitas beserta nama petugas dan waktunya.</li>
+      </ul>
+      <p>Sekolah bertanggung jawab menjaga akun Google sekolah (gunakan verifikasi 2 langkah), tidak membagikan spreadsheet ke pihak yang tidak berwenang, dan segera menonaktifkan akun petugas yang tidak lagi bertugas.</p>
+    </section>
+
+    <section class="card">
+      <h2>7. Lama penyimpanan</h2>
+      <p>Sekolah menentukan lama penyimpanan. Anjuran kami:</p>
+      <ul>
+        <li>Data anggota yang lulus/pindah: tandai “keluar” melalui menu Bebas Pustaka; hapus atau anonimkan setelah laporan tahun berjalan selesai dan arsip akreditasi tidak memerlukannya lagi.</li>
+        <li>Laporan yang sudah diterbitkan: simpan di Arsip Laporan sesuai ketentuan kearsipan sekolah.</li>
+        <li>Backup lama: hapus dari Google Drive bila sudah tidak diperlukan.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>8. Hak pemilik data</h2>
+      <p>Siswa, orang tua/wali, guru, dan tenaga kependidikan berhak meminta akses, perbaikan, atau penghapusan data pribadinya, serta menarik persetujuan (UU PDP Pasal 5–15). Permintaan diajukan kepada <b>sekolah</b> sebagai pengendali data. Petugas dapat memperbaiki data di menu Anggota, menampilkan riwayat di menu Riwayat Transaksi, dan menonaktifkan anggota.</p>
+    </section>
+
+    <section class="card">
+      <h2>9. Insiden kebocoran data</h2>
+      <p>Bila terjadi kegagalan pelindungan data, sekolah wajib memberitahu pemilik data dan lembaga yang berwenang paling lambat 3 × 24 jam (UU PDP Pasal 46). Bila insiden disebabkan oleh celah pada aplikasi, penyedia akan membantu menganalisis penyebab, menerbitkan perbaikan, dan menyiapkan keterangan teknis yang diperlukan sekolah.</p>
+    </section>
+
+    <section class="card">
+      <h2>10. Perubahan kebijakan dan kontak</h2>
+      <p>Kebijakan ini dapat diperbarui mengikuti perubahan aplikasi atau peraturan. Versi dan tanggal berlaku selalu tercantum di bagian atas halaman ini.</p>
+      <p>Pertanyaan tentang data perpustakaan sekolah: hubungi pengelola perpustakaan atau kepala sekolah Anda. Pertanyaan tentang aplikasi dan lisensi: hubungi penyedia melalui kontak yang tercantum pada bukti pembelian/lisensi.</p>
+    </section>
+  </main>
+  <p class="info-foot">Pustaka Sekolah — aplikasi administrasi perpustakaan sekolah.</p>
+</body>
+</html>

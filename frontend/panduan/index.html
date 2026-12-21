@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <title>Panduan Petugas — Pustaka Sekolah</title>
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/info.css">
+</head>
+<body>
+  <header class="info-top"><div class="wrap">
+    <img src="../assets/img/logo.svg" alt="" width="46" height="38"><span class="brand">Pustaka Sekolah</span>
+    <nav aria-label="Halaman informasi">
+      <a href="./" aria-current="page">Panduan Petugas</a>
+      <a href="../info/privasi.html">Kebijakan Privasi</a>
+      <a href="../info/syarat.html">Syarat Penggunaan</a>
+      <a href="../">Buka Aplikasi</a>
+    </nav>
+  </div></header>
+
+  <div class="wrap info-hero">
+    <h1>Panduan Petugas Perpustakaan</h1>
+    <p>Langkah kerja harian, bulanan, dan tahunan di Pustaka Sekolah. Halaman ini bisa dicetak (<kbd>Ctrl</kbd>+<kbd>P</kbd>) untuk ditempel di meja layanan.</p>
+  </div>
+
+  <main class="wrap info-body">
+    <section class="card">
+      <h2>Daftar isi</h2>
+      <ol class="toc">
+        <li><a href="#mulai">Mulai memakai aplikasi</a></li>
+        <li><a href="#persiapan">Persiapan awal (admin)</a></li>
+        <li><a href="#harian">Pekerjaan harian</a></li>
+        <li><a href="#pinjam">Peminjaman &amp; pengembalian</a></li>
+        <li><a href="#kunjungan">Kunjungan &amp; layanan</a></li>
+        <li><a href="#koleksi">Menambah koleksi</a></li>
+        <li><a href="#bulanan">Pekerjaan bulanan</a></li>
+        <li><a href="#semester">Akhir semester &amp; tahun</a></li>
+        <li><a href="#laporan">Mencetak &amp; mengunduh laporan</a></li>
+        <li><a href="#akreditasi">Akreditasi</a></li>
+        <li><a href="#admin">Tugas admin</a></li>
+        <li><a href="#masalah">Jika ada kendala</a></li>
+      </ol>
+    </section>
+
+    <section class="card" id="mulai">
+      <h2>1. Mulai memakai aplikasi</h2>
+      <ol>
+        <li>Buka alamat aplikasi di browser (Chrome atau Edge disarankan) di komputer perpustakaan.</li>
+        <li><b>Pertama kali di perangkat itu:</b> aplikasi meminta <i>alamat server sekolah</i>. Tempel alamat yang diberikan admin (diawali <code>https://script.google.com/macros/s/…/exec</code>), lalu tekan Hubungkan.</li>
+        <li>Masuk dengan nama pengguna dan password dari admin. Saat pertama masuk, Anda wajib mengganti password.</li>
+        <li>Centang <b>“Ingat saya”</b> hanya di komputer perpustakaan yang tidak dipakai orang lain.</li>
+      </ol>
+      <div class="tip"><b>Tanda tersimpan.</b> Setiap kali menyimpan, pojok layar menampilkan <b>“Menyimpan…”</b> lalu <b>“Tersimpan”</b>. Jangan menutup browser sebelum tulisan “Tersimpan” muncul.</div>
+    </section>
+
+    <section class="card" id="persiapan">
+      <h2>2. Persiapan awal (dilakukan admin sekali)</h2>
+      <ol>
+        <li><b>Pengaturan → Profil &amp; Aturan</b>: isi nama sekolah, NPSN, jenjang, nama kepala sekolah dan pengelola perpustakaan beserta NIP, lama pinjam, batas jumlah buku, dan denda (aktif/tidak).</li>
+        <li><b>Pengaturan → Tahun Pelajaran</b>: buat tahun pelajaran dan semester aktif.</li>
+        <li><b>Pengaturan → Kalender Hari Libur</b>: impor libur nasional dan tambahkan libur sekolah. Hari libur tidak dihitung dalam jatuh tempo dan denda.</li>
+        <li><b>Data Master → Data Kelas</b>: buat rombel. Lalu <b>Data Anggota → Impor</b>: tempel data siswa dari Excel/Dapodik.</li>
+        <li><b>Data Master → Kategori &amp; Jenis Koleksi</b>: periksa kategori DDC, lalu masukkan buku di <b>Data Buku</b> (atau impor).</li>
+        <li><b>Data Master → Cetak Label &amp; Kartu</b>: cetak kartu anggota dan label barcode buku.</li>
+        <li><b>Pengaturan → Pengaturan Cetak</b>: atur kop surat, ukuran kertas (A4/F4), dan tanda tangan.</li>
+        <li><b>Pengaturan → Backup dan Pemulihan</b>: aktifkan backup terjadwal mingguan.</li>
+      </ol>
+    </section>
+
+    <section class="card" id="harian">
+      <h2>3. Pekerjaan harian (ringkas)</h2>
+      <table>
+        <tr><th>Waktu</th><th>Kegiatan</th><th>Menu</th></tr>
+        <tr><td>Buka layanan</td><td>Lihat dashboard: buku jatuh tempo hari ini dan yang terlambat</td><td>Dashboard, ikon lonceng</td></tr>
+        <tr><td>Sepanjang hari</td><td>Catat kunjungan setiap anggota yang datang</td><td>Kunjungan &amp; Layanan → Kunjungan Anggota</td></tr>
+        <tr><td>Sepanjang hari</td><td>Layani peminjaman dan pengembalian</td><td>Transaksi → Peminjaman / Pengembalian</td></tr>
+        <tr><td>Sepanjang hari</td><td>Catat tamu luar sekolah dan buku yang dibaca di tempat</td><td>Buku Tamu, Baca di Tempat</td></tr>
+        <tr><td>Tutup layanan</td><td>Tulis jurnal harian (aplikasi menyarankan isinya otomatis)</td><td>Sarana dan Tenaga → Jurnal Harian</td></tr>
+      </table>
+    </section>
+
+    <section class="card" id="pinjam">
+      <h2>4. Peminjaman &amp; pengembalian</h2>
+      <h3>Meminjamkan buku</h3>
+      <ol>
+        <li>Buka <b>Transaksi → Peminjaman</b>. Pindai kartu anggota (atau ketik nama/nomor induk) lalu <kbd>Enter</kbd>.</li>
+        <li>Periksa peringatan: buku terlambat, denda belum lunas, atau kuota penuh.</li>
+        <li>Pindai barcode setiap buku lalu <kbd>Enter</kbd>. Jatuh tempo dihitung otomatis dengan melewati hari libur.</li>
+        <li>Tekan <b>Simpan peminjaman</b> (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>). Bukti pinjam bisa dicetak.</li>
+      </ol>
+      <h3>Menerima pengembalian</h3>
+      <ol>
+        <li>Buka <b>Transaksi → Pengembalian</b>, pindai barcode buku.</li>
+        <li>Pilih kondisi buku (baik / rusak ringan / rusak berat / hilang). Denda keterlambatan dihitung otomatis bila denda diaktifkan.</li>
+        <li>Simpan. Denda yang dibayar dapat dilunasi di <b>Keterlambatan</b>.</li>
+      </ol>
+      <h3>Kasus khusus</h3>
+      <ul>
+        <li><b>Buku paket satu kelas:</b> Transaksi → Buku Paket per Kelas (pinjam dan kembali sekaligus untuk satu rombel).</li>
+        <li><b>Buku untuk kegiatan di kelas:</b> Transaksi → Pinjam ke Kelas.</li>
+        <li><b>Buku hilang atau rusak oleh peminjam:</b> Transaksi → Buku Hilang/Rusak, lalu catat penggantiannya.</li>
+        <li><b>Siswa lulus/pindah:</b> Transaksi → Bebas Pustaka. Aplikasi memeriksa pinjaman dan denda, lalu mencetak surat keterangan.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="kunjungan">
+      <h2>5. Kunjungan &amp; layanan</h2>
+      <ul>
+        <li><b>Kunjungan Anggota:</b> pindai kartu, pilih tujuan (membaca, meminjam, belajar, kegiatan). Kunjungan yang sama dalam beberapa menit tidak tercatat dua kali.</li>
+        <li><b>Kunjungan satu kelas</b> (jam literasi): pilih kelas, semua siswa aktif tercatat sekaligus.</li>
+        <li>Salah catat hari ini bisa dihapus dari daftar kunjungan hari ini.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="koleksi">
+      <h2>6. Menambah koleksi</h2>
+      <ol>
+        <li>Usulan dari guru/siswa dicatat di <b>Usulan Buku</b>, lalu direncanakan di <b>Pengadaan Buku</b>.</li>
+        <li>Saat buku datang (beli/hibah/BOSP), catat di <b>Penerimaan Buku</b>. Judul dan eksemplar baru otomatis dibuat beserta nomor induknya.</li>
+        <li>Buku tanpa pengadaan bisa langsung ditambah di <b>Data Buku → Tambah</b> dengan jumlah eksemplar.</li>
+        <li>Cetak label barcode untuk eksemplar baru di <b>Cetak Label &amp; Kartu</b>.</li>
+      </ol>
+    </section>
+
+    <section class="card" id="bulanan">
+      <h2>7. Pekerjaan bulanan</h2>
+      <ul>
+        <li>Tindak lanjuti daftar <b>Keterlambatan</b>: kirim pengingat ke wali kelas.</li>
+        <li>Catat kegiatan literasi yang terlaksana di <b>Kegiatan Literasi</b> dan unggah fotonya di <b>Dokumentasi Kegiatan</b>.</li>
+        <li>Buka <b>Pusat Laporan → Laporan Bulanan &amp; Semester</b>, pilih bulan, periksa isinya, isi bagian kendala/evaluasi/rencana, lalu <b>Arsipkan</b> dan cetak untuk kepala sekolah.</li>
+        <li>Pastikan backup mingguan berjalan (Pengaturan → Backup dan Pemulihan).</li>
+      </ul>
+    </section>
+
+    <section class="card" id="semester">
+      <h2>8. Akhir semester &amp; akhir tahun pelajaran</h2>
+      <ol>
+        <li>Tarik kembali buku paket (Buku Paket per Kelas → Kembalikan).</li>
+        <li>Lakukan <b>Stock Opname</b>: pindai seluruh buku di rak; aplikasi menampilkan yang belum ditemukan.</li>
+        <li>Periksa <b>Kondisi &amp; Perawatan</b>; ajukan <b>Usulan Penghapusan</b> untuk buku rusak berat/usang.</li>
+        <li>Isi <b>Evaluasi dan Tindak Lanjut</b> program kerja; susun program kerja tahun berikutnya.</li>
+        <li>Terbitkan <b>laporan semester/tahunan</b> dan <b>Ekspor Pendataan / IPLM</b>.</li>
+        <li>Akhir tahun: proses <b>Bebas Pustaka</b> siswa kelas akhir, buat tahun pelajaran baru, lalu naikkan kelas siswa (impor ulang data rombel terbaru).</li>
+      </ol>
+    </section>
+
+    <section class="card" id="laporan">
+      <h2>9. Mencetak &amp; mengunduh laporan</h2>
+      <p>Setiap laporan memiliki tombol:</p>
+      <ul>
+        <li><b>Cetak / PDF</b>: pilih printer, atau “Simpan sebagai PDF”. Ukuran kertas mengikuti Pengaturan Cetak.</li>
+        <li><b>Unduh Word</b>: berkas .doc yang bisa diedit di Microsoft Word atau Google Docs.</li>
+        <li><b>Unduh Excel</b>: data tabel dalam CSV (tersedia pada laporan berbentuk tabel).</li>
+        <li><b>Arsipkan</b>: menyimpan salinan resmi bernomor di <b>Arsip Laporan</b> untuk bukti akreditasi.</li>
+      </ul>
+      <p>Isi laporan berkala mengikuti Peraturan Perpusnas No. 4 Tahun 2024: koleksi, sarana-prasarana, pelayanan, tenaga, program/kegiatan, dan tingkat kegemaran membaca.</p>
+    </section>
+
+    <section class="card" id="akreditasi">
+      <h2>10. Akreditasi</h2>
+      <ul>
+        <li><b>Cek Pemenuhan Standar</b> menunjukkan butir standar yang sudah/belum terpenuhi berdasarkan data aplikasi.</li>
+        <li>Unggah dokumen (SK, struktur organisasi, tata tertib) di <b>Dokumen Kelembagaan</b>, dan kumpulkan bukti di <b>Bukti Akreditasi</b>.</li>
+        <li>Data sarana, petugas, pelatihan, dan kerja sama yang diisi lengkap akan otomatis masuk ke laporan tahunan.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="admin">
+      <h2>11. Tugas admin</h2>
+      <ul>
+        <li><b>Kelola Pengguna:</b> buat akun untuk setiap petugas (jangan berbagi satu akun), reset password, nonaktifkan akun petugas yang tidak bertugas lagi.</li>
+        <li><b>Backup dan Pemulihan:</b> backup manual sebelum pekerjaan besar (impor, opname, pembaruan aplikasi); periksa backup dengan tombol Verifikasi.</li>
+        <li><b>Pembaruan Aplikasi:</b> bila muncul pemberitahuan “Versi baru aplikasi tersedia”, buka menu ini dan ikuti 4 langkahnya (±3 menit). Data tidak berubah.</li>
+        <li>Lindungi akun Google sekolah dengan verifikasi 2 langkah dan jangan bagikan spreadsheet ke pihak lain. Lihat <a href="../info/privasi.html">Kebijakan Privasi</a>.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="masalah">
+      <h2>12. Jika ada kendala</h2>
+      <table>
+        <tr><th>Gejala</th><th>Yang perlu dilakukan</th></tr>
+        <tr><td>“Sesi berakhir” / diminta login lagi</td><td>Wajar setelah 8 jam atau setelah logout di perangkat lain. Login ulang.</td></tr>
+        <tr><td>Akun terkunci</td><td>Terjadi setelah 5 kali salah password. Tunggu 15 menit atau minta admin mereset password.</td></tr>
+        <tr><td>Simpan lama / “Server sibuk”</td><td>Tunggu beberapa detik lalu coba lagi. Jangan menekan Simpan berkali-kali; aplikasi mencegah data tercatat ganda.</td></tr>
+        <tr><td>“Lisensi tidak aktif”</td><td>Hubungi admin/penyedia aplikasi. Data tetap aman di spreadsheet sekolah.</td></tr>
+        <tr><td>Barcode tidak terbaca</td><td>Ketik nomor induk buku secara manual lalu Enter. Periksa label atau cetak ulang.</td></tr>
+        <tr><td>Data salah tercatat</td><td>Kunjungan: hapus dari daftar hari ini. Peminjaman: lakukan pengembalian lalu pinjam ulang. Data lain: ubah dari menu terkait. Semua perubahan tercatat di log.</td></tr>
+        <tr><td>Data hilang atau rusak</td><td>Admin memulihkan dari backup terakhir di menu Backup dan Pemulihan.</td></tr>
+      </table>
+      <p class="muted">Masih ada kendala? Catat waktu kejadian, menu yang dibuka, dan tangkapan layar pesan kesalahannya, lalu kirim ke admin atau penyedia aplikasi.</p>
+    </section>
+  </main>
+  <p class="info-foot">Pustaka Sekolah · Panduan Petugas versi 0.3.0</p>
+</body>
+</html>

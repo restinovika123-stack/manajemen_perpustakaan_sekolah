@@ -4,7 +4,7 @@
 export function loadGas(G) {
   const { SpreadsheetApp, Utilities, CacheService, LockService, PropertiesService, ContentService, UrlFetchApp, DriveApp, ScriptApp, HtmlService, Session, console } = G;
 /**
- * Pustaka Sekolah — backend sekolah v0.2.0
+ * Pustaka Sekolah — backend sekolah v0.3.0
  * File gabungan hasil build (tools/build-gs.mjs). Jangan diedit langsung;
  * ubah sumbernya di repositori lalu build ulang.
  *
@@ -30,7 +30,7 @@ export function loadGas(G) {
  */
 var APP = {
   NAME: 'Pustaka Sekolah',
-  VERSION: '0.2.0',
+  VERSION: '0.3.0',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
   SCHEMA_VERSION: 5,
@@ -543,7 +543,7 @@ function journalSuggest_(payload, ctx) {
   var created = function (table) { return Table_(table).all().filter(function (r) { return mine(r) && localDateOf_(r.createdAt) === tgl; }); };
   var pinjam = Table_('PEMINJAMAN').all().filter(function (h) { return mine(h) && h.tanggalPinjam === tgl && h.status !== 'batal'; });
   var kembali = Table_('PENGEMBALIAN').all().filter(function (h) { return mine(h) && h.tanggalKembali === tgl; });
-  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return mine(k) && k.tanggal === tgl; });
+  var kunjungan = Table_('KUNJUNGAN').recent('tanggal', tgl).filter(function (k) { return mine(k) && k.tanggal === tgl; });
   var kegiatan = Table_('KEGIATAN').all().filter(function (k) { return k.tanggal === tgl && k.status === 'terlaksana'; });
   var list = [
     ['pengolahan', 'Mengolah/mengatalogkan judul buku baru', created('BUKU').length, 'judul'],
@@ -2261,7 +2261,11 @@ function indexBy_(rows, field) {
 var DB_CACHE_ = {}; // tabel (header + salinan isi) per eksekusi
 
 /** Tabel yang hanya ditambah barisnya dan bisa sangat besar: isinya tidak dibaca utuh. */
-var APPEND_ONLY_TABLES_ = { LOG_AKTIVITAS: true };
+// Tabel yang terus bertambah (log, kunjungan): saat dibuka hanya header yang dibaca.
+// Isi dibaca bila perlu (all/find) atau sebagian dari bawah (recent) — menambah baris
+// tidak lagi membaca seluruh sheet.
+var APPEND_ONLY_TABLES_ = { LOG_AKTIVITAS: true, KUNJUNGAN: true };
+var RECENT_CHUNK_ = 500;
 
 function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet();
@@ -2447,6 +2451,35 @@ function Table_(name) {
       } else {
         invalidate_();
       }
+    },
+
+    /**
+     * Baris dengan field >= minValue (string ISO tanggal/waktu), dibaca dari baris
+     * terbawah per potongan sampai satu potongan tidak berisi baris yang cocok.
+     * Untuk tabel yang diisi berurutan waktu (kunjungan): tidak perlu membaca seluruh sheet.
+     */
+    recent: function (field, minValue) {
+      var min = String(minValue);
+      var keep = function (o) { return String(o[field]) >= min; };
+      if (snap) return table.all().filter(keep);
+      var lr = lastRow_();
+      var out = [];
+      var end = lr;
+      var size = RECENT_CHUNK_;
+      while (end >= 2) {
+        var start = Math.max(2, end - size + 1);
+        var vals = sheet.getRange(start, 1, end - start + 1, headers.length).getValues();
+        var found = false;
+        for (var i = vals.length - 1; i >= 0; i--) {
+          if (isEmptyRow_(vals[i])) continue;
+          var o = rowToObject_(table, vals[i], start + i);
+          if (keep(o)) { out.push(o); found = true; }
+        }
+        if (!found) break;
+        end = start - 1;
+        size = Math.min(size * 2, 8000);
+      }
+      return out.reverse();
     },
 
     /** Paksa baca ulang dari sheet pada akses berikutnya. */
@@ -2781,6 +2814,8 @@ function handleRequest_(raw) {
 
     if (!route.lock) return run();
     var out = withLock_(run); // withLock_ memanggil SpreadsheetApp.flush() sebelum kunci dilepas
+    // Data berubah: ringkasan dashboard di cache tidak berlaku lagi.
+    try { CacheService.getScriptCache().remove('dash:summary'); } catch (e) { /* abaikan */ }
     // Tanda bagi aplikasi: semua perubahan sudah benar-benar ditulis ke spreadsheet.
     if (out && out.ok && out.meta) out.meta.saved = true;
     return out;
@@ -3886,7 +3921,22 @@ function membersUpdate_(payload, ctx) {
 }
 
 /** Angka ringkasan dashboard. Statistik sirkulasi terisi setelah modul transaksi berjalan. */
+var DASH_CACHE_KEY_ = 'dash:summary';
+
+/** Ringkasan dashboard, disimpan di cache 2 menit; dikosongkan setiap ada penyimpanan data (handleRequest_). */
 function dashboardSummary_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get(DASH_CACHE_KEY_);
+  if (hit) {
+    try { var cached = JSON.parse(hit); if (cached && cached._hari === todayLocal_()) return cached; } catch (e) { /* abaikan */ }
+  }
+  var res = dashboardCompute_();
+  res._hari = todayLocal_();
+  try { var str = JSON.stringify(res); if (str.length < 90000) cache.put(DASH_CACHE_KEY_, str, 120); } catch (e) { /* abaikan */ }
+  return res;
+}
+
+function dashboardCompute_() {
   var eks = Table_('EKSEMPLAR').all().filter(function (e) { return e.status !== 'dihapus'; });
   var count = function (st) { return eks.filter(function (e) { return st.indexOf(e.status) >= 0; }).length; };
   var buku = Table_('BUKU').all().filter(function (b) { return b.status !== 'arsip'; });
@@ -3899,7 +3949,7 @@ function dashboardSummary_() {
   Table_('DETAIL_PINJAM').all().forEach(function (d) {
     if (d.status === 'dipinjam' && d.jatuhTempo && d.jatuhTempo < today) terlambat++;
   });
-  var kunjungan = Table_('KUNJUNGAN').all().filter(function (k) { return String(k.tanggal).slice(0, 7) === month; }).length;
+  var kunjungan = Table_('KUNJUNGAN').recent('tanggal', month + '-01').filter(function (k) { return String(k.tanggal).slice(0, 7) === month; }).length;
   var kondisi = { baik: 0, rusak_ringan: 0, rusak_berat: 0, hilang: 0 };
   eks.forEach(function (e) {
     if (e.status === 'hilang') kondisi.hilang++;
@@ -4917,6 +4967,7 @@ function reportsService_(payload) {
 function getRoutes_() {
   var routes = {
     'system.info': { handler: systemInfo_, public: true },
+    'system.updateInfo': { handler: systemUpdateInfo_, roles: [ROLES.ADMIN] },
 
     'auth.login': { handler: authLogin_, public: true, lock: true },
     'auth.logout': { handler: authLogout_, lock: true, allowWhenPasswordChangeRequired: true },
@@ -5094,6 +5145,19 @@ function beforeRoute_(action, route) {
 }
 
 /** Info publik untuk layar "Hubungkan Sekolah". Tidak memuat data pribadi. */
+/** Data untuk halaman Pembaruan Aplikasi (khusus admin): versi server + tautan editor Apps Script sekolah. */
+function systemUpdateInfo_() {
+  var scriptId = '';
+  var ssUrl = '';
+  try { scriptId = ScriptApp.getScriptId(); } catch (e) { scriptId = ''; }
+  try { ssUrl = SpreadsheetApp.getActiveSpreadsheet().getUrl(); } catch (e) { ssUrl = ''; }
+  return {
+    version: APP.VERSION, apiVersion: APP.API_VERSION, schemaVersion: APP.SCHEMA_VERSION,
+    editorUrl: scriptId ? 'https://script.google.com/d/' + scriptId + '/edit' : '',
+    spreadsheetUrl: ssUrl
+  };
+}
+
 function systemInfo_() {
   var info = {
     app: APP.NAME,
@@ -5743,7 +5807,7 @@ function visitsCreate_(payload, ctx) {
   var jeda = +readSettings_().jedaKunjunganMenit || 0;
   if (jeda > 0) {
     var batas = new Date(Date.now() - jeda * 60000).toISOString();
-    var last = t.all().filter(function (k) { return k.anggotaId === a.anggotaId && k.waktuKunjungan >= batas; })[0];
+    var last = t.recent('waktuKunjungan', batas).filter(function (k) { return k.anggotaId === a.anggotaId; })[0];
     if (last && !payload.paksa) {
       var menit = Math.max(1, Math.round((Date.now() - new Date(last.waktuKunjungan).getTime()) / 60000));
       throw AppError_(ERR.CONFLICT, a.nama + (a.kelasSnapshot ? ' (' + a.kelasSnapshot + ')' : '') + ' sudah tercatat ' + menit +
@@ -5781,7 +5845,7 @@ function visitsCreateClass_(payload, ctx) {
 
 function visitsToday_(payload) {
   var tgl = (payload && payload.tanggal) || todayLocal_();
-  var rows = Table_('KUNJUNGAN').all().filter(function (k) { return k.tanggal === tgl; })
+  var rows = Table_('KUNJUNGAN').recent('tanggal', tgl).filter(function (k) { return k.tanggal === tgl; })
     .sort(function (a, b) { return String(b.waktuKunjungan).localeCompare(String(a.waktuKunjungan)); });
   var perTujuan = {};
   TUJUAN_KUNJUNGAN.forEach(function (t) { perTujuan[t] = 0; });
@@ -6629,5 +6693,5 @@ function sanitizeForLog_(obj) {
   return out;
 }
 
-  return { APP, ROLES, STATUS_AKUN, JENIS_DOKUMEN_LEMBAGA, KATEGORI_JURNAL, MASA_BERLAKU_PERINGATAN_HARI, daysBetween_, namesById_, countByField_, checkRange_, adminResources_, adminDef_, adminList_, adminAttach_, adminCreate_, adminOwnRow_, adminUpdate_, adminDelete_, adminFile_, adminRoutes_, docsList_, docsUpload_, docsFile_, docsDelete_, localDateOf_, journalSuggest_, journalRecap_, rankingsGet_, PEPPER_PROPERTY, getPepper_, utf8Bytes_, pbkdf2Sha256Hex_, hashPassword_, makePasswordRecord_, validateNewPassword_, normalizeUsername_, publicUser_, authLogin_, createSession_, cacheSession_, requireSession_, revokeSessionByHash_, revokeUserSessions_, authLogout_, authMe_, authChangePassword_, authLogoutAll_, resetPasswordByOwner_, cleanupSessions, BACKUP_SKIP_RESTORE, BACKUP_TRIGGER_FN, dataSheetNames_, sheetRowCount_, backupCore_, backupVerifyFile_, backupCreate_, backupList_, backupVerify_, backupRestore_, backupDelete_, backupSchedule_, backupTerjadwal, STATUS_EKS, STATUS_EKS_MANUAL, KONDISI_EKS, BUKU_SPEC, EKS_BATCH_SPEC, EKS_UPDATE_SPEC, buildCallNumber_, eksemplarCounts_, validateBookRefs_, findDuplicateBooks_, booksList_, booksGet_, booksCreate_, booksUpdate_, booksSetStatus_, nextInventoryNumbers_, createCopies_, copiesCreate_, copiesList_, findCopyByCode_, copiesUpdate_, parseDate_, fmtDate_, addDays_, serviceCalendar_, nextOpenDay_, dueDate_, lateServiceDays_, fineFor_, nextNumber_, LIBUR_SPEC, holidaysList_, holidaysCreate_, holidaysDelete_, holidaysImportFixed_, memberLimit_, activeLoansOf_, loansCheckMember_, copiesLookup_, loansCreate_, loanStatus_, loansList_, loansGet_, loansCancel_, loansRenew_, returnsLookup_, KONDISI_KEMBALI, returnsProcess_, overdueList_, finesList_, finesSettle_, circulationDashboard_, clearanceCheckOne_, clearanceContext_, clearanceCheck_, clearanceCheckBulk_, clearanceNumber_, clearanceIssue_, clearanceList_, IMPORT_FIELDS, membersImport_, normRombel_, DATE_RE, cleanFields_, stripRow_, auditNew_, getById_, assertUnique_, applyUpdate_, listQuery_, byText_, indexBy_, DB_CACHE_, APPEND_ONLY_TABLES_, getSpreadsheet_, getSheet_, Table_, headerCacheKey_, readHeadersCached_, clearHeaderCache_, isEmptyRow_, rowToObject_, objectToRow_, numberFormatsFor_, toCell_, fromCell_, ensureRows_, shallowCopy_, LOCK_DEPTH_, withLock_, resetDbCache_, FILE_MAX_BYTES, FILE_MIME_OK, filesFolder_, ownFolderIds_, saveUpload_, ownFile_, filesDownload_, trashOwnFile_, doPost, doGet, jsonOutput_, envelope_, handleRequest_, isSetupComplete_, WEBAPP_URL_PATTERN, menuInstall, menuInstallStatus, buildAppLink_, installerStatus, htmlEscape_, showInstallDialog_, installDialogHtml_, HASIL_OPNAME, setCopyState_, requireCopy_, opnameCreate_, opnameCounts_, opnameList_, opnameGet_, opnameDetail_, runningOpname_, opnameScan_, opnameMark_, opnameFinish_, opnameAdjust_, JENIS_PERAWATAN, conditionsHistory_, maintenanceCreate_, maintenanceComplete_, maintenanceList_, PENYELESAIAN, lossesCreate_, lossesSettle_, lossesList_, deletionsCandidates_, deletionsPropose_, deletionsList_, deletionsDecide_, labelsData_, LICENSE_PROP_KEY, LICENSE_PROP_INSTANCE, LICENSE_PROP_STATE, LICENSE_KEY_PATTERN, licensingEnabled_, getInstanceId_, readLicenseState_, saveLicenseState_, normalizeLicenseKey_, callLicenseServer_, activateLicense_, hasActiveLicense_, refreshLicense_, licenseGuard_, licensePublicInfo_, logActivity_, STATUS_MASTER, KATEGORI_SPEC, kategoriList_, kategoriCreate_, kategoriUpdate_, JENIS_SPEC, jenisList_, jenisCreate_, jenisUpdate_, TAHUN_SPEC, tahunList_, tahunCreate_, tahunUpdate_, tahunSetActive_, activeTahunId_, KELAS_SPEC, kelasList_, kelasCreate_, kelasUpdate_, masterOptions_, JENIS_ANGGOTA, STATUS_ANGGOTA, ANGGOTA_SPEC, activeLoanCounts_, resolveKelas_, membersList_, membersCreate_, membersUpdate_, dashboardSummary_, loanChart_, popularBooks_, recentActivity_, textbooksPrepare_, heldTextbooks_, semesterEnd_, textbooksDistribute_, textbooksGet_, textbooksList_, textbooksCollect_, classLoansCreate_, classLoansList_, classLoansGet_, classLoansReturn_, BULAN_ID, monthsBetween_, reportsActivities_, reportsManagement_, periodicRange_, reportsPeriodic_, reportsIplm_, JENIS_ARSIP, documentNumber_, archiveNext_, archiveCreate_, archiveList_, archiveGet_, archiveDelete_, STATUS_USULAN, JENIS_PENGUSUL, PRIORITAS, USULAN_SPEC, proposalsList_, proposalsCreate_, proposalsUpdate_, proposalsSetStatus_, PENGADAAN_SPEC, procurementsCreate_, receivedByDetail_, procurementsList_, procurementsGet_, procurementsCancel_, receiptsCreate_, receiptsList_, countBy_, reportRange_, reportsInventory_, reportsService_, getRoutes_, beforeRoute_, systemInfo_, SCHOOL_SCHEMA_CACHE_, getSchema_, DEFAULT_JENIS_KOLEKSI, DEFAULT_SETTINGS, withAudit_, commonSchema_, parseColumnSpec_, getTableSpec_, ensureSheets_, checkSchema_, createFirstAccountIfNone_, FREKUENSI, BERSERI_SPEC, serialSchedule_, serialsList_, serialsCreate_, serialsUpdate_, serialsIssues_, serialBook_, serialsReceive_, serialsMissing_, TUJUAN_KUNJUNGAN, nowLocalParts_, findMemberByCode_, visitsCreate_, visitsCreateClass_, visitsToday_, visitsDelete_, visitsRecap_, TAMU_SPEC, guestsCreate_, guestsList_, inLibraryUseCreate_, inLibraryUseList_, SETTING_RULES, readSettings_, settingsGet_, settingsUpdate_, writeSettings_, onOpen, menuSetup, menuLicense, promptAndActivateLicense_, menuResetAdmin, menuCheckSchema, menuInfo, setupDatabase_, autoMigrate_, installTriggers_, STANDAR_RUMUS, STANDAR_TEMPLATE, standardMetrics_, standardsCheck_, standardsSeed_, AKREDITASI_TEMPLATE, accreditationSeed_, accreditationSummary_, USERNAME_PATTERN, usersList_, usersCreate_, usersUpdate_, usersResetPassword_, countActiveAdmins_, AppError_, ERR, nowIso_, todayLocal_, addMinutesIso_, newId_, bytesToHex_, sha256Hex_, randomToken_, constantTimeEquals_, generateTempPassword_, requireString_, optionalString_, sanitizeForLog_ };
+  return { APP, ROLES, STATUS_AKUN, JENIS_DOKUMEN_LEMBAGA, KATEGORI_JURNAL, MASA_BERLAKU_PERINGATAN_HARI, daysBetween_, namesById_, countByField_, checkRange_, adminResources_, adminDef_, adminList_, adminAttach_, adminCreate_, adminOwnRow_, adminUpdate_, adminDelete_, adminFile_, adminRoutes_, docsList_, docsUpload_, docsFile_, docsDelete_, localDateOf_, journalSuggest_, journalRecap_, rankingsGet_, PEPPER_PROPERTY, getPepper_, utf8Bytes_, pbkdf2Sha256Hex_, hashPassword_, makePasswordRecord_, validateNewPassword_, normalizeUsername_, publicUser_, authLogin_, createSession_, cacheSession_, requireSession_, revokeSessionByHash_, revokeUserSessions_, authLogout_, authMe_, authChangePassword_, authLogoutAll_, resetPasswordByOwner_, cleanupSessions, BACKUP_SKIP_RESTORE, BACKUP_TRIGGER_FN, dataSheetNames_, sheetRowCount_, backupCore_, backupVerifyFile_, backupCreate_, backupList_, backupVerify_, backupRestore_, backupDelete_, backupSchedule_, backupTerjadwal, STATUS_EKS, STATUS_EKS_MANUAL, KONDISI_EKS, BUKU_SPEC, EKS_BATCH_SPEC, EKS_UPDATE_SPEC, buildCallNumber_, eksemplarCounts_, validateBookRefs_, findDuplicateBooks_, booksList_, booksGet_, booksCreate_, booksUpdate_, booksSetStatus_, nextInventoryNumbers_, createCopies_, copiesCreate_, copiesList_, findCopyByCode_, copiesUpdate_, parseDate_, fmtDate_, addDays_, serviceCalendar_, nextOpenDay_, dueDate_, lateServiceDays_, fineFor_, nextNumber_, LIBUR_SPEC, holidaysList_, holidaysCreate_, holidaysDelete_, holidaysImportFixed_, memberLimit_, activeLoansOf_, loansCheckMember_, copiesLookup_, loansCreate_, loanStatus_, loansList_, loansGet_, loansCancel_, loansRenew_, returnsLookup_, KONDISI_KEMBALI, returnsProcess_, overdueList_, finesList_, finesSettle_, circulationDashboard_, clearanceCheckOne_, clearanceContext_, clearanceCheck_, clearanceCheckBulk_, clearanceNumber_, clearanceIssue_, clearanceList_, IMPORT_FIELDS, membersImport_, normRombel_, DATE_RE, cleanFields_, stripRow_, auditNew_, getById_, assertUnique_, applyUpdate_, listQuery_, byText_, indexBy_, DB_CACHE_, APPEND_ONLY_TABLES_, RECENT_CHUNK_, getSpreadsheet_, getSheet_, Table_, headerCacheKey_, readHeadersCached_, clearHeaderCache_, isEmptyRow_, rowToObject_, objectToRow_, numberFormatsFor_, toCell_, fromCell_, ensureRows_, shallowCopy_, LOCK_DEPTH_, withLock_, resetDbCache_, FILE_MAX_BYTES, FILE_MIME_OK, filesFolder_, ownFolderIds_, saveUpload_, ownFile_, filesDownload_, trashOwnFile_, doPost, doGet, jsonOutput_, envelope_, handleRequest_, isSetupComplete_, WEBAPP_URL_PATTERN, menuInstall, menuInstallStatus, buildAppLink_, installerStatus, htmlEscape_, showInstallDialog_, installDialogHtml_, HASIL_OPNAME, setCopyState_, requireCopy_, opnameCreate_, opnameCounts_, opnameList_, opnameGet_, opnameDetail_, runningOpname_, opnameScan_, opnameMark_, opnameFinish_, opnameAdjust_, JENIS_PERAWATAN, conditionsHistory_, maintenanceCreate_, maintenanceComplete_, maintenanceList_, PENYELESAIAN, lossesCreate_, lossesSettle_, lossesList_, deletionsCandidates_, deletionsPropose_, deletionsList_, deletionsDecide_, labelsData_, LICENSE_PROP_KEY, LICENSE_PROP_INSTANCE, LICENSE_PROP_STATE, LICENSE_KEY_PATTERN, licensingEnabled_, getInstanceId_, readLicenseState_, saveLicenseState_, normalizeLicenseKey_, callLicenseServer_, activateLicense_, hasActiveLicense_, refreshLicense_, licenseGuard_, licensePublicInfo_, logActivity_, STATUS_MASTER, KATEGORI_SPEC, kategoriList_, kategoriCreate_, kategoriUpdate_, JENIS_SPEC, jenisList_, jenisCreate_, jenisUpdate_, TAHUN_SPEC, tahunList_, tahunCreate_, tahunUpdate_, tahunSetActive_, activeTahunId_, KELAS_SPEC, kelasList_, kelasCreate_, kelasUpdate_, masterOptions_, JENIS_ANGGOTA, STATUS_ANGGOTA, ANGGOTA_SPEC, activeLoanCounts_, resolveKelas_, membersList_, membersCreate_, membersUpdate_, DASH_CACHE_KEY_, dashboardSummary_, dashboardCompute_, loanChart_, popularBooks_, recentActivity_, textbooksPrepare_, heldTextbooks_, semesterEnd_, textbooksDistribute_, textbooksGet_, textbooksList_, textbooksCollect_, classLoansCreate_, classLoansList_, classLoansGet_, classLoansReturn_, BULAN_ID, monthsBetween_, reportsActivities_, reportsManagement_, periodicRange_, reportsPeriodic_, reportsIplm_, JENIS_ARSIP, documentNumber_, archiveNext_, archiveCreate_, archiveList_, archiveGet_, archiveDelete_, STATUS_USULAN, JENIS_PENGUSUL, PRIORITAS, USULAN_SPEC, proposalsList_, proposalsCreate_, proposalsUpdate_, proposalsSetStatus_, PENGADAAN_SPEC, procurementsCreate_, receivedByDetail_, procurementsList_, procurementsGet_, procurementsCancel_, receiptsCreate_, receiptsList_, countBy_, reportRange_, reportsInventory_, reportsService_, getRoutes_, beforeRoute_, systemUpdateInfo_, systemInfo_, SCHOOL_SCHEMA_CACHE_, getSchema_, DEFAULT_JENIS_KOLEKSI, DEFAULT_SETTINGS, withAudit_, commonSchema_, parseColumnSpec_, getTableSpec_, ensureSheets_, checkSchema_, createFirstAccountIfNone_, FREKUENSI, BERSERI_SPEC, serialSchedule_, serialsList_, serialsCreate_, serialsUpdate_, serialsIssues_, serialBook_, serialsReceive_, serialsMissing_, TUJUAN_KUNJUNGAN, nowLocalParts_, findMemberByCode_, visitsCreate_, visitsCreateClass_, visitsToday_, visitsDelete_, visitsRecap_, TAMU_SPEC, guestsCreate_, guestsList_, inLibraryUseCreate_, inLibraryUseList_, SETTING_RULES, readSettings_, settingsGet_, settingsUpdate_, writeSettings_, onOpen, menuSetup, menuLicense, promptAndActivateLicense_, menuResetAdmin, menuCheckSchema, menuInfo, setupDatabase_, autoMigrate_, installTriggers_, STANDAR_RUMUS, STANDAR_TEMPLATE, standardMetrics_, standardsCheck_, standardsSeed_, AKREDITASI_TEMPLATE, accreditationSeed_, accreditationSummary_, USERNAME_PATTERN, usersList_, usersCreate_, usersUpdate_, usersResetPassword_, countActiveAdmins_, AppError_, ERR, nowIso_, todayLocal_, addMinutesIso_, newId_, bytesToHex_, sha256Hex_, randomToken_, constantTimeEquals_, generateTempPassword_, requireString_, optionalString_, sanitizeForLog_ };
 }

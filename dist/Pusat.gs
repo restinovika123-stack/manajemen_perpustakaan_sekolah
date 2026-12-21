@@ -352,7 +352,11 @@ function cleanupSessions() {
 var DB_CACHE_ = {}; // tabel (header + salinan isi) per eksekusi
 
 /** Tabel yang hanya ditambah barisnya dan bisa sangat besar: isinya tidak dibaca utuh. */
-var APPEND_ONLY_TABLES_ = { LOG_AKTIVITAS: true };
+// Tabel yang terus bertambah (log, kunjungan): saat dibuka hanya header yang dibaca.
+// Isi dibaca bila perlu (all/find) atau sebagian dari bawah (recent) — menambah baris
+// tidak lagi membaca seluruh sheet.
+var APPEND_ONLY_TABLES_ = { LOG_AKTIVITAS: true, KUNJUNGAN: true };
+var RECENT_CHUNK_ = 500;
 
 function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet();
@@ -538,6 +542,35 @@ function Table_(name) {
       } else {
         invalidate_();
       }
+    },
+
+    /**
+     * Baris dengan field >= minValue (string ISO tanggal/waktu), dibaca dari baris
+     * terbawah per potongan sampai satu potongan tidak berisi baris yang cocok.
+     * Untuk tabel yang diisi berurutan waktu (kunjungan): tidak perlu membaca seluruh sheet.
+     */
+    recent: function (field, minValue) {
+      var min = String(minValue);
+      var keep = function (o) { return String(o[field]) >= min; };
+      if (snap) return table.all().filter(keep);
+      var lr = lastRow_();
+      var out = [];
+      var end = lr;
+      var size = RECENT_CHUNK_;
+      while (end >= 2) {
+        var start = Math.max(2, end - size + 1);
+        var vals = sheet.getRange(start, 1, end - start + 1, headers.length).getValues();
+        var found = false;
+        for (var i = vals.length - 1; i >= 0; i--) {
+          if (isEmptyRow_(vals[i])) continue;
+          var o = rowToObject_(table, vals[i], start + i);
+          if (keep(o)) { out.push(o); found = true; }
+        }
+        if (!found) break;
+        end = start - 1;
+        size = Math.min(size * 2, 8000);
+      }
+      return out.reverse();
     },
 
     /** Paksa baca ulang dari sheet pada akses berikutnya. */
@@ -788,6 +821,8 @@ function handleRequest_(raw) {
 
     if (!route.lock) return run();
     var out = withLock_(run); // withLock_ memanggil SpreadsheetApp.flush() sebelum kunci dilepas
+    // Data berubah: ringkasan dashboard di cache tidak berlaku lagi.
+    try { CacheService.getScriptCache().remove('dash:summary'); } catch (e) { /* abaikan */ }
     // Tanda bagi aplikasi: semua perubahan sudah benar-benar ditulis ke spreadsheet.
     if (out && out.ok && out.meta) out.meta.saved = true;
     return out;

@@ -87,7 +87,9 @@ Tindakan lain di panel:
 1. Ubah kode di `apps-script/` (dan/atau `central-script/`), lalu naikkan `APP.VERSION`. Naikkan `APP.API_VERSION` **hanya** jika perubahan tidak kompatibel, dan samakan `CONFIG.API_VERSION` di frontend.
 2. Jika ada kolom/sheet baru, tambahkan di `Schema.gs`. Jangan mengganti nama kolom yang sudah ada.
 3. `node --test tests/`, `node tools/build-gs.mjs`, `node tools/schema-doc.mjs`.
-4. Perbarui `Code.gs` di template (untuk pembeli baru). Umumkan langkah **B4** ke sekolah lama.
+4. Tambahkan entri di `CATATAN_RILIS` (`frontend/assets/js/pages/update.js`): versi, tanggal, dan perubahan dalam bahasa petugas.
+5. Build juga menulis `frontend/pembaruan/Code.gs` dan `frontend/assets/js/rilis.js`. Setelah di-push, admin setiap sekolah otomatis melihat spanduk **“Versi baru aplikasi tersedia”** dan halaman **Pengaturan → Pembaruan Aplikasi** (langkah B4).
+6. Perbarui `Code.gs` di template (untuk pembeli baru).
 
 ---
 
@@ -121,9 +123,15 @@ Menu **Buka Aplikasi / Info Pemasangan** dapat dibuka kapan saja untuk menampilk
 
 ### B4. Memperbarui ke versi baru
 
-1. Buka Apps Script, ganti seluruh isi `Code.gs` dengan versi terbaru dari penyedia, lalu Simpan.
-2. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.** URL tidak berubah.
-3. Jalankan **Pustaka Sekolah → Perbarui Struktur Database** untuk menambah sheet/kolom baru. Data lama tidak dihapus.
+Admin melihat spanduk **“Versi baru aplikasi tersedia”** di aplikasi. Buka **Pengaturan → Pembaruan Aplikasi**, lalu:
+
+1. Buat backup (tombol di halaman tersebut).
+2. Tekan **Salin kode terbaru** (atau Unduh berkas Code.gs).
+3. **Buka editor Apps Script** (tombol tersedia), pilih `Code.gs`, `Ctrl+A` → `Ctrl+V` → `Ctrl+S`.
+4. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.** URL tidak berubah.
+5. Tekan **Saya sudah selesai, cek ulang** — versi server harus sama dengan versi terbaru.
+
+Sheet/kolom baru ditambahkan otomatis saat permintaan pertama setelah pembaruan (`autoMigrate_`). Menu **Pustaka Sekolah → Perbarui Struktur Database** tetap tersedia bila ingin menjalankannya manual. Data lama tidak dihapus.
 
 ### B5. Mulai memakai aplikasi
 
