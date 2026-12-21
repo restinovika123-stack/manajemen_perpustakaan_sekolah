@@ -10,5 +10,5 @@ export const CONFIG = {
   // Tautan "buat salinan" template spreadsheet sekolah (…/spreadsheets/d/<ID>/copy). Dipakai installer /pasang/.
   TEMPLATE_COPY_URL: 'https://docs.google.com/spreadsheets/d/1xzxGbIcNjYQKPswTwNS970Ezs5Mp-33cuj-ylsT65jE/copy',
   // Link panduan untuk sekolah (ganti dengan URL dokumentasi Anda di GitHub).
-  GUIDE_URL: 'panduan/',
+  GUIDE_URL: 'panduan/index.html',
 };

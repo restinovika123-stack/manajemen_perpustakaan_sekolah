@@ -232,7 +232,7 @@ function renderShell(path, session) {
             </summary>
             <div class="user-pop">
               <a href="#/pengaturan/akun">${icon('key')} Akun saya</a>
-              <a href="panduan/" target="_blank" rel="noopener">${icon('book')} Panduan petugas</a>
+              <a href="panduan/index.html" target="_blank" rel="noopener">${icon('book')} Panduan petugas</a>
               ${isAdmin ? html`<a href="#/pengaturan/profil">${icon('gear')} Profil & aturan</a>` : ''}
               <button type="button" id="logoutBtn">${icon('logout')} Keluar</button>
             </div>
