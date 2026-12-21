@@ -2774,7 +2774,11 @@ function handleRequest_(raw) {
       return res;
     };
 
-    return route.lock ? withLock_(run) : run();
+    if (!route.lock) return run();
+    var out = withLock_(run); // withLock_ memanggil SpreadsheetApp.flush() sebelum kunci dilepas
+    // Tanda bagi aplikasi: semua perubahan sudah benar-benar ditulis ke spreadsheet.
+    if (out && out.ok && out.meta) out.meta.saved = true;
+    return out;
   } catch (err) {
     if (err && err.isAppError) {
       return envelope_(false, { code: err.code, message: err.message, details: err.details });

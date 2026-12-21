@@ -668,3 +668,26 @@ body.sidebar-collapsed .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
 .panel-flush > .panel-head { padding-bottom: 0; }
 .panel-flush > .empty { margin: 0 -20px; border: 0; border-radius: 0; border-top: 1px solid var(--c-border-2); }
 @media (max-width: 1280px) { .kpis-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Indikator penyimpanan (save-status.js) ---------- */
+.save-status { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
+.save-status[hidden] { display: none; }
+.save-shield { position: absolute; inset: 0; display: none; pointer-events: auto; cursor: progress; background: rgb(15 37 87 / .08); }
+.save-status[data-state="saving"] .save-shield { display: block; }
+.save-card { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; width: max-content; max-width: min(92vw, 460px); padding: .8rem 1rem .8rem .9rem; border-radius: 14px; background: #fff; color: #0f2557; box-shadow: 0 12px 32px rgb(15 37 87 / .22); border-left: 5px solid #2563eb; pointer-events: auto; animation: save-in .18s ease-out; }
+.save-status[data-state="done"] .save-card { border-left-color: #16a34a; }
+.save-status[data-state="error"] .save-card { border-left-color: #dc2626; }
+.save-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #eff4ff; color: #2563eb; }
+.save-status[data-state="done"] .save-ico { background: #dcfce7; color: #16a34a; }
+.save-status[data-state="error"] .save-ico { background: #fee2e2; color: #dc2626; }
+.save-ico .ico { width: 18px; height: 18px; }
+.save-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #bfd3fe; border-top-color: #2563eb; animation: save-rot .8s linear infinite; }
+.save-text { display: flex; flex-direction: column; gap: .1rem; font-size: 13px; line-height: 1.35; }
+.save-title { font-size: 14px; }
+.save-sub { color: #475569; }
+.save-close { display: none; margin-left: .25rem; border: 0; background: none; font-size: 20px; line-height: 1; color: #64748b; cursor: pointer; padding: .2rem .35rem; border-radius: 6px; }
+.save-close:hover { background: #f1f5f9; }
+.save-status[data-state="error"] .save-close, .save-status[data-state="done"] .save-close { display: block; }
+@keyframes save-rot { to { transform: rotate(360deg); } }
+@keyframes save-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .save-spin { animation-duration: 2s; } .save-card { animation: none; } }

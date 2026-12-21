@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProblem } from '../api.js';
 import { icon } from '../icons.js';
+import { initSaveStatus } from '../save-status.js';
 import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime } from '../ui.js';
 
 const app = document.getElementById('app');
@@ -514,5 +515,6 @@ function shelfArt() {
   return html([`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><rect width="400" height="240" fill="#6b4426"/>${books}</svg>`]);
 }
 
+initSaveStatus();
 window.addEventListener('hashchange', route);
 route();

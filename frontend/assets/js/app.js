@@ -5,6 +5,7 @@ import { api, onAuthProblem } from './api.js';
 import { html, mount, $, $all, toast } from './ui.js';
 import { MENU, findMenuItem } from './menu.js';
 import { icon } from './icons.js';
+import { initSaveStatus } from './save-status.js';
 import { renderConnect } from './pages/connect.js';
 import { renderLogin } from './pages/login.js';
 import { renderForcedPasswordChange } from './pages/change-password.js';
@@ -292,5 +293,6 @@ onAuthProblem((err) => {
   navigate('/login');
 });
 
+initSaveStatus();
 window.addEventListener('hashchange', route);
 route();

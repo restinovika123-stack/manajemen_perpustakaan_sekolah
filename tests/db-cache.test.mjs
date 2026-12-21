@@ -80,3 +80,18 @@ test('anggaran panggilan Sheets per aksi', () => {
   s.ok('loans.create', { anggotaId: s.siswa.anggotaId, eksemplar: [s.eks[0].nomorInduk] });
   assert.ok(IO.read + IO.write + IO.meta <= 35, 'loans.create: ' + (IO.read + IO.write + IO.meta));
 });
+
+test('aksi tulis menandai meta.saved setelah flush; aksi baca tidak', () => {
+  const s = seeded();
+  let flushed = 0;
+  s.b.context.SpreadsheetApp.flush = () => { flushed++; };
+  const w = s.b.call('kategori.create', { kode: '901', nama: 'Uji' }, s.token, 'req-saved-0001');
+  assert.equal(w.ok, true);
+  assert.equal(w.meta.saved, true);
+  assert.ok(flushed >= 1, 'flush dipanggil sebelum menjawab');
+  const r = s.b.call('kategori.list', {}, s.token);
+  assert.equal(r.meta.saved, undefined);
+  const e = s.b.call('kategori.create', { kode: '', nama: '' }, s.token, 'req-saved-0002');
+  assert.equal(e.ok, false);
+  assert.equal(e.meta.saved, undefined);
+});

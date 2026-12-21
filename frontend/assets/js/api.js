@@ -53,6 +53,18 @@ const CACHE_TTL_MS = {
 const cache = new Map();    // key → { at, data }
 const inflight = new Map(); // key → Promise (permintaan baca identik digabung)
 
+// ---- Status penyimpanan (untuk indikator "Menyimpan…" / "Tersimpan") ----
+const saveListeners = new Set();
+let saveSeq = 0;
+/** fn({ type: 'start' | 'done' | 'error', id, action, error }) */
+export function onSaveStatus(fn) {
+  saveListeners.add(fn);
+  return () => saveListeners.delete(fn);
+}
+function emitSave(ev) {
+  saveListeners.forEach((fn) => { try { fn(ev); } catch { /* abaikan */ } });
+}
+
 export function clearApiCache() {
   cache.clear();
 }
@@ -65,7 +77,17 @@ export async function api(action, payload = {}, opts = {}) {
   const isWrite = !!opts.requestId || action.startsWith('auth.');
   if (isWrite) {
     clearApiCache();
-    return send(url, token, action, payload, opts);
+    if (!opts.requestId || opts.silent) return send(url, token, action, payload, opts);
+    const id = ++saveSeq;
+    emitSave({ type: 'start', id, action });
+    try {
+      const data = await send(url, token, action, payload, opts);
+      emitSave({ type: 'done', id, action });
+      return data;
+    } catch (err) {
+      emitSave({ type: 'error', id, action, error: err });
+      throw err;
+    }
   }
   const key = JSON.stringify([url, token || '', action, payload]);
   const ttl = CACHE_TTL_MS[action];
