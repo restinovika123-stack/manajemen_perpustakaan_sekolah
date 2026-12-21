@@ -691,3 +691,14 @@ body.sidebar-collapsed .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
 @keyframes save-rot { to { transform: rotate(360deg); } }
 @keyframes save-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 @media (prefers-reduced-motion: reduce) { .save-spin { animation-duration: 2s; } .save-card { animation: none; } }
+
+/* ---------- Mode demo (/demo) ---------- */
+.demo-ribbon { position: fixed; left: 14px; bottom: 14px; z-index: 150; display: flex; align-items: center; gap: .55rem; padding: .45rem .55rem .45rem .8rem; border-radius: 999px; background: #0f2557; color: #fff; font-size: 12px; box-shadow: 0 8px 22px rgb(15 37 87 / .28); }
+.demo-ribbon b { color: #f5b82e; letter-spacing: .04em; }
+.demo-ribbon button { border: 0; border-radius: 999px; padding: .3rem .7rem; background: rgb(255 255 255 / .14); color: #fff; font: inherit; cursor: pointer; }
+.demo-ribbon button:hover { background: rgb(255 255 255 / .24); }
+.demo-hint { margin-bottom: .9rem; font-size: 13px; }
+.demo-hint code { font-weight: 700; }
+.demo-cta { margin-top: .9rem; text-align: center; font-size: 13px; }
+@media print { .demo-ribbon { display: none; } }
+@media (max-width: 600px) { .demo-ribbon { left: 10px; bottom: 10px; padding: .35rem .4rem .35rem .7rem; } .demo-ribbon span { display: none; } }

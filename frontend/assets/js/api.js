@@ -2,7 +2,7 @@
 // Body dikirim sebagai text/plain agar browser tidak mengirim CORS preflight
 // (Apps Script tidak menangani OPTIONS). Respons Apps Script mengizinkan origin mana pun.
 import { CONFIG } from './config.js';
-import { store } from './store.js';
+import { store, IS_DEMO, DEMO_API_URL } from './store.js';
 
 const API_URL_PATTERN = /^https:\/\/script\.google\.com\/(macros|a\/macros\/[A-Za-z0-9.-]+)\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
 
@@ -108,6 +108,7 @@ export async function api(action, payload = {}, opts = {}) {
 }
 
 async function send(url, token, action, payload, opts) {
+  if (IS_DEMO && url === DEMO_API_URL) return sendDemo(token, action, payload, opts);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs || CONFIG.REQUEST_TIMEOUT_MS);
@@ -149,6 +150,18 @@ async function send(url, token, action, payload, opts) {
     if (err.code === 'UNAUTHENTICATED' || err.code === 'PASSWORD_CHANGE_REQUIRED') {
       if (token) listeners.forEach((fn) => fn(err));
     }
+    throw err;
+  }
+  return json.data;
+}
+
+/** Mode demo: backend sekolah yang asli dijalankan di browser dengan data dummy. */
+async function sendDemo(token, action, payload, opts) {
+  const { demoCall } = await import('./demo/backend.js');
+  const json = await demoCall(JSON.stringify({ action, payload, token: token || undefined, requestId: opts.requestId }));
+  if (!json.ok) {
+    const err = new ApiError(json.error?.code || 'UNKNOWN', json.error?.message || 'Terjadi kesalahan.', json.error?.details);
+    if ((err.code === 'UNAUTHENTICATED' || err.code === 'PASSWORD_CHANGE_REQUIRED') && token) listeners.forEach((fn) => fn(err));
     throw err;
   }
   return json.data;

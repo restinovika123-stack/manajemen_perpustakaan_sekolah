@@ -87,3 +87,23 @@ fs.writeFileSync(path.join(OUT, 'Pusat.gs'), pusat);
 fs.copyFileSync(path.join(SCHOOL, 'appsscript.json'), path.join(OUT, 'appsscript.json'));
 console.log(`dist/Code.gs  (${schoolSources.length} modul, ${(code.length / 1024).toFixed(1)} KB) — lisensi: ${licenseUrl ? 'aktif' : 'TIDAK DIPERIKSA (licenseServerUrl kosong)'} · tombol "Buka aplikasi": ${frontendUrl || 'NONAKTIF (frontendUrl kosong)'}`);
 console.log(`dist/Pusat.gs (${centralSources.length} modul, ${(pusat.length / 1024).toFixed(1)} KB)`);
+
+// ---- Modul browser untuk halaman demo (frontend/assets/js/demo/gas-bundle.js) ----
+// Kode backend sekolah yang sama dibungkus sebagai fungsi ES module; layanan Google
+// (SpreadsheetApp, dst.) diberikan oleh demo/gas-env.js. Tanpa eval, aman untuk CSP.
+const GAS_GLOBALS = ['SpreadsheetApp', 'Utilities', 'CacheService', 'LockService', 'PropertiesService', 'ContentService',
+  'UrlFetchApp', 'DriveApp', 'ScriptApp', 'HtmlService', 'Session', 'console'];
+const topNames = [...new Set([...code.matchAll(/^(?:function\s+([A-Za-z_$][\w$]*)|var\s+([A-Za-z_$][\w$]*))/gm)].map((m) => m[1] || m[2]))];
+const demoBundle = `// File hasil build (tools/build-gs.mjs) — JANGAN diedit. Sumber: apps-script/*.gs
+// Backend sekolah untuk halaman /demo, dijalankan di browser di atas gas-env.js.
+/* eslint-disable */
+export function loadGas(G) {
+  const { ${GAS_GLOBALS.join(', ')} } = G;
+${code}
+  return { ${topNames.join(', ')} };
+}
+`;
+const demoDir = path.join(root, 'frontend', 'assets', 'js', 'demo');
+fs.mkdirSync(demoDir, { recursive: true });
+fs.writeFileSync(path.join(demoDir, 'gas-bundle.js'), demoBundle);
+console.log(`frontend/assets/js/demo/gas-bundle.js (${topNames.length} nama, ${(demoBundle.length / 1024).toFixed(1)} KB)`);

@@ -8,6 +8,9 @@
 //  - Selama masih ada penyimpanan berjalan, menutup/memuat ulang tab diberi peringatan.
 import { onSaveStatus } from './api.js';
 import { icon } from './icons.js';
+import { IS_DEMO } from './store.js';
+
+const TARGET = IS_DEMO ? 'data demo' : 'Google Sheets';
 
 const DONE_MS = 2200;
 const SHOW_DELAY_MS = 150; // simpan yang sangat cepat tidak perlu berkedip
@@ -59,7 +62,7 @@ export function initSaveStatus() {
       clearTimeout(hideTimer);
       clearTimeout(showTimer);
       showTimer = setTimeout(() => {
-        if (pending > 0) render('saving', 'Menyimpan ke Google Sheets…', 'Mohon tunggu, jangan tutup atau pindah halaman.');
+        if (pending > 0) render('saving', `Menyimpan ke ${TARGET}…`, 'Mohon tunggu, jangan tutup atau pindah halaman.');
       }, SHOW_DELAY_MS);
       return;
     }
@@ -67,7 +70,7 @@ export function initSaveStatus() {
     if (pending > 0) return; // masih ada penyimpanan lain yang berjalan
     clearTimeout(showTimer);
     if (ev.type === 'done') {
-      render('done', 'Tersimpan', 'Data sudah tercatat di Google Sheets.');
+      render('done', 'Tersimpan', IS_DEMO ? 'Data sudah tercatat (demo: disimpan di browser ini).' : 'Data sudah tercatat di Google Sheets.');
       hideTimer = setTimeout(hide, DONE_MS);
     } else {
       render('error', 'Belum tersimpan', errorText(ev.error));

@@ -30,6 +30,7 @@ export function renderConnect(root, { navigate }) {
           <b>Sekolah baru?</b> Pasang aplikasi dalam ±2–3 menit dengan panduan langkah demi langkah.
           <a class="btn btn-block" href="pasang/">Pasang aplikasi untuk sekolah saya →</a>
         </div>
+        <p class="demo-cta">Ingin melihat dulu? <a href="demo/">Coba demo dengan data contoh →</a></p>
 `));
 
   const form = $('#connectForm', root);

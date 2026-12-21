@@ -88,7 +88,9 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url.pathname === '/mock/exec') return api(sekolah, req, res);
   if (req.method === 'POST' && url.pathname === '/mock-pusat/exec') return api(pusat, req, res);
 
-  let file = path.normalize(path.join(ROOT, decodeURIComponent(url.pathname)));
+  // /demo/... memakai berkas yang sama dengan aplikasi (sama seperti rewrite di vercel.json).
+  const pathname = url.pathname.replace(/^\/demo(?=\/|$)/, '') || '/';
+  let file = path.normalize(path.join(ROOT, decodeURIComponent(pathname)));
   if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file)) { res.writeHead(404); res.end('Not found'); return; }
@@ -111,5 +113,6 @@ server.listen(PORT, () => {
   console.log(`  login admin    : admin / ${sekolahSetup.admin.tempPassword}  (password sementara)`);
   console.log(`Panel super admin: http://localhost:${PORT}/pusat/   (URL Pusat: http://localhost:${PORT}/mock-pusat/exec)`);
   console.log(`  login          : superadmin / ${pusatSetup.admin.tempPassword}  (password sementara)`);
+  console.log(`Demo (tanpa server): http://localhost:${PORT}/demo/   (admin / demo1234)`);
   console.log(`Lisensi demo     : ${demo.license.kodeLisensi} (sudah aktif di sekolah tiruan)`);
 });

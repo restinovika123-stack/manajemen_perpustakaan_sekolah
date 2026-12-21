@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { store } from '../store.js';
+import { store, IS_DEMO } from '../store.js';
 import { api } from '../api.js';
 import { html, mount, authLayout, $, withBusy, showFormError, formValues, dialog } from '../ui.js';
 
@@ -13,6 +13,7 @@ export function renderLogin(root, { navigate }) {
         </div>
         <p class="school-chip">${school.namaSekolah || 'Sekolah (profil belum diisi)'}</p>
         <h2>Masuk petugas</h2>
+        ${IS_DEMO ? html`<div class="alert alert-info demo-hint"><b>Mode demo.</b> Username <code>admin</code>, password <code>demo1234</code> (sudah terisi). Semua data adalah contoh dan hanya tersimpan di browser ini.</div>` : ''}
         <form id="loginForm" novalidate>
           <div class="form-alert alert alert-error" hidden></div>
           <label class="field">
@@ -35,7 +36,14 @@ export function renderLogin(root, { navigate }) {
 `));
 
   const form = $('#loginForm', root);
-  form.elements.username.focus();
+  if (IS_DEMO) {
+    form.elements.username.value = 'admin';
+    form.elements.password.value = 'demo1234';
+    form.querySelector('button[type=submit]').focus();
+    $('#changeSchool', root).hidden = true;
+  } else {
+    form.elements.username.focus();
+  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

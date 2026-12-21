@@ -1,6 +1,6 @@
 // Titik masuk aplikasi: router berbasis hash (#/...), guard sesi, dan kerangka tampilan.
 import { CONFIG } from './config.js';
-import { store, getNotifCount } from './store.js';
+import { store, getNotifCount, IS_DEMO } from './store.js';
 import { api, onAuthProblem } from './api.js';
 import { html, mount, $, $all, toast } from './ui.js';
 import { MENU, findMenuItem } from './menu.js';
@@ -141,6 +141,7 @@ async function route() {
   const hasApi = !!store.getApiUrl();
   const session = store.getSession();
 
+  if (IS_DEMO && path === '/hubungkan') return navigate('/login');
   if (!hasApi && path !== '/hubungkan') return navigate('/hubungkan');
   if (AUTH_ROUTES[path]) {
     if (path === '/login' && session && !session.user.mustChangePassword) return navigate('/dashboard');
@@ -294,5 +295,6 @@ onAuthProblem((err) => {
 });
 
 initSaveStatus();
+if (IS_DEMO) import('./demo/ribbon.js').then((m) => m.initDemoRibbon());
 window.addEventListener('hashchange', route);
 route();
