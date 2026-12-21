@@ -1,9 +1,10 @@
 // Titik masuk aplikasi: router berbasis hash (#/...), guard sesi, dan kerangka tampilan.
 import { CONFIG } from './config.js';
-import { store } from './store.js';
+import { store, getNotifCount } from './store.js';
 import { api, onAuthProblem } from './api.js';
 import { html, mount, $, $all, toast } from './ui.js';
-import { MENU } from './menu.js';
+import { MENU, findMenuItem } from './menu.js';
+import { icon } from './icons.js';
 import { renderConnect } from './pages/connect.js';
 import { renderLogin } from './pages/login.js';
 import { renderForcedPasswordChange } from './pages/change-password.js';
@@ -171,6 +172,7 @@ async function route() {
 function renderShell(path, session) {
   const school = store.getSchool() || {};
   const isAdmin = session.user.role === 'admin';
+  const current = findMenuItem(path);
 
   const navItem = (item) => {
     if (item.adminOnly && !isAdmin) return '';
@@ -181,38 +183,55 @@ function renderShell(path, session) {
   };
 
   const nav = MENU.map((group) => {
-    if (!group.children) return navItem(group);
+    if (!group.children) {
+      const active = group.route === path;
+      return html`<li><a href="#${group.route}" class="nav-top ${active ? 'is-active' : ''}" ${active ? html`aria-current="page"` : ''}>
+        ${icon(group.icon)}<span>${group.label}</span></a></li>`;
+    }
     const open = group.children.some((c) => c.route === path);
-    return html`<li class="nav-group">
+    return html`<li class="nav-group ${open ? 'has-active' : ''}">
       <details ${open ? 'open' : ''}>
-        <summary>${group.label}</summary>
+        <summary class="nav-top">${icon(group.icon)}<span>${group.label}</span>${icon('chevron', 'nav-caret')}</summary>
         <ul>${group.children.map(navItem)}</ul>
       </details></li>`;
   });
 
+  const notif = getNotifCount();
   mount(app, html`
     <div class="shell">
       <aside class="sidebar" id="sidebar">
         <div class="brand">
-          <img src="assets/img/icon.svg" alt="" width="28" height="28">
-          <div>
-            <div class="brand-name">${CONFIG.APP_NAME}</div>
-            <div class="brand-school">${school.namaSekolah || 'Sekolah'}</div>
-          </div>
+          <img src="assets/img/logo.svg" alt="" width="84" height="70">
+          <div class="brand-name">${CONFIG.APP_NAME}</div>
+          <div class="brand-school">${school.namaSekolah || 'Literasi · Prestasi · Masa Depan'}</div>
         </div>
         <nav aria-label="Menu utama"><ul class="nav">${nav}</ul></nav>
+        <div class="sidebar-art" aria-hidden="true"></div>
       </aside>
       <div class="sidebar-backdrop" id="backdrop"></div>
       <div class="content">
         <header class="topbar">
-          <button class="btn btn-ghost icon-btn" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">☰</button>
-          <div class="topbar-title">${school.namaSekolah || 'Profil sekolah belum diisi'}${school.namaPerpustakaan ? html` <span class="muted">· ${school.namaPerpustakaan}</span>` : ''}</div>
-          <div class="topbar-user">
-            <span class="avatar" aria-hidden="true">${initials(session.user.nama)}</span>
-            <span class="user-name">${session.user.nama}</span>
-            <span class="user-role">${session.user.role === 'admin' ? 'Admin' : 'Petugas'}</span>
-            <button class="btn btn-ghost btn-small" id="logoutBtn">Keluar</button>
-          </div>
+          <button class="icon-btn" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button>
+          <nav class="crumb" aria-label="Lokasi">
+            <a href="#/dashboard" aria-label="Dashboard">${icon('home')}</a>
+            ${current && current.parent ? html`<span class="crumb-parent">${current.parent}</span>${icon('chevron', 'crumb-sep')}` : ''}
+            <span class="topbar-title">${current ? current.label : 'Dashboard'}</span>
+          </nav>
+          <a class="icon-btn bell" href="#/modul/keterlambatan" aria-label="Pemberitahuan: ${notif} anggota terlambat atau jatuh tempo">
+            ${icon('bell')}<span class="bell-count" id="bellCount" ${notif ? '' : 'hidden'}>${notif > 99 ? '99+' : notif}</span></a>
+          <details class="user-menu">
+            <summary>
+              <span class="avatar" aria-hidden="true">${icon('user')}</span>
+              <span class="user-text"><span class="user-name">${session.user.nama}</span>
+                <span class="user-role">${isAdmin ? 'Administrator' : 'Petugas'}</span></span>
+              ${icon('down', 'user-caret')}
+            </summary>
+            <div class="user-pop">
+              <a href="#/pengaturan/akun">${icon('key')} Akun saya</a>
+              ${isAdmin ? html`<a href="#/pengaturan/profil">${icon('gear')} Profil & aturan</a>` : ''}
+              <button type="button" id="logoutBtn">${icon('logout')} Keluar</button>
+            </div>
+          </details>
         </header>
         <main id="main" class="main" tabindex="-1"></main>
       </div>
@@ -220,15 +239,22 @@ function renderShell(path, session) {
 
   const sidebar = $('#sidebar');
   const toggle = $('#menuToggle');
+  const mobile = () => window.matchMedia('(max-width: 820px)').matches;
   const setOpen = (open) => {
-    sidebar.classList.toggle('is-open', open);
-    $('#backdrop').classList.toggle('is-open', open);
+    if (mobile()) {
+      sidebar.classList.toggle('is-open', open);
+      $('#backdrop').classList.toggle('is-open', open);
+    } else {
+      document.body.classList.toggle('sidebar-collapsed', !open);
+    }
     toggle.setAttribute('aria-expanded', String(open));
   };
-  toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
+  toggle.addEventListener('click', () => setOpen(mobile() ? !sidebar.classList.contains('is-open') : document.body.classList.contains('sidebar-collapsed')));
   $('#backdrop').addEventListener('click', () => setOpen(false));
-  $all('.nav-link', sidebar).forEach((a) => a.addEventListener('click', () => setOpen(false)));
+  $all('.nav-link, .nav-top[href]', sidebar).forEach((a) => a.addEventListener('click', () => { if (mobile()) setOpen(false); }));
   $('#logoutBtn').addEventListener('click', logout);
+  const um = $('.user-menu');
+  document.addEventListener('click', (e) => { if (um.open && !um.contains(e.target)) um.open = false; });
 
   // Nama sekolah belum tersimpan di perangkat (mis. profil baru diisi) → ambil di latar belakang.
   if (!school.namaSekolah && !renderShell.fetching) {
@@ -236,8 +262,6 @@ function renderShell(path, session) {
     api('system.info', {}, { token: null }).then((info) => {
       if (!info.namaSekolah) return;
       store.setSchool({ ...(store.getSchool() || {}), namaSekolah: info.namaSekolah, namaPerpustakaan: info.namaPerpustakaan, jenjang: info.jenjang });
-      const tt = document.querySelector('.topbar-title');
-      if (tt) tt.textContent = info.namaSekolah + (info.namaPerpustakaan ? ' · ' + info.namaPerpustakaan : '');
       const bs = document.querySelector('.brand-school');
       if (bs) bs.textContent = info.namaSekolah;
     }).catch(() => {}).finally(() => { renderShell.fetching = false; });

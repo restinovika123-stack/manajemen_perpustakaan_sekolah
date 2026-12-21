@@ -35,6 +35,33 @@ const devAdmin = pusat.context.Table_('USERS').all()[0];
 const demo = pusat.context.licensesCreate_({ namaPemegang: 'Sekolah Demo', kontak: '-', namaSekolah: 'SMP Negeri 2 Contoh' },
   { user: devAdmin });
 sekolah.context.activateLicense_(demo.license.kodeLisensi);
+if (process.env.SEED !== '0') seedDemo(sekolah.context);
+
+/** Data contoh agar dashboard tidak kosong saat pengembangan (matikan dengan SEED=0). */
+function seedDemo(g) {
+  const ctx = { user: g.Table_('USERS').all()[0], requestId: '' };
+  const today = g.todayLocal_();
+  const tp = g.tahunCreate_({ nama: '2026/2027', tanggalMulai: '2026-07-13', tanggalSelesai: '2027-06-30', aktif: true }, ctx).item;
+  const kelas = g.kelasCreate_({ tahunId: tp.tahunId, tingkat: '4', namaRombel: '4A', waliKelas: 'Ibu Sari' }, ctx).item;
+  const kat = g.kategoriCreate_({ kode: '800', nama: 'Fiksi' }, ctx).item;
+  const jenis = g.masterOptions_().jenisKoleksi.find((j) => j.label === 'Fiksi') || g.masterOptions_().jenisKoleksi[0];
+  const judul = [['Petualangan Si Kancil', 'Tim Kancil'], ['IPA untuk SD', 'Budi Santoso'], ['Matematika Dasar', 'Rina Wati'],
+    ['Cerita Anak Nusantara', 'Ani Lestari'], ['Laskar Pelangi', 'Andrea Hirata'], ['Bahasa Indonesia Kelas 4', 'Kemdikbud']];
+  const copies = judul.map(([j, p]) => g.booksCreate_({ judul: j, pengarang: p, penerbit: 'Penerbit Contoh', tahunTerbit: 2022, kategoriId: kat.kategoriId, jenisKoleksiId: jenis.value,
+    eksemplar: { jumlah: 6, tanggalPerolehan: '2026-01-12', sumberPerolehan: 'BOSP', hargaPerolehan: 50000, lokasiRak: 'A-01' } }, ctx).eksemplar);
+  const nama = ['Andi Pratama', 'Siti Aminah', 'Budi Hartono', 'Citra Dewi', 'Dimas Saputra', 'Eka Putri', 'Fajar Nugroho', 'Gita Ayu'];
+  const members = nama.map((n, i) => g.membersCreate_({ nomorInduk: String(2201 + i), nama: n, jenisAnggota: 'siswa', kelasId: kelas.kelasId }, ctx).item);
+  // Peminjaman 7 hari terakhir; sebagian dikembalikan.
+  const plan = [[6, [0, 1]], [5, [0, 2]], [4, [1]], [3, [0, 1, 2]], [2, [0, 3]], [1, [2, 4]], [0, [0, 5]]];
+  const used = copies.map(() => 0);
+  let m = 0;
+  plan.forEach(([ago, books]) => {
+    const tgl = g.addDays_(today, -ago);
+    const codes = books.map((b) => copies[b][used[b]++].nomorInduk);
+    const r = g.loansCreate_({ anggotaId: members[m++ % members.length].anggotaId, eksemplar: codes, tanggalPinjam: tgl }, ctx);
+    if (ago >= 4) g.returnsProcess_({ pinjamId: r.pinjaman.pinjamId, tanggalKembali: g.addDays_(tgl, 2), items: r.detail.map((d) => ({ detailId: d.detailId })) }, ctx);
+  });
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -70,6 +97,10 @@ const server = http.createServer((req, res) => {
   if (file.endsWith('.html')) {
     // Izinkan koneksi ke backend tiruan di origin yang sama (hanya di server dev).
     content = Buffer.from(content.toString('utf8').replace('connect-src ', "connect-src 'self' "));
+  }
+  if (file.endsWith(path.join('js', 'config.js'))) {
+    // Panel super admin lokal memakai Pusat tiruan, bukan Pusat Lisensi produksi.
+    content = Buffer.from(content.toString('utf8').replace(/CENTRAL_API_URL: '[^']*'/, `CENTRAL_API_URL: 'http://localhost:${PORT}/mock-pusat/exec'`));
   }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   res.end(content);

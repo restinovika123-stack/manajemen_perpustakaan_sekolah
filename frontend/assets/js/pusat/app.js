@@ -2,6 +2,7 @@
 // sesi & URL disimpan dengan kunci berbeda, dan hanya berbicara dengan Web App Pusat.
 import { CONFIG } from '../config.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProblem } from '../api.js';
+import { icon } from '../icons.js';
 import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime } from '../ui.js';
 
 const app = document.getElementById('app');
@@ -166,37 +167,60 @@ function renderForceChange(s) {
 }
 
 // ---------- Kerangka ----------
+const PAGE_TITLE = { '/': 'Lisensi Sekolah', '/akun': 'Akun Pusat', '/aktivitas': 'Aktivitas', '/saya': 'Akun Saya' };
+
 function shell(path, s) {
   const isSuper = s.user.role === 'superadmin';
-  const link = (to, label) => html`<li><a href="#${to}" class="nav-link ${path === to ? 'is-active' : ''}">${label}</a></li>`;
+  const link = (to, ic, label) => html`<li><a href="#${to}" class="nav-top ${path === to ? 'is-active' : ''}" ${path === to ? html`aria-current="page"` : ''}>
+    ${icon(ic)}<span>${label}</span></a></li>`;
   mount(app, html`
     <div class="shell">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><img src="../assets/img/icon.svg" alt="" width="28" height="28">
-          <div><div class="brand-name">Pusat Lisensi</div><div class="brand-school">${CONFIG.APP_NAME}</div></div></div>
+        <div class="brand"><img src="../assets/img/logo.svg" alt="" width="84" height="70">
+          <div class="brand-name">Pusat Lisensi</div><div class="brand-school">${CONFIG.APP_NAME} · Panel Super Admin</div></div>
         <nav aria-label="Menu pusat"><ul class="nav">
-          ${link('/', 'Lisensi sekolah')}
-          ${isSuper ? link('/akun', 'Akun pusat') : ''}
-          ${isSuper ? link('/aktivitas', 'Aktivitas') : ''}
-          ${link('/saya', 'Akun saya')}
+          ${link('/', 'key', 'Lisensi Sekolah')}
+          ${isSuper ? link('/akun', 'users', 'Akun Pusat') : ''}
+          ${isSuper ? link('/aktivitas', 'activity', 'Aktivitas') : ''}
+          ${link('/saya', 'user', 'Akun Saya')}
         </ul></nav>
+        <div class="sidebar-art" aria-hidden="true"></div>
       </aside>
       <div class="sidebar-backdrop" id="backdrop"></div>
       <div class="content">
         <header class="topbar">
-          <button class="btn btn-ghost icon-btn" id="menuToggle" aria-label="Buka menu">☰</button>
-          <div class="topbar-title">Super Admin</div>
-          <div class="topbar-user"><span class="user-name">${s.user.nama}</span>
-            <span class="user-role">${isSuper ? 'Super admin' : 'Operator'}</span>
-            <button class="btn btn-ghost" id="logout">Keluar</button></div>
+          <button class="icon-btn" id="menuToggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button>
+          <nav class="crumb" aria-label="Lokasi"><a href="#/" aria-label="Beranda">${icon('home')}</a>
+            <span class="topbar-title">${PAGE_TITLE[path] || 'Lisensi Sekolah'}</span></nav>
+          <details class="user-menu">
+            <summary>
+              <span class="avatar" aria-hidden="true">${icon('user')}</span>
+              <span class="user-text"><span class="user-name">${s.user.nama}</span>
+                <span class="user-role">${isSuper ? 'Super Admin' : 'Operator'}</span></span>
+              ${icon('down', 'user-caret')}
+            </summary>
+            <div class="user-pop">
+              <a href="#/saya">${icon('key')} Ganti password</a>
+              <button type="button" id="logout">${icon('logout')} Keluar</button>
+            </div>
+          </details>
         </header>
         <main id="main" class="main"></main>
       </div>
     </div>`);
   const sb = $('#sidebar');
-  const setOpen = (o) => { sb.classList.toggle('is-open', o); $('#backdrop').classList.toggle('is-open', o); };
-  $('#menuToggle').addEventListener('click', () => setOpen(!sb.classList.contains('is-open')));
+  const toggle = $('#menuToggle');
+  const mobile = () => window.matchMedia('(max-width: 820px)').matches;
+  const setOpen = (o) => {
+    if (mobile()) { sb.classList.toggle('is-open', o); $('#backdrop').classList.toggle('is-open', o); }
+    else document.body.classList.toggle('sidebar-collapsed', !o);
+    toggle.setAttribute('aria-expanded', String(o));
+  };
+  toggle.addEventListener('click', () => setOpen(mobile() ? !sb.classList.contains('is-open') : document.body.classList.contains('sidebar-collapsed')));
   $('#backdrop').addEventListener('click', () => setOpen(false));
+  $all('.nav-top', sb).forEach((a) => a.addEventListener('click', () => { if (mobile()) setOpen(false); }));
+  const um = $('.user-menu');
+  document.addEventListener('click', (e) => { if (um.open && !um.contains(e.target)) um.open = false; });
   $('#logout').addEventListener('click', async () => {
     try { await call('auth.logout'); } catch { /* tetap keluar */ }
     store.clearSession();
@@ -213,20 +237,25 @@ async function pageLicenses(main, s) {
   const isSuper = s.user.role === 'superadmin';
 
   mount(main, html`
-    <div class="page">
-      <header class="page-head"><h1>Lisensi sekolah</h1>
-        <p class="muted">Buat kode lisensi untuk setiap pembeli, lalu kirimkan bersama tautan salinan template.
-          Pusat tidak menyimpan atau melihat data perpustakaan sekolah.</p></header>
-
-      <section class="stats" aria-label="Ringkasan">
-        <div class="stat"><div class="stat-value">${summary.total}</div><div class="stat-label">Total lisensi</div></div>
-        <div class="stat"><div class="stat-value">${summary.aktif}</div><div class="stat-label">Aktif</div></div>
-        <div class="stat"><div class="stat-value">${summary.nonaktif + summary.kedaluwarsa}</div><div class="stat-label">Nonaktif / kedaluwarsa</div></div>
-        <div class="stat"><div class="stat-value">${summary.aktif7Hari}</div><div class="stat-label">Dipakai 7 hari terakhir</div></div>
+    <div class="page page-dash">
+      <section class="hero hero-pusat">
+        <img class="hero-logo" src="../assets/img/logo.svg" alt="" width="120" height="100">
+        <div class="hero-text">
+          <h1>Selamat Datang,<br><b>${s.user.nama}!</b></h1>
+          <p>Kelola lisensi sekolah pembeli aplikasi. Pusat tidak menyimpan atau melihat data perpustakaan sekolah.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">${shelfArt()}</div>
       </section>
 
-      <section class="card">
-        <h2>Buat lisensi baru</h2>
+      <section class="kpis kpis-4" aria-label="Ringkasan">
+        ${kpi('blue', 'key', summary.total, 'Total Lisensi')}
+        ${kpi('green', 'check', summary.aktif, 'Lisensi Aktif')}
+        ${kpi('orange', 'alert', summary.nonaktif + summary.kedaluwarsa, 'Nonaktif / Kedaluwarsa')}
+        ${kpi('purple', 'activity', summary.aktif7Hari, 'Dipakai 7 Hari Terakhir')}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>${icon('plus', 'panel-ico c-blue-ink')} Buat lisensi baru</h2></div>
         <form id="create" novalidate>
           <div class="form-alert alert alert-error" hidden></div>
           <div class="grid-3">
@@ -241,9 +270,9 @@ async function pageLicenses(main, s) {
         </form>
       </section>
 
-      <section class="card">
-        <div class="list-head">
-          <h2>Daftar lisensi</h2>
+      <section class="panel panel-flush">
+        <div class="panel-head">
+          <h2>${icon('key', 'panel-ico c-gold-ink')} Daftar lisensi</h2>
           <input id="q" type="search" placeholder="Cari kode, pemegang, sekolah…" aria-label="Cari lisensi">
         </div>
         ${items.length ? html`
@@ -251,8 +280,8 @@ async function pageLicenses(main, s) {
           <thead><tr><th>Kode</th><th>Pemegang</th><th>Sekolah</th><th>Status</th><th>Berlaku</th><th>Pemakaian</th><th><span class="sr-only">Aksi</span></th></tr></thead>
           <tbody>${items.map((l) => html`
             <tr data-search="${[l.kodeLisensi, l.namaPemegang, l.kontak, l.namaSekolah, l.namaSekolahTerlapor, l.npsnTerlapor].join(' ').toLowerCase()}">
-              <td data-label="Kode"><code>${l.kodeLisensi}</code>
-                <button class="btn btn-small btn-ghost" data-act="copy" data-code="${l.kodeLisensi}">Salin</button></td>
+              <td data-label="Kode"><span class="lic-code"><code>${l.kodeLisensi}</code>
+                <button class="btn btn-small btn-ghost" data-act="copy" data-code="${l.kodeLisensi}" aria-label="Salin kode" title="Salin kode">${icon('copy')}</button></span></td>
               <td data-label="Pemegang">${l.namaPemegang}<div class="muted small">${l.kontak}</div></td>
               <td data-label="Sekolah">${l.namaSekolahTerlapor || l.namaSekolah || '—'}
                 ${l.npsnTerlapor ? html`<div class="muted small">NPSN ${l.npsnTerlapor}</div>` : ''}</td>
@@ -459,6 +488,30 @@ async function pageMe(main, s) {
   mount(main, html`<div class="page"><header class="page-head"><h1>Akun saya</h1></header>
     <section class="card narrow"><h2>Ganti password</h2>${passwordFormHtml('Password lama')}</section></div>`);
   bindPasswordForm();
+}
+
+// ---------- Komponen tampilan ----------
+function kpi(tone, ic, value, label) {
+  return html`<div class="kpi kpi-${tone}"><span class="kpi-ico">${icon(ic)}</span>
+    <span><b>${Number(value || 0).toLocaleString('id-ID')}</b><small>${label}</small></span></div>`;
+}
+
+function shelfArt() {
+  const colors = ['#c0392b', '#2b6ef2', '#f5b82e', '#1f9d6b', '#8e44ad', '#e67e22', '#34495e', '#16a085'];
+  let books = '';
+  [24, 92, 160].forEach((top, row) => {
+    let x = 8;
+    let i = row * 3;
+    while (x < 392) {
+      const w = 9 + ((i * 7) % 8);
+      const h = 50 - ((i * 5) % 16);
+      books += `<rect x="${x}" y="${top + 58 - h}" width="${w}" height="${h}" rx="1.5" fill="${colors[i % colors.length]}" opacity=".85"/>`;
+      x += w + 2 + ((i % 5 === 0) ? 6 : 0);
+      i++;
+    }
+    books += `<rect x="0" y="${top + 58}" width="400" height="8" fill="#8a5a33"/>`;
+  });
+  return html([`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><rect width="400" height="240" fill="#6b4426"/>${books}</svg>`]);
 }
 
 window.addEventListener('hashchange', route);

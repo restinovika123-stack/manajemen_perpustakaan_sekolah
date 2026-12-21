@@ -3790,8 +3790,56 @@ function dashboardSummary_() {
     kunjunganBulanIni: kunjungan,
     kondisi: kondisi,
     jatuhTempo: circ.jatuhTempo,
-    transaksiTerbaru: circ.transaksiTerbaru
+    transaksiTerbaru: circ.transaksiTerbaru,
+    grafikPinjam: loanChart_(pinjam, today, 30),
+    populer: popularBooks_(pinjam, 3),
+    aktivitas: recentActivity_(6)
   };
+}
+
+/** Jumlah buku dipinjam per hari untuk n hari terakhir (termasuk hari ini). */
+function loanChart_(pinjam, today, n) {
+  var byDate = {};
+  pinjam.forEach(function (p) { byDate[p.tanggalPinjam] = (byDate[p.tanggalPinjam] || 0) + (Number(p.jumlahBuku) || 0); });
+  var out = [];
+  for (var i = n - 1; i >= 0; i--) {
+    var d = addDays_(today, -i);
+    out.push({ tanggal: d, jumlah: byDate[d] || 0 });
+  }
+  return out;
+}
+
+/** Judul paling sering dipinjam (semua waktu, transaksi batal tidak dihitung). */
+function popularBooks_(pinjam, n) {
+  var valid = {};
+  pinjam.forEach(function (p) { valid[p.pinjamId] = true; });
+  var count = {};
+  var judul = {};
+  Table_('DETAIL_PINJAM').all().forEach(function (d) {
+    if (!valid[d.pinjamId] || d.status === 'batal' || !d.bukuId) return;
+    count[d.bukuId] = (count[d.bukuId] || 0) + 1;
+    judul[d.bukuId] = d.judulSnapshot;
+  });
+  return Object.keys(count).sort(function (a, b) { return count[b] - count[a]; }).slice(0, n).map(function (id) {
+    return { bukuId: id, judul: judul[id] || '', jumlah: count[id] };
+  });
+}
+
+/** Baris terakhir LOG_AKTIVITAS tanpa membaca seluruh sheet. */
+function recentActivity_(n) {
+  var t = Table_('LOG_AKTIVITAS');
+  var last = t.sheet.getLastRow();
+  if (last < 2) return [];
+  var start = Math.max(2, last - n * 3 + 1);
+  var values = t.sheet.getRange(start, 1, last - start + 1, t.width).getValues();
+  var out = [];
+  for (var r = values.length - 1; r >= 0 && out.length < n; r--) {
+    if (isEmptyRow_(values[r])) continue;
+    var o = rowToObject_(t, values[r], start + r);
+    if (/^auth\./.test(o.aksi)) continue; // login/logout tidak relevan untuk dashboard
+    out.push({ waktu: o.waktu, aksi: o.aksi, ringkasan: o.ringkasan, username: o.username });
+  }
+  return out;
 }
 
 // ============================================================

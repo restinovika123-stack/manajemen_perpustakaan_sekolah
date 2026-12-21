@@ -160,3 +160,19 @@ test('daftar keterlambatan, riwayat dengan filter status, dan dashboard', () => 
   assert.equal(d.transaksiTerbaru.length, 2);
   assert.equal(s.ok('members.list', { q: 'andi' }).items[0].pinjamanAktif, 1);
 });
+
+test('dashboard: grafik 30 hari, buku terpopuler, dan aktivitas terbaru', () => {
+  const s = seeded();
+  const today = C(s).todayLocal_();
+  s.ok('loans.create', { anggotaId: s.siswa.anggotaId, eksemplar: [s.eks[0].nomorInduk, s.eks[1].nomorInduk] });
+  const batal = s.ok('loans.create', { anggotaId: s.guru.anggotaId, eksemplar: [s.eks[2].nomorInduk] });
+  s.ok('loans.cancel', { pinjamId: batal.pinjaman.pinjamId, alasan: 'Salah input' });
+  const d = s.ok('dashboard.summary');
+  assert.equal(d.grafikPinjam.length, 30);
+  assert.deepEqual(d.grafikPinjam[29], { tanggal: today, jumlah: 2 }); // transaksi batal tidak dihitung
+  assert.equal(d.grafikPinjam[0].tanggal, C(s).addDays_(today, -29));
+  assert.deepEqual(d.populer.map((p) => [p.judul, p.jumlah]), [['Laskar Pelangi', 2]]);
+  assert.ok(d.aktivitas.length > 0 && d.aktivitas.length <= 6);
+  assert.equal(d.aktivitas[0].aksi, 'loans.cancel'); // terbaru lebih dulu
+  assert.ok(d.aktivitas.every((a) => !a.aksi.startsWith('auth.')));
+});

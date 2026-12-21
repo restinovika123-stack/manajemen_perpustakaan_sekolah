@@ -75,3 +75,14 @@ export const store = {
     write(localStorage, K.school, null);
   },
 };
+
+// ---------- Angka pemberitahuan pada lonceng (anggota terlambat / jatuh tempo hari ini) ----------
+const NOTIF_KEY = 'ps.notif';
+export function getNotifCount() {
+  try { return Number(sessionStorage.getItem(NOTIF_KEY) || 0); } catch { return 0; }
+}
+export function setNotifCount(n) {
+  try { sessionStorage.setItem(NOTIF_KEY, String(n || 0)); } catch { /* abaikan */ }
+  const el = document.getElementById('bellCount');
+  if (el) { el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n); }
+}

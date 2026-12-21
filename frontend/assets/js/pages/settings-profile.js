@@ -92,7 +92,6 @@ export async function renderSettingsProfile(main) {
         store.setSchool({ ...(store.getSchool() || {}), namaSekolah: ns.namaSekolah, namaPerpustakaan: ns.namaPerpustakaan, jenjang: ns.jenjang });
         toast('Pengaturan tersimpan.', 'success');
         document.querySelector('.brand-school').textContent = ns.namaSekolah || 'Sekolah';
-        document.querySelector('.topbar-title').textContent = ns.namaPerpustakaan || ns.namaSekolah || CONFIG.APP_NAME;
       } catch (err) {
         showFormError(form, err);
       }
