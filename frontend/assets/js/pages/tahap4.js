@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import { api } from '../api.js';
 import { html, mount, $, $all, toast, dialog, withBusy, formatDateTime } from '../ui.js';
 import { pageHead, createListView, formDialog, save, tanggal, rupiah, downloadCsv, applyBars, openFile } from '../components.js';
-import { printSettings, invalidatePrintSettings, docPage, printDoc, bindDocButtons, docButtons, tbl, bars, rangeBar, periodeText, angka, today, sanitizeHtml } from '../doc.js';
+import { printSettings, invalidatePrintSettings, docPage, printDoc, bindDocButtons, docButtons, tbl, bars, rangeBar, periodeText, angka, today, sanitizeHtml, downloadWord } from '../doc.js';
 
 const tone = (t, text) => html`<span class="pill pill-${t}">${text}</span>`;
 const kv = (rows) => html`<table class="kv">${rows.map(([k, v]) => html`<tr><td>${k}</td><td><b>${v}</b></td></tr>`)}</table>`;
@@ -223,6 +223,8 @@ export function renderReportManagement(main) {
 
 // =============================================================== Laporan bulanan, semester, tahunan (5.37, 6.5)
 const JENIS_PERIODIK = [['bulanan', 'Bulanan'], ['semester', 'Semester'], ['tahun_pelajaran', 'Tahunan (tahun pelajaran)'], ['tahunan', 'Tahunan (kalender)']];
+const KONDISI_SAR = { baik: 'Baik', rusak_ringan: 'Rusak ringan', rusak_berat: 'Rusak berat' };
+const pct = (v) => (v === null || v === undefined ? '-' : `${v > 0 ? '+' : ''}${String(v).replace('.', ',')}%`);
 const NARASI = [['ringkasan', 'Ringkasan / pengantar'], ['kendala', 'Kendala'], ['evaluasi', 'Evaluasi dan tindak lanjut'], ['rencana', 'Rencana periode berikutnya']];
 
 export function renderReportPeriodic(main) {
@@ -262,6 +264,11 @@ export function renderReportPeriodic(main) {
         <section class="card"><h2>Pengadaan & anggota</h2>${kv([['Pesanan pengadaan', `${d.pengadaan.pesanan} (${angka(d.pengadaan.eksemplarDipesan)} eks)`], ['Penerimaan', `${d.pengadaan.penerimaan} (${angka(d.pengadaan.eksemplarDiterima)} eks)`], ['Anggota aktif', angka(d.anggota.aktif)], ['Anggota baru', angka(d.anggota.baru)]])}</section>
         <section class="card"><h2>Layanan</h2>${kv([['Transaksi peminjaman', angka(d.sirkulasi.transaksi)], ['Dikembalikan', `${angka(d.sirkulasi.dikembalikan)} (${d.sirkulasi.persenTepatWaktu}% tepat waktu)`], ['Kunjungan anggota / tamu', `${angka(d.kunjungan.total)} / ${angka(d.kunjungan.tamu)}`], ['Rata-rata kunjungan/hari', d.kunjungan.rataPerHari], ['Denda dibayar', rupiah(d.denda.lunas)]])}</section>
       </div>
+      <div class="grid-3 align-start">
+        <section class="card"><h2>Kegemaran membaca</h2>${kv([['Kunjungan (vs periode lalu)', `${angka(d.kegemaranMembaca.kunjungan)} (${pct(d.kegemaranMembaca.persenKunjungan)})`], ['Eksemplar dipinjam (vs periode lalu)', `${angka(d.kegemaranMembaca.dipinjam)} (${pct(d.kegemaranMembaca.persenDipinjam)})`]])}</section>
+        <section class="card"><h2>Sarana & tenaga</h2>${kv([['Sarana-prasarana', `${angka(d.sarpras.jenis)} jenis · ${angka(d.sarpras.unit)} unit`], ['Kondisi baik', angka(d.sarpras.baik)], ['Tenaga perpustakaan aktif', angka(d.tenaga.daftar.length)], ['Pelatihan/PKB periode ini', angka(d.tenaga.pelatihan.length)]])}</section>
+        <section class="card"><h2>Kerja sama</h2>${d.kerjaSama.length ? html`<ul class="plain-list">${d.kerjaSama.map((x) => html`<li><b>${x.mitra}</b><br><span class="muted small">${x.bentuk}</span></li>`)}</ul>` : html`<p class="muted small">Tidak ada kerja sama aktif.</p>`}</section>
+      </div>
       <section class="card"><h2>Narasi petugas</h2><p class="muted small">Disimpan otomatis di perangkat ini sampai laporan dicetak atau diarsipkan. Tulis berdasarkan data di atas.</p>
         <div class="form-grid">${NARASI.map(([k2, l]) => html`<label class="field full"><span>${l}</span><textarea rows="3" data-n="${k2}">${n[k2] || ''}</textarea></label>`)}</div></section>`);
     $all('[data-n]', main).forEach((t) => t.addEventListener('input', () => { const cur = narasi(); cur[t.dataset.n] = t.value; localStorage.setItem(key(), JSON.stringify(cur)); }));
@@ -275,15 +282,27 @@ export function renderReportPeriodic(main) {
     const title = d.jenis === 'bulanan' ? 'LAPORAN BULANAN PERPUSTAKAAN' : d.jenis === 'semester' ? 'LAPORAN SEMESTER PERPUSTAKAAN' : 'LAPORAN TAHUNAN PERPUSTAKAAN';
     return { jenis: d.jenis === 'tahun_pelajaran' ? 'tahun_pelajaran' : d.jenis, judul: `${title.charAt(0)}${title.slice(1).toLowerCase()} — ${d.label}`, dari: d.dari, sampai: d.sampai, parameter: { narasi: n },
       content: await docPage({ title, periode: `${d.label} (${tanggal(d.dari)} – ${tanggal(d.sampai)})`, sumber: 'data transaksi aplikasi; narasi diisi petugas',
-        body: html`${n.ringkasan ? html`<h3>Pengantar</h3>${para(n.ringkasan)}` : ''}
-          <h3>A. Koleksi</h3>${tbl(['Uraian', 'Awal periode', 'Akhir periode'], [['Judul', angka(k.judulAwal), angka(k.judulAkhir)], ['Eksemplar', angka(k.eksemplarAwal), angka(k.eksemplarAkhir)]])}
-          ${tbl(['Mutasi', 'Jumlah'], [['Eksemplar masuk', angka(k.masuk)], ['Pesanan pengadaan', `${d.pengadaan.pesanan} (${angka(d.pengadaan.eksemplarDipesan)} eks)`], ['Penerimaan buku', `${d.pengadaan.penerimaan} (${angka(d.pengadaan.eksemplarDiterima)} eks)`], ['Menjadi rusak', d.kondisi.rusak], ['Menjadi hilang', d.kondisi.hilang], ['Diusulkan dihapus', d.kondisi.diusulkanDihapus], ['Dihapus', d.kondisi.dihapus]])}
-          <h3>B. Anggota dan layanan</h3>${tbl(['Uraian', 'Jumlah'], [['Anggota aktif', angka(d.anggota.aktif)], ['Anggota baru', angka(d.anggota.baru)], ['Transaksi peminjaman', angka(d.sirkulasi.transaksi)], ['Eksemplar dipinjam', angka(d.sirkulasi.eksemplarDipinjam)], ['Pengembalian', angka(d.sirkulasi.dikembalikan)], ['Ketepatan waktu pengembalian', `${d.sirkulasi.persenTepatWaktu}%`], ['Kunjungan anggota', angka(d.kunjungan.total)], ['Tamu', angka(d.kunjungan.tamu)], ['Rata-rata kunjungan per hari layanan', d.kunjungan.rataPerHari]])}
-          ${d.bukuTerpopuler.length ? html`<p>Buku terpopuler: ${d.bukuTerpopuler.map((b) => `${b.label} (${b.jumlah})`).join('; ')}.</p>` : ''}
-          <h3>C. Kegiatan</h3>${tbl(['No', 'Tanggal', 'Kegiatan', 'Jenis', 'Peserta'], d.kegiatan.daftar.map((x, i) => [i + 1, tanggal(x.tanggal), x.nama, x.jenis, x.jumlahPeserta]))}
-          <h3>D. Kendala</h3>${para(n.kendala)}
-          <h3>E. Evaluasi dan tindak lanjut</h3>${d.evaluasi.length ? tbl(['Indikator', 'Capaian', 'Kendala', 'Tindak lanjut'], d.evaluasi.map((e) => [e.indikator, e.capaian, e.kendala, e.tindakLanjut])) : ''}${para(n.evaluasi)}
-          <h3>F. Rencana periode berikutnya</h3>${para(n.rencana)}` }) };
+        body: html`<h3>Pendahuluan</h3>
+          <p>Laporan ini disusun secara tertulis sebagai bentuk pertanggungjawaban penyelenggaraan dan pengelolaan perpustakaan kepada Kepala Sekolah, memuat pemantauan dan evaluasi pelayanan berdasarkan data penyelenggaraan perpustakaan, dengan mengacu pada Peraturan Perpustakaan Nasional RI Nomor 4 Tahun 2024 tentang Standar Nasional Perpustakaan Sekolah/Madrasah.</p>
+          ${n.ringkasan ? para(n.ringkasan) : ''}
+          <h3>A. Koleksi perpustakaan</h3>${tbl(['Uraian', 'Awal periode', 'Akhir periode'], [['Judul', angka(k.judulAwal), angka(k.judulAkhir)], ['Eksemplar', angka(k.eksemplarAwal), angka(k.eksemplarAkhir)]])}
+          ${tbl(['Mutasi koleksi', 'Jumlah'], [['Eksemplar masuk', angka(k.masuk)], ['Pesanan pengadaan', `${d.pengadaan.pesanan} (${angka(d.pengadaan.eksemplarDipesan)} eks)`], ['Penerimaan buku', `${d.pengadaan.penerimaan} (${angka(d.pengadaan.eksemplarDiterima)} eks)`], ['Menjadi rusak', d.kondisi.rusak], ['Menjadi hilang', d.kondisi.hilang], ['Diusulkan dihapus (penyiangan)', d.kondisi.diusulkanDihapus], ['Dihapus', d.kondisi.dihapus]])}
+          <h3>B. Sarana dan prasarana</h3>${tbl(['No', 'Sarana/prasarana', 'Kategori', 'Jumlah', 'Kondisi'], (d.sarpras?.daftar || []).map((x, i) => [i + 1, x.nama, x.kategori, angka(x.jumlah), KONDISI_SAR[x.kondisi] || x.kondisi]),
+            d.sarpras?.daftar?.length ? ['', 'Jumlah', '', angka(d.sarpras.unit), `Baik ${angka(d.sarpras.baik)} · RR ${angka(d.sarpras.rusakRingan)} · RB ${angka(d.sarpras.rusakBerat)}`] : null)}
+          <h3>C. Pelayanan perpustakaan</h3>${tbl(['Uraian', 'Jumlah'], [['Anggota aktif', angka(d.anggota.aktif)], ['Anggota baru', angka(d.anggota.baru)], ['Transaksi peminjaman (sirkulasi)', angka(d.sirkulasi.transaksi)], ['Eksemplar dipinjam', angka(d.sirkulasi.eksemplarDipinjam)], ['Pengembalian', angka(d.sirkulasi.dikembalikan)], ['Ketepatan waktu pengembalian', `${d.sirkulasi.persenTepatWaktu}%`], ['Kunjungan anggota (onsite)', angka(d.kunjungan.total)], ['Tamu', angka(d.kunjungan.tamu)], ['Rata-rata kunjungan per hari layanan', d.kunjungan.rataPerHari], ['Denda diterima', rupiah(d.denda.lunas)]])}
+          ${d.bukuTerpopuler.length ? html`<p>Buku paling banyak dipinjam: ${d.bukuTerpopuler.map((b) => `${b.label} (${b.jumlah})`).join('; ')}.</p>` : ''}
+          <h3>D. Tenaga perpustakaan</h3>${tbl(['No', 'Nama', 'Jabatan/tugas', 'Status', 'Kualifikasi'], (d.tenaga?.daftar || []).map((t, i) => [i + 1, t.nama, t.jabatan, t.statusPenugasan || '-', t.kualifikasi || '-']))}
+          <p>Pengembangan keprofesian berkelanjutan (diklat, bimtek, seminar) pada periode ini:</p>
+          ${tbl(['No', 'Tanggal', 'Nama', 'Kegiatan', 'Penyelenggara'], (d.tenaga?.pelatihan || []).map((x, i) => [i + 1, tanggal(x.tanggal), x.nama, x.pelatihan, x.penyelenggara || '-']))}
+          <h3>E. Program, kegiatan, dan kerja sama</h3>${tbl(['No', 'Tanggal', 'Kegiatan', 'Jenis', 'Peserta'], d.kegiatan.daftar.map((x, i) => [i + 1, tanggal(x.tanggal), x.nama, x.jenis, x.jumlahPeserta]))}
+          ${d.kerjaSama?.length ? html`<p>Kerja sama yang berjalan: ${d.kerjaSama.map((x) => `${x.mitra} (${x.bentuk})`).join('; ')}.</p>` : ''}
+          <h3>F. Tingkat kegemaran membaca</h3>${tbl(['Indikator', 'Periode ini', 'Periode sebelumnya', 'Perubahan'], [
+            ['Jumlah kunjungan', angka(d.kegemaranMembaca?.kunjungan), angka(d.kegemaranMembaca?.kunjunganSebelumnya), pct(d.kegemaranMembaca?.persenKunjungan)],
+            ['Koleksi yang dipinjam (eksemplar)', angka(d.kegemaranMembaca?.dipinjam), angka(d.kegemaranMembaca?.dipinjamSebelumnya), pct(d.kegemaranMembaca?.persenDipinjam)]])}
+          <h3>G. Kendala</h3>${para(n.kendala)}
+          <h3>H. Evaluasi dan tindak lanjut</h3>${d.evaluasi.length ? tbl(['Indikator', 'Capaian', 'Kendala', 'Tindak lanjut'], d.evaluasi.map((e) => [e.indikator, e.capaian, e.kendala, e.tindakLanjut])) : ''}${para(n.evaluasi)}
+          <h3>I. Rencana periode berikutnya</h3>${para(n.rencana)}
+          <h3>Penutup</h3><p>Demikian laporan ini disampaikan. Atas perhatian dan dukungan Bapak/Ibu Kepala Sekolah, kami ucapkan terima kasih.</p>` }) };
   });
   load();
 }
@@ -360,11 +379,13 @@ export function renderArchive(main, { session }) {
           const a = (await api('archive.get', { arsipId: b.dataset.view })).item;
           const d = document.createElement('dialog');
           d.className = 'dialog dialog-doc';
-          d.innerHTML = `<div class="dlg">${String(html`<h2 class="dialog-title">${a.judul}</h2>`)}<div class="doc-preview">${sanitizeHtml(a.html)}</div>${String(html`<div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close>Tutup</button><button type="button" class="btn btn-primary" data-pr>Cetak</button></div>`)}</div>`;
+          d.innerHTML = `<div class="dlg">${String(html`<h2 class="dialog-title">${a.judul}</h2>`)}<div class="doc-preview">${sanitizeHtml(a.html)}</div>${String(html`<div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close>Tutup</button><button type="button" class="btn" data-wd>Unduh Word</button><button type="button" class="btn btn-primary" data-pr>Cetak / PDF</button></div>`)}</div>`;
           document.body.appendChild(d);
           d.addEventListener('close', () => d.remove());
           $('[data-close]', d).addEventListener('click', () => d.close());
-          $('[data-pr]', d).addEventListener('click', () => printDoc(sanitizeHtml(a.html)));
+          // Dialog modal harus ditutup dulu: selama terbuka, browser mencetak halaman kosong.
+          $('[data-pr]', d).addEventListener('click', () => { const doc = sanitizeHtml(a.html); d.close(); setTimeout(() => printDoc(doc), 50); });
+          $('[data-wd]', d).addEventListener('click', () => downloadWord(sanitizeHtml(a.html), a.judul));
           d.showModal();
         } catch (ex) { toast(ex.message, 'error'); }
       })));

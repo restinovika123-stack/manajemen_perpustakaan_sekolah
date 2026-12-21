@@ -198,8 +198,9 @@ class Spreadsheet {
   }
 }
 
-// ---------- Drive (memori saja) ----------
+// ---------- Drive (ikut disimpan bersama data demo) ----------
 function makeDrive(ss, spreadsheets) {
+  const touch = () => { ss.dirty = true; };
   const folders = new Map();
   const files = new Map();
   let seq = 0;
@@ -217,13 +218,14 @@ function makeDrive(ss, spreadsheets) {
       getBlob: () => blobOf(f.bytes, f.mime, f.name),
       getParents: () => iter([...f.parents].map((id) => folderObj(folders.get(id)))),
       isTrashed: () => !!f.trashed,
-      setTrashed: (t) => { f.trashed = !!t; },
+      setTrashed: (t) => { f.trashed = !!t; touch(); },
       setSharing() { return this; },
       makeCopy: (name, folder) => {
         const id = nid('FILE');
         const c = { ...f, id, name, parents: new Set([folder ? folder.getId() : 'ROOT']), created: Date.now() };
         files.set(id, c);
         if (f.spreadsheetId) { spreadsheets.set(id, spreadsheets.get(f.spreadsheetId).cloneAs(id, name)); c.spreadsheetId = id; }
+        touch();
         return fileObj(c);
       },
     };
@@ -231,10 +233,10 @@ function makeDrive(ss, spreadsheets) {
   function folderObj(d) {
     return {
       getId: () => d.id, getName: () => d.name, getUrl: () => '#',
-      createFolder: (name) => { const x = { id: nid('FOLDER'), name, parents: new Set([d.id]) }; folders.set(x.id, x); return folderObj(x); },
+      createFolder: (name) => { const x = { id: nid('FOLDER'), name, parents: new Set([d.id]) }; folders.set(x.id, x); touch(); return folderObj(x); },
       createFile: (blob) => {
         const x = { id: nid('FILE'), name: blob.getName(), mime: blob.getContentType(), bytes: blob._bytes, parents: new Set([d.id]), created: Date.now() };
-        files.set(x.id, x); return fileObj(x);
+        files.set(x.id, x); touch(); return fileObj(x);
       },
       getFiles: () => iter([...files.values()].filter((f) => f.parents.has(d.id) && !f.trashed).map(fileObj)),
       getFoldersByName: (n) => iter([...folders.values()].filter((x) => x.parents.has(d.id) && x.name === n).map(folderObj)),
@@ -247,8 +249,29 @@ function makeDrive(ss, spreadsheets) {
   files.set(ss.getId(), { id: ss.getId(), name: ss.getName(), mime: 'application/vnd.google-apps.spreadsheet', bytes: new Uint8Array(0), parents: new Set(['ROOT']), spreadsheetId: ss.getId(), created: Date.now() });
   const notFound = (id) => { throw new Error('Tidak ditemukan: ' + id); };
   const root = () => folderObj(folders.get('ROOT'));
+  /** Simpan folder & berkas (kecuali spreadsheet utama) agar arsip, foto, dan backup tetap ada setelah muat ulang. */
+  const exportState = () => ({
+    seq,
+    folders: [...folders.values()].filter((d) => d.id !== 'ROOT').map((d) => ({ id: d.id, name: d.name, parents: [...d.parents] })),
+    files: [...files.values()].filter((f) => f.id !== ss.getId()).map((f) => ({
+      id: f.id, name: f.name, mime: f.mime, parents: [...f.parents], created: f.created, trashed: !!f.trashed,
+      data: f.spreadsheetId ? '' : b64encode(f.bytes), sheet: f.spreadsheetId && spreadsheets.has(f.spreadsheetId) ? spreadsheets.get(f.spreadsheetId).toJSON() : null,
+    })),
+  });
+  const importState = (st) => {
+    if (!st) return;
+    seq = Math.max(seq, +st.seq || 0);
+    (st.folders || []).forEach((d) => folders.set(d.id, { id: d.id, name: d.name, parents: new Set(d.parents) }));
+    (st.files || []).forEach((f) => {
+      const x = { id: f.id, name: f.name, mime: f.mime, parents: new Set(f.parents), created: f.created, trashed: f.trashed, bytes: f.data ? b64decode(f.data) : new Uint8Array(0) };
+      if (f.sheet) { spreadsheets.set(f.id, Spreadsheet.fromJSON(f.sheet)); x.spreadsheetId = f.id; }
+      files.set(f.id, x);
+    });
+  };
   return {
     blobOf,
+    exportState,
+    importState,
     api: {
       getRootFolder: root,
       createFolder: (name) => root().createFolder(name),
@@ -292,6 +315,7 @@ export function createGasEnv(saved) {
   const ss = saved ? Spreadsheet.fromJSON(saved.ss) : new Spreadsheet('DEMO-' + Math.random().toString(36).slice(2, 8), 'Pustaka Sekolah (Demo)');
   const spreadsheets = new Map([[ss.getId(), ss]]);
   const drive = makeDrive(ss, spreadsheets);
+  if (saved && saved.drive) drive.importState(saved.drive);
   const props = new Map(saved ? saved.props : []);
   const cache = makeCache();
   const propsApi = {
@@ -347,6 +371,6 @@ export function createGasEnv(saved) {
     globals,
     ss,
     isDirty: () => ss.dirty,
-    exportState: () => { ss.dirty = false; return { ss: ss.toJSON(), props: [...props] }; },
+    exportState: () => { ss.dirty = false; return { ss: ss.toJSON(), props: [...props], drive: drive.exportState() }; },
   };
 }

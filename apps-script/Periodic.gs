@@ -138,6 +138,20 @@ function reportsPeriodic_(payload) {
   var anggota = Table_('ANGGOTA').all();
   var svc = reportsService_({ dari: dari, sampai: sampai });
   var act = reportsActivities_({ dari: dari, sampai: sampai });
+  // Pembanding periode sebelumnya (panjang sama) untuk indikator kegemaran membaca (Perpusnas 4/2024 butir 10).
+  var hari = Math.round((new Date(sampai + 'T00:00:00Z') - new Date(dari + 'T00:00:00Z')) / 86400000) + 1;
+  var prev = reportsService_({ dari: addDays_(dari, -hari), sampai: addDays_(dari, -1) });
+  var naik = function (now, before) { return before > 0 ? Math.round((now - before) * 1000 / before) / 10 : null; };
+  var kunjNow = (+svc.kunjungan.total || 0) + (+svc.kunjungan.tamu || 0);
+  var kunjPrev = (+prev.kunjungan.total || 0) + (+prev.kunjungan.tamu || 0);
+  var sarpras = Table_('SARPRAS').all().filter(function (x) { return x.status !== 'tidak_aktif'; });
+  var sumBy = function (rows, k) { return rows.filter(function (x) { return x.kondisi === k; }).reduce(function (s, x) { return s + (+x.jumlah || 0); }, 0); };
+  var tenaga = Table_('TENAGA').all().filter(function (t) { return t.status !== 'nonaktif'; });
+  var namaTenaga = indexBy_(Table_('TENAGA').all(), 'tenagaId');
+  var pelatihan = Table_('PELATIHAN').all().filter(function (x) { return has(x.tanggal); });
+  var kerjaSama = Table_('KERJA_SAMA').all().filter(function (x) {
+    return x.status === 'aktif' || ((!x.periodeMulai || x.periodeMulai <= sampai) && (!x.periodeSelesai || x.periodeSelesai >= dari) && x.status !== 'rencana');
+  });
   return {
     jenis: pr.jenis, label: pr.label, dari: dari, sampai: sampai,
     koleksi: { judulAwal: judul(awal), eksemplarAwal: awal.length, judulAkhir: judul(akhir), eksemplarAkhir: akhir.length,
@@ -152,6 +166,15 @@ function reportsPeriodic_(payload) {
       baru: anggota.filter(function (m) { return has(m.tanggalBergabung); }).length },
     sirkulasi: svc.sirkulasi, denda: svc.denda, kunjungan: svc.kunjungan, bukuTerpopuler: svc.bukuTerpopuler.slice(0, 5),
     kegiatan: { ringkasan: act.ringkasan, daftar: act.kegiatan.filter(function (k) { return k.status === 'terlaksana'; }).map(function (k) { return { tanggal: k.tanggal, nama: k.nama, jenis: k.jenis, jumlahPeserta: k.jumlahPeserta }; }) },
+    kegemaranMembaca: { kunjungan: kunjNow, kunjunganSebelumnya: kunjPrev, persenKunjungan: naik(kunjNow, kunjPrev),
+      dipinjam: +svc.sirkulasi.eksemplarDipinjam || 0, dipinjamSebelumnya: +prev.sirkulasi.eksemplarDipinjam || 0,
+      persenDipinjam: naik(+svc.sirkulasi.eksemplarDipinjam || 0, +prev.sirkulasi.eksemplarDipinjam || 0) },
+    sarpras: { jenis: sarpras.length, unit: sarpras.reduce(function (s, x) { return s + (+x.jumlah || 0); }, 0),
+      baik: sumBy(sarpras, 'baik'), rusakRingan: sumBy(sarpras, 'rusak_ringan'), rusakBerat: sumBy(sarpras, 'rusak_berat'),
+      daftar: sarpras.map(function (x) { return { nama: x.nama, kategori: x.kategori, jumlah: +x.jumlah || 0, kondisi: x.kondisi || 'baik' }; }) },
+    tenaga: { daftar: tenaga.map(function (t) { return { nama: t.nama, jabatan: t.jabatan, statusPenugasan: t.statusPenugasan || '', kualifikasi: t.kualifikasi || '' }; }),
+      pelatihan: pelatihan.map(function (x) { var t = namaTenaga[x.tenagaId]; return { tanggal: x.tanggal, nama: t ? t.nama : '-', pelatihan: x.namaPelatihan, penyelenggara: x.penyelenggara || '' }; }) },
+    kerjaSama: kerjaSama.map(function (x) { return { mitra: x.mitra, bentuk: x.bentuk, status: x.status }; }),
     evaluasi: Table_('EVALUASI').all().filter(function (e) { return has(localDateOf_(e.createdAt)); }).map(function (e) {
       return { indikator: e.indikator, capaian: e.capaian, kendala: e.kendala, tindakLanjut: e.tindakLanjut, status: e.status };
     })

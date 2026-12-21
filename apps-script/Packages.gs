@@ -50,8 +50,10 @@ function semesterEnd_() {
   var y = +t.slice(0, 4);
   var m = +t.slice(5, 7);
   var tp = Table_('TAHUN_PELAJARAN').findOne('tahunId', activeTahunId_());
-  if (m >= 7) return y + '-12-19';
-  return (tp && tp.tanggalSelesai) || (y + '-06-20');
+  // Akhir semester ganjil; bila sudah lewat (mis. 20–31 Desember), pakai akhir tahun pelajaran.
+  if (m >= 7 && y + '-12-19' >= t) return y + '-12-19';
+  if (tp && tp.tanggalSelesai && tp.tanggalSelesai >= t) return tp.tanggalSelesai;
+  return (m >= 7 ? y + 1 : y) + '-06-20';
 }
 
 /**
