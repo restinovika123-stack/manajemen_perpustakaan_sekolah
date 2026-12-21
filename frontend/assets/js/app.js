@@ -28,6 +28,7 @@ import { renderUpdate, checkUpdateNotice } from './pages/update.js';
 import { renderClosing } from './pages/closing.js';
 import { renderInstall } from './pages/install.js';
 import { initPwa } from './pwa.js';
+import { maybeStartTour, startTour } from './tour.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
 const app = document.getElementById('app');
@@ -168,6 +169,7 @@ async function route() {
     mount(main, html`<div class="page"><h1>Halaman tidak ditemukan</h1><p><a href="#/dashboard">Kembali ke Dashboard</a></p></div>`);
     return;
   }
+  maybeStartTour(session);
   try {
     await handler(main, { navigate, path, session });
   } catch (err) {
@@ -195,11 +197,11 @@ function renderShell(path, session) {
   const nav = MENU.map((group) => {
     if (!group.children) {
       const active = group.route === path;
-      return html`<li><a href="#${group.route}" class="nav-top ${active ? 'is-active' : ''}" ${active ? html`aria-current="page"` : ''}>
+      return html`<li data-tour="${group.label}"><a href="#${group.route}" class="nav-top ${active ? 'is-active' : ''}" ${active ? html`aria-current="page"` : ''}>
         ${icon(group.icon)}<span>${group.label}</span></a></li>`;
     }
     const open = group.children.some((c) => c.route === path);
-    return html`<li class="nav-group ${open ? 'has-active' : ''}">
+    return html`<li class="nav-group ${open ? 'has-active' : ''}" data-tour="${group.label}">
       <details ${open ? 'open' : ''}>
         <summary class="nav-top">${icon(group.icon)}<span>${group.label}</span>${icon('chevron', 'nav-caret')}</summary>
         <ul>${group.children.map(navItem)}</ul>
@@ -240,6 +242,7 @@ function renderShell(path, session) {
               <a href="#/pengaturan/akun">${icon('key')} Akun saya</a>
               <a href="panduan/index.html" target="_blank" rel="noopener">${icon('book')} Panduan petugas</a>
               <a href="#/pengaturan/pasang-perangkat">${icon('download')} Pasang ke perangkat</a>
+              <button type="button" id="tourBtn">${icon('info')} Tur aplikasi</button>
               ${isAdmin ? html`<a href="#/pengaturan/profil">${icon('gear')} Profil & aturan</a>` : ''}
               <button type="button" id="logoutBtn">${icon('logout')} Keluar</button>
             </div>
@@ -265,6 +268,7 @@ function renderShell(path, session) {
   $('#backdrop').addEventListener('click', () => setOpen(false));
   $all('.nav-link, .nav-top[href]', sidebar).forEach((a) => a.addEventListener('click', () => { if (mobile()) setOpen(false); }));
   $('#logoutBtn').addEventListener('click', logout);
+  $('#tourBtn').addEventListener('click', () => { $('.user-menu').open = false; startTour(session); });
   const um = $('.user-menu');
   document.addEventListener('click', (e) => { if (um.open && !um.contains(e.target)) um.open = false; });
 

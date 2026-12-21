@@ -1174,3 +1174,27 @@ textarea { min-height: 90px; }
 .install-notes { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .auth-install { margin: 10px auto 0; display: flex; }
 @media (max-width: 820px) { .install-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Tur pengenalan menu ---------- */
+.user-pop #tourBtn, .user-pop #tourBtn .ico { color: var(--c-text); }
+.tour-block { position: fixed; inset: 0; z-index: 300; }
+.tour-spot { position: fixed; z-index: 301; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 3px #f5b82e, 0 0 0 9999px rgb(10 22 54 / .62); transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+.tour-spot.is-center { box-shadow: 0 0 0 9999px rgb(10 22 54 / .62); }
+.tour-pop { position: fixed; z-index: 302; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; background: #fff; border-radius: 16px; padding: 18px 20px 16px; box-shadow: 0 24px 60px rgb(10 22 54 / .35); font-size: 13.5px; line-height: 1.55; color: var(--c-text); }
+.tour-pop.is-center { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); }
+.tour-pop.is-sheet { left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; max-height: 52vh; }
+.tour-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.tour-head h2 { margin: 0; font-size: 17px; color: var(--navy, #0f2a6b); flex: 1; }
+.tour-count { font-size: 12px; color: var(--c-muted, #64748b); white-space: nowrap; }
+.tour-body p { margin: 0 0 8px; }
+.tour-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.tour-list li { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.tour-list li .ico, .tour-list li .icon { width: 16px; height: 16px; flex: none; margin-top: 2px; color: #1d4ed8; }
+.tour-steps { margin: 4px 0 10px; padding-left: 20px; display: grid; gap: 4px; }
+.tour-steps a { font-weight: 600; }
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.tour-gap { flex: 1; }
+body.tour-on .sidebar { z-index: 30; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+.tour-pop { display: flex; flex-direction: column; overflow: hidden; }
+.tour-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
