@@ -37,6 +37,7 @@ Kolom `createdAt/createdBy/updatedAt/updatedBy` adalah kolom audit.
 | [STOCK_OPNAME](#stock_opname) | Sesi pemeriksaan fisik | 14 |
 | [DETAIL_STOCK_OPNAME](#detail_stock_opname) | Hasil pemeriksaan per eksemplar | 17 |
 | [KONDISI_BUKU](#kondisi_buku) | Riwayat perubahan kondisi/status eksemplar | 13 |
+| [KEHILANGAN](#kehilangan) |  | 20 |
 | [PENGHAPUSAN](#penghapusan) | Usulan dan status penghapusan | 12 |
 | [PROGRAM_KERJA](#program_kerja) | Program kerja perpustakaan | 17 |
 | [KEGIATAN](#kegiatan) | Kegiatan literasi | 17 |
@@ -57,7 +58,7 @@ Kolom `createdAt/createdBy/updatedAt/updatedBy` adalah kolom audit.
 | [BUKU_TAMU](#buku_tamu) | Pengunjung bukan anggota (1.1) | 11 |
 | [BACA_DI_TEMPAT](#baca_di_tempat) | Buku yang dibaca di tempat (1.1) | 9 |
 | [JENIS_KOLEKSI](#jenis_koleksi) | Jenis koleksi (1.1) | 10 |
-| [BERSERI](#berseri) | Judul terbitan berseri (1.1) | 12 |
+| [BERSERI](#berseri) | Judul terbitan berseri (1.1) | 15 |
 | [EDISI_BERSERI](#edisi_berseri) | Kedatangan edisi terbitan berseri (1.1) | 13 |
 | [PERAWATAN](#perawatan) | Perawatan & pelestarian koleksi (1.1) | 16 |
 | [USULAN_BUKU](#usulan_buku) | Usulan judul buku (1.1) | 17 |
@@ -66,6 +67,7 @@ Kolom `createdAt/createdBy/updatedAt/updatedBy` adalah kolom audit.
 | [BUKTI_AKREDITASI](#bukti_akreditasi) | Bukti per indikator akreditasi (1.1) | 11 |
 | [STANDAR](#standar) | Indikator cek pemenuhan standar (1.1) | 13 |
 | [JURNAL_HARIAN](#jurnal_harian) | Jurnal harian petugas (1.1) | 13 |
+| [TUTUP_BUKU](#tutup_buku) |  | 10 |
 | [LOG_AKTIVITAS](#log_aktivitas) | Jejak aktivitas | 9 |
 
 ## SETTINGS
@@ -468,6 +470,33 @@ Riwayat perubahan kondisi/status eksemplar
 | `createdAt` | datetime |
 | `createdBy` | string |
 
+## KEHILANGAN
+
+
+
+| Kolom | Tipe |
+|---|---|
+| `kehilanganId` | string |
+| `tanggal` | date |
+| `jenis` | string |
+| `eksemplarId` | string |
+| `nomorIndukSnapshot` | string |
+| `judulSnapshot` | string |
+| `anggotaId` | string |
+| `namaSnapshot` | string |
+| `pinjamId` | string |
+| `detailPinjamId` | string |
+| `penyelesaian` | string |
+| `nominal` | number |
+| `status` | string |
+| `tanggalSelesai` | date |
+| `eksemplarPenggantiId` | string |
+| `catatan` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |
+
 ## PENGHAPUSAN
 
 Usulan dan status penghapusan
@@ -864,6 +893,9 @@ Judul terbitan berseri (1.1)
 | `sumber` | string |
 | `bolehDipinjam` | bool |
 | `status` | string |
+| `kategoriId` | string |
+| `bukuId` | string |
+| `catatan` | string |
 | `createdAt` | datetime |
 | `createdBy` | string |
 | `updatedAt` | datetime |
@@ -1033,6 +1065,23 @@ Jurnal harian petugas (1.1)
 | `updatedAt` | datetime |
 | `updatedBy` | string |
 
+## TUTUP_BUKU
+
+
+
+| Kolom | Tipe |
+|---|---|
+| `tutupId` | string |
+| `tahunId` | string |
+| `namaTahun` | string |
+| `sampaiTanggal` | date |
+| `fileId` | string |
+| `backupId` | string |
+| `ringkasan` | json |
+| `totalBaris` | number |
+| `createdAt` | datetime |
+| `createdBy` | string |
+
 ## LOG_AKTIVITAS
 
 Jejak aktivitas
@@ -1069,6 +1118,23 @@ Jejak aktivitas
 | `dendaAktif` | `false` |
 | `dendaPerHari` | `0` |
 | `jedaKunjunganMenit` | `30` |
+| `maksPinjamGuru` | `5` |
+| `batasDendaPerBuku` | `0` |
+| `maksPerpanjangan` | `1` |
+| `lamaPerpanjanganHari` | `7` |
+| `perpanjangSaatTerlambat` | `false` |
+| `hariTutup` | `0` |
+| `jenisKegiatan` | `Membaca bersama,Kunjungan kelas,Pojok baca kelas,Lomba literasi,Bedah buku,Pameran buku,Mendongeng,Lainnya` |
+| `cetakKertas` | `A4` |
+| `cetakBarisKop` | _(kosong)_ |
+| `cetakKotaTtd` | _(kosong)_ |
+| `cetakTtdKiri` | `kepala_sekolah` |
+| `cetakTtdKanan` | `kepala_perpustakaan` |
+| `cetakNomorDokumen` | `false` |
+| `cetakFormatNomor` | `{no}/PERPUS/{romawi}/{tahun}` |
+| `cetakCatatanKaki` | `Dokumen ini merupakan rekap dari aplikasi Pustaka Sekolah dan bukan pengganti dokumen sumber resmi (faktur, kuitansi, berita acara, atau dokumen pengadaan).` |
+| `peringkatTampil` | `penuh` |
+| `backupTerakhir` | _(kosong)_ |
 | `tahunPelajaranAktif` | _(kosong)_ |
 | `schemaVersion` | _(kosong)_ |
 | `setupAt` | _(kosong)_ |

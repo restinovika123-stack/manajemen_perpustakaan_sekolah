@@ -1,7 +1,7 @@
 // Konfigurasi frontend. Ganti nama aplikasi di sini (dan APP.NAME di apps-script/Config.gs).
 export const CONFIG = {
   APP_NAME: 'Pustaka Sekolah',
-  VERSION: '0.3.0',
+  VERSION: '0.4.0',
   // Harus sama dengan APP.API_VERSION di backend.
   API_VERSION: 1,
   REQUEST_TIMEOUT_MS: 30000,

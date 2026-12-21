@@ -249,6 +249,11 @@ function getSchema_() {
       'volume:number', 'satuan', 'otomatis:bool'
     ]),
 
+    TUTUP_BUKU: [                                            // 6: tutup buku tahunan
+      'tutupId', 'tahunId', 'namaTahun', 'sampaiTanggal:date', 'fileId', 'backupId',
+      'ringkasan:json', 'totalBaris:number', 'createdAt:datetime', 'createdBy'
+    ],
+
     LOG_AKTIVITAS: c.LOG_AKTIVITAS
   };
   return SCHOOL_SCHEMA_CACHE_;

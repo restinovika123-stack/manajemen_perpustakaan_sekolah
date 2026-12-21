@@ -25,6 +25,7 @@ import { renderProposals, renderProcurements, renderReceipts } from './pages/pro
 import { renderPrograms, renderActivities, renderDocumentation, renderEvaluations, renderRankings, renderFacilities, renderStaff, renderTrainings, renderJournal, renderPartnerships, renderInstitutionDocs } from './pages/admin.js';
 import { renderAccreditation, renderStandards, renderReportActivities, renderReportManagement, renderReportPeriodic, renderIplm, renderArchive, renderPrintSettings, renderBackup } from './pages/tahap4.js';
 import { renderUpdate, checkUpdateNotice } from './pages/update.js';
+import { renderClosing } from './pages/closing.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
 const app = document.getElementById('app');
@@ -43,6 +44,7 @@ const SHELL_ROUTES = {
   '/pengaturan/akun': renderAccount,
   '/pengaturan/pengguna': renderUsers,
   '/pengaturan/pembaruan': renderUpdate,
+  '/modul/tutup-buku': renderClosing,
   // Tahap 1A — data master
   '/modul/kategori': renderKategori,
   '/modul/jenis-koleksi': renderKategori,

@@ -9,6 +9,11 @@ import { icon } from '../icons.js';
 
 /** Catatan rilis backend, terbaru di atas. Tambahkan entri setiap kali APP.VERSION dinaikkan. */
 export const CATATAN_RILIS = [
+  { version: '0.4.0', tanggal: '2026-12-21', isi: [
+    'Tutup Buku Tahunan (Pengaturan): transaksi tahun pelajaran yang sudah berakhir dipindah ke spreadsheet arsip agar aplikasi tetap cepat. Selalu didahului backup otomatis.',
+    'Laporan untuk periode yang sudah ditutup buku diberi keterangan.',
+    'Pencatatan kunjungan dan dashboard lebih cepat pada data besar.',
+  ] },
   { version: '0.3.0', tanggal: '2026-12-22', isi: [
     'Laporan bulanan, semester, dan tahunan dilengkapi sesuai Peraturan Perpusnas No. 4 Tahun 2024: sarana-prasarana, tenaga & pelatihan, kerja sama, dan tingkat kegemaran membaca.',
     'Perbaikan: pembagian buku paket setelah 19 Desember tidak lagi ditolak karena jatuh tempo.',

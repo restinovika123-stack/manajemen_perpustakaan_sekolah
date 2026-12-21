@@ -69,6 +69,28 @@ export function clearApiCache() {
   cache.clear();
 }
 
+/**
+ * Laporan yang periodenya sudah ditutup buku membawa `tutupBuku` dari server: tampilkan
+ * keterangan di bawah judul halaman. Laporan lain (punya `dari`) menghapus keterangan lama.
+ */
+function noteClosing(data) {
+  if (typeof document === 'undefined' || !data || typeof data !== 'object' || !('dari' in data || 'tutupBuku' in data)) return data;
+  const page = document.querySelector('#main .page');
+  if (!page) return data;
+  page.querySelector('.closing-notice')?.remove();
+  if (data.tutupBuku) {
+    const el = document.createElement('div');
+    el.className = 'alert alert-info closing-notice';
+    el.setAttribute('role', 'note');
+    const b = document.createElement('b');
+    b.textContent = 'Periode sudah ditutup buku. ';
+    el.append(b, document.createTextNode(String(data.tutupBuku.pesan || '')));
+    const head = page.querySelector('.page-head');
+    if (head) head.after(el); else page.prepend(el);
+  }
+  return data;
+}
+
 export async function api(action, payload = {}, opts = {}) {
   const url = opts.url || store.getApiUrl();
   if (!url) throw new ApiError('NO_API_URL', 'Perangkat ini belum terhubung ke sekolah.');
@@ -152,7 +174,7 @@ async function send(url, token, action, payload, opts) {
     }
     throw err;
   }
-  return json.data;
+  return noteClosing(json.data);
 }
 
 /** Mode demo: backend sekolah yang asli dijalankan di browser dengan data dummy. */
@@ -164,5 +186,5 @@ async function sendDemo(token, action, payload, opts) {
     if ((err.code === 'UNAUTHENTICATED' || err.code === 'PASSWORD_CHANGE_REQUIRED') && token) listeners.forEach((fn) => fn(err));
     throw err;
   }
-  return json.data;
+  return noteClosing(json.data);
 }

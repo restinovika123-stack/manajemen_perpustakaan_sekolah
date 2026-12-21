@@ -77,7 +77,7 @@ function getRoutes_() {
     'visits.createClass': { handler: visitsCreateClass_, lock: true, idempotent: true },
     'visits.today': { handler: visitsToday_ },
     'visits.delete': { handler: visitsDelete_, lock: true, idempotent: true },
-    'visits.recap': { handler: visitsRecap_ },
+    'visits.recap': { handler: withClosingNotice_(visitsRecap_) },
     'guests.create': { handler: guestsCreate_, lock: true, idempotent: true },
     'guests.list': { handler: guestsList_ },
     'inLibraryUse.create': { handler: inLibraryUseCreate_, lock: true, idempotent: true },
@@ -140,7 +140,7 @@ function getRoutes_() {
     'serials.receive': { handler: serialsReceive_, lock: true, idempotent: true },
     'serials.missing': { handler: serialsMissing_, lock: true, idempotent: true },
     'reports.inventory': { handler: reportsInventory_ },
-    'reports.service': { handler: reportsService_ },
+    'reports.service': { handler: withClosingNotice_(reportsService_) },
 
     // ---- Tahap 3: administrasi (modul CRUD dibuat oleh adminRoutes_) ----
     'docs.list': { handler: docsList_ },
@@ -149,13 +149,13 @@ function getRoutes_() {
     'docs.delete': { handler: docsDelete_, lock: true, idempotent: true },
     'journal.suggest': { handler: journalSuggest_ },
     'journal.recap': { handler: journalRecap_ },
-    'rankings.get': { handler: rankingsGet_ },
+    'rankings.get': { handler: withClosingNotice_(rankingsGet_) },
 
     // ---- Tahap 4: laporan, standar, akreditasi, arsip, backup ----
     'reports.activities': { handler: reportsActivities_ },
     'reports.management': { handler: reportsManagement_ },
-    'reports.periodic': { handler: reportsPeriodic_ },
-    'reports.iplm': { handler: reportsIplm_ },
+    'reports.periodic': { handler: withClosingNotice_(reportsPeriodic_) },
+    'reports.iplm': { handler: withClosingNotice_(reportsIplm_) },
     'standards.check': { handler: standardsCheck_ },
     'standards.seed': { handler: standardsSeed_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
     'accreditation.summary': { handler: accreditationSummary_ },
@@ -170,7 +170,10 @@ function getRoutes_() {
     'backup.verify': { handler: backupVerify_, roles: [ROLES.ADMIN], lock: true },
     'backup.restore': { handler: backupRestore_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
     'backup.delete': { handler: backupDelete_, roles: [ROLES.ADMIN], lock: true, idempotent: true },
-    'backup.schedule': { handler: backupSchedule_, roles: [ROLES.ADMIN], lock: true }
+    'backup.schedule': { handler: backupSchedule_, roles: [ROLES.ADMIN], lock: true },
+    'closing.list': { handler: closingList_, roles: [ROLES.ADMIN] },
+    'closing.preview': { handler: closingPreview_, roles: [ROLES.ADMIN] },
+    'closing.run': { handler: closingRun_, roles: [ROLES.ADMIN], lock: true, idempotent: true }
   };
   var admin = adminRoutes_();
   Object.keys(admin).forEach(function (k) { routes[k] = admin[k]; });
