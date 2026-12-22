@@ -11,4 +11,6 @@ export const CONFIG = {
   TEMPLATE_COPY_URL: 'https://docs.google.com/spreadsheets/d/1xzxGbIcNjYQKPswTwNS970Ezs5Mp-33cuj-ylsT65jE/copy',
   // Link panduan untuk sekolah (ganti dengan URL dokumentasi Anda di GitHub).
   GUIDE_URL: 'panduan/index.html',
+  // Nomor WhatsApp penjual (format internasional tanpa +). Halaman panduan statis menulis nomor ini langsung di HTML.
+  SUPPORT_WA: '6285788408882',
 };

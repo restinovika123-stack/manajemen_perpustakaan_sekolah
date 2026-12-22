@@ -33,6 +33,17 @@ async function copy(text) {
   catch { toast('Salin manual: pilih teks lalu Ctrl+C.'); }
 }
 
+// Pesan WhatsApp siap kirim sesuai langkah. Kode lisensi dan password sengaja tidak ikut dimasukkan.
+const LANGKAH = { 1: 'Kode lisensi', 2: 'Buat salinan spreadsheet', 3: 'Pasang Otomatis', 4: 'Aktifkan & buka aplikasi' };
+function bantuan(n) {
+  const pesan = `Halo Admin Pustaka Sekolah, saya butuh bantuan saat memasang aplikasi.\n\nNama sekolah: ${state.namaSekolah || ''}\nLangkah: ${n} dari 4 (${LANGKAH[n]})\nKendala: `;
+  const el = document.createElement('div');
+  el.className = 'help';
+  mount(el, html`<div><b>Butuh bantuan memasang?</b><span class="hint">Hubungi kami lewat WhatsApp. Jangan kirim password.</span></div>
+    <a class="btn wa" href="https://wa.me/${CONFIG.SUPPORT_WA}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener">WhatsApp 0${CONFIG.SUPPORT_WA.slice(2).replace(/(\d{3})(\d{4})(\d+)/, '$1-$2-$3')}</a>`);
+  main.appendChild(el);
+}
+
 function setStep(n) {
   save({ step: n });
   document.querySelectorAll('#steps li').forEach((li) => {
@@ -42,6 +53,7 @@ function setStep(n) {
     if (s === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
   ({ 1: step1, 2: step2, 3: step3, 4: step4 })[n]();
+  bantuan(n);
   main.focus?.();
   window.scrollTo(0, 0);
 }

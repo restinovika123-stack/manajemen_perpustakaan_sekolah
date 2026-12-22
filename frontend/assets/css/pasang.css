@@ -47,6 +47,9 @@ input[aria-invalid=true] { border-color: var(--bd); box-shadow: 0 0 0 3px var(--
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--ln); background: var(--sf); color: var(--tx); font: 600 14px var(--font); text-decoration: none; cursor: pointer; }
 .btn.p { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn.t { background: var(--teal); border-color: var(--teal); color: #fff; }
+.btn.wa { background: #0b7a3e; border-color: #0b7a3e; color: #fff; }
+.help { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--ln); padding-top: 16px; }
+.help .hint { display: block; }
 .btn.g { background: transparent; border-color: transparent; color: var(--blue); padding: 0 6px; }
 .btn.lg { height: 52px; font-size: 15px; padding: 0 22px; }
 .btn:disabled { opacity: .55; cursor: progress; }
