@@ -103,8 +103,7 @@ function menuCheckSchema() {
 }
 
 function menuInfo() {
-  var url = '';
-  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
+  var url = findWebAppUrl_();
   var lic = licensePublicInfo_();
   SpreadsheetApp.getUi().alert('Info ' + APP.NAME,
     'Versi backend : ' + APP.VERSION + '\nVersi API : ' + APP.API_VERSION + '\nVersi skema : ' + APP.SCHEMA_VERSION +

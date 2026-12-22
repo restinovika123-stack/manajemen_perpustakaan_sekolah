@@ -99,16 +99,18 @@ Gunakan akun Google milik perpustakaan/sekolah, bukan akun pribadi petugas yang 
 
 ### B1. Cara cepat: installer (±2–3 menit, disarankan)
 
+Panduan bergambar dengan video untuk pembeli: **`https://<alamat-aplikasi>/panduan-instalasi/`**.
+
 Buka **`https://<alamat-aplikasi>/pasang/`** dan ikuti 4 langkah:
 
 | Langkah | Yang dilakukan | Waktu |
 |---|---|---|
 | 1. Kode lisensi | Masukkan kode `PSTK-…`; installer memeriksa keabsahannya tanpa mengikatnya | ±20 detik |
 | 2. Salin template | Klik **Buat salinan template** → **Buat salinan** di Google | ±20 detik |
-| 3. Pasang Otomatis | Di spreadsheet: menu **Pustaka Sekolah → ▶ Pasang Otomatis**, izinkan akses Google, tempel kode lisensi. Database, akun admin, dan lisensi disiapkan sekaligus | ±40 detik |
-| 4. Aktifkan & buka | Di jendela pemasangan: **Buka editor Apps Script** → **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*) → kembali, klik **Saya sudah deploy — cek sekarang** → **Buka aplikasi** | ±60 detik |
+| 3. Pasang Otomatis | Di spreadsheet: menu **Pustaka Sekolah → ▶ Pasang Otomatis**, izinkan akses Google, tempel kode lisensi. Jendela pemasangan langsung terbuka lalu menyiapkan database, akun admin, dan jadwal otomatis (eksekusi terpisah, sehingga lamanya mengisi izin/lisensi tidak memotong batas 6 menit Google) | ±40 detik |
+| 4. Aktifkan & buka | Di jendela pemasangan: **Buka editor Apps Script** → **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*) → **Salin** URL `/exec` → kembali, klik **Saya sudah deploy — cek sekarang** → tempel URL bila diminta → **Periksa & lanjut** → **Buka aplikasi & login** | ±60 detik |
 
-Tombol **Buka aplikasi** langsung menghubungkan aplikasi ke database sekolah dan membuka halaman login, sehingga URL tidak perlu disalin manual. Jika tombol tidak muncul, tempel URL Web App di langkah 4 installer.
+Jendela pemasangan memeriksa URL Web App sungguhan (harus dapat dibuka publik dan menjawab sebagai Pustaka Sekolah) sebelum menampilkan **Buka aplikasi & login**. URL tersimpan di Script Properties `WEBAPP_URL`, sehingga menu **Buka Aplikasi / Info Pemasangan** selalu memberi tautan yang benar. `ScriptApp.getService().getUrl()` tidak dipakai mentah-mentah karena dapat mengembalikan URL deployment HEAD yang tidak publik.
 
 > Peringatan "Google belum memverifikasi aplikasi ini" saat memberi izin itu normal: script dibuat khusus untuk spreadsheet sekolah dan hanya meminta akses ke spreadsheet tersebut serta ke server lisensi.
 
@@ -147,7 +149,9 @@ Sheet/kolom baru ditambahkan otomatis saat permintaan pertama setelah pembaruan 
 | *Kode lisensi ini sudah terpasang di spreadsheet lain* | Kode sudah dipakai di salinan lain. Minta penyedia melepas ikatannya. |
 | *Lisensi dinonaktifkan / masa berlaku berakhir* | Hubungi penyedia aplikasi. Data sekolah tetap aman di spreadsheet. |
 | *Lisensi tidak dapat diverifikasi lebih dari 7 hari* | Server lisensi tidak terjangkau. Periksa koneksi atau hubungi penyedia. |
-| Lupa password admin | Menu **2. Reset Password Admin** di spreadsheet. |
+| Lupa password admin / jendela pemasangan tertutup sebelum dicatat | Menu **Reset Password Admin** di spreadsheet. |
+| Menu **Pustaka Sekolah** tidak muncul | Tunggu 10–20 detik (script ±350 KB dimuat dulu) atau muat ulang halaman; salinan baru kadang perlu dibuka ulang sekali. |
+| *URL belum bisa dibuka* saat menempel URL | Akses deployment harus **Siapa saja / Anyone**. |
 
 ### Backup sederhana (sebelum modul Backup Tahap 4)
 

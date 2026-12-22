@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <title>Panduan Instalasi — Pustaka Sekolah</title>
+  <meta name="description" content="Cara memasang aplikasi Pustaka Sekolah untuk sekolah: lewat installer atau langsung dari template Google Spreadsheet, lengkap dengan video.">
+  <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/info.css">
+</head>
+<body>
+  <header class="info-top"><div class="wrap">
+    <img src="../assets/img/logo.svg" alt="" width="46" height="38"><span class="brand">Pustaka Sekolah</span>
+    <nav aria-label="Halaman informasi">
+      <a href="index.html" aria-current="page">Panduan Instalasi</a>
+      <a href="../panduan/index.html">Panduan Petugas</a>
+      <a href="../info/privasi.html">Kebijakan Privasi</a>
+      <a href="../pasang/index.html">Mulai Pasang</a>
+    </nav>
+  </div></header>
+
+  <div class="wrap info-hero">
+    <h1>Panduan Instalasi untuk Sekolah</h1>
+    <p>Terima kasih telah membeli Pustaka Sekolah. Ikuti panduan ini untuk memasang aplikasi di akun Google sekolah Anda. Waktu yang dibutuhkan ±5 menit, tanpa biaya server tambahan.</p>
+  </div>
+
+  <main class="wrap info-body">
+    <section class="card">
+      <h2>Daftar isi</h2>
+      <ol class="toc">
+        <li><a href="#siapkan">Yang perlu disiapkan</a></li>
+        <li><a href="#installer">Cara A: lewat installer (disarankan)</a></li>
+        <li><a href="#template">Cara B: langsung dari template</a></li>
+        <li><a href="#setelah">Setelah terpasang</a></li>
+        <li><a href="#masalah">Masalah umum</a></li>
+        <li><a href="#keamanan">Keamanan data sekolah</a></li>
+      </ol>
+    </section>
+
+    <section class="card" id="siapkan">
+      <h2>1. Yang perlu disiapkan</h2>
+      <ul>
+        <li><b>Kode lisensi</b> dari penjual, berformat <code>PSTK-XXXX-XXXX-XXXX-XXXX</code>. Satu kode untuk satu sekolah (satu spreadsheet).</li>
+        <li><b>Akun Google milik perpustakaan/sekolah</b>, bukan akun pribadi petugas yang bisa berganti. Semua data tersimpan di Google Drive akun ini.</li>
+        <li>Laptop/komputer dengan <b>Chrome</b> atau <b>Edge</b>. Pastikan Anda sudah login ke akun Google sekolah di browser tersebut.</li>
+      </ul>
+      <p>Pilih salah satu cara. Hasil akhirnya sama persis:</p>
+      <table>
+        <tr><th>Cara</th><th>Cocok untuk</th></tr>
+        <tr><td><b>A. Installer</b> (<a href="../pasang/index.html">halaman Pasang</a>)</td><td>Paling mudah: setiap langkah dipandu dan kode lisensi diperiksa lebih dulu.</td></tr>
+        <tr><td><b>B. Template</b></td><td>Bila Anda sudah menerima tautan salin template dari penjual dan ingin langsung bekerja di spreadsheet.</td></tr>
+      </table>
+    </section>
+
+    <section class="card" id="installer">
+      <h2>2. Cara A: lewat installer (disarankan)</h2>
+      <video class="guide-video" controls preload="metadata" playsinline poster="video/pasang-installer.jpg">
+        <source src="video/pasang-installer.mp4" type="video/mp4">
+        Browser Anda tidak dapat memutar video. <a href="video/pasang-installer.mp4">Unduh videonya</a>.
+      </video>
+      <p class="muted">Video ±3 menit dengan suara. Password, kode lisensi, dan email di video sengaja disamarkan.</p>
+
+      <h3>Langkah 1. Masukkan kode lisensi</h3>
+      <ol>
+        <li>Buka <a href="../pasang/index.html"><b>halaman Pasang</b></a>.</li>
+        <li>Ketik atau tempel kode lisensi, lalu klik <b>Periksa kode</b>.</li>
+      </ol>
+
+      <h3>Langkah 2. Buat salinan spreadsheet</h3>
+      <ol>
+        <li>Klik <b>Buat salinan template</b>. Google membuka halaman “Salin dokumen”, lalu klik <b>Buat salinan</b>.</li>
+        <li>Beri nama spreadsheet, misalnya <i>Database Perpustakaan SMP Negeri 2</i>.</li>
+        <li>Kembali ke tab installer, klik <b>Salinan sudah terbuka, lanjut</b>.</li>
+      </ol>
+
+      <h3>Langkah 3. Jalankan Pasang Otomatis</h3>
+      <ol>
+        <li>Di installer, klik <b>Salin</b> pada kotak kode lisensi.</li>
+        <li>Di spreadsheet, tunggu menu <b>Pustaka Sekolah</b> muncul di sebelah menu Bantuan (±10 detik). Bila belum muncul, muat ulang halaman (<kbd>F5</kbd>).</li>
+        <li>Pilih <b>Pustaka Sekolah → Pasang Otomatis (mulai di sini)</b>, lalu klik <b>Oke</b> pada “Otorisasi diperlukan”.</li>
+        <li>Di jendela Google: pilih akun sekolah → <b>Lanjutan</b> → <b>Buka … (tidak aman)</b> → <b>Izinkan</b>.</li>
+        <li>Pada kotak <b>Kode Lisensi</b>, tempel kode lalu klik <b>Oke</b>.</li>
+        <li>Jendela <b>Pasang Pustaka Sekolah</b> terbuka dan menyiapkan database (±1 menit). Setelah selesai, <b>catat username <code>admin</code> dan password sementara</b>. Password hanya tampil sekali.</li>
+      </ol>
+      <div class="note"><b>“Google belum memverifikasi aplikasi ini”</b> itu normal. Script dibuat khusus untuk spreadsheet sekolah Anda dan hanya meminta akses ke spreadsheet itu serta ke server lisensi.</div>
+
+      <h3>Langkah 4. Aktifkan sebagai Web App lalu buka aplikasi</h3>
+      <ol>
+        <li>Di jendela pemasangan, klik <b>Buka editor Apps Script</b>.</li>
+        <li>Klik <b>Terapkan → Deployment baru</b>, klik ikon roda, lalu pilih <b>Aplikasi web</b>.</li>
+        <li>Biarkan <b>Jalankan sebagai: Saya</b>, ubah <b>Yang memiliki akses: Siapa saja</b>, lalu klik <b>Terapkan</b>.</li>
+        <li>Bila diminta, klik <b>Izinkan akses</b> → pilih akun → <b>Izinkan</b>.</li>
+        <li>Klik <b>Salin</b> di bawah <b>URL Aplikasi web</b> (berakhiran <code>/exec</code>), lalu <b>Selesai</b>.</li>
+        <li>Kembali ke tab spreadsheet. Di jendela pemasangan, klik <b>Saya sudah deploy — cek sekarang</b>.</li>
+        <li>Bila diminta, tempel URL tadi lalu klik <b>Periksa &amp; lanjut</b>. Setelah muncul <b>“Web App aktif”</b>, klik <b>Buka aplikasi &amp; login</b>.</li>
+        <li>Login dengan <code>admin</code> dan password sementara, lalu buat password baru.</li>
+      </ol>
+      <div class="tip"><b>Kenapa “Siapa saja”?</b> Agar petugas bisa membuka aplikasi dari perangkat mana pun. Data tetap terlindungi: setiap petugas harus login dengan akun aplikasi, dan spreadsheet tidak ikut dibagikan.</div>
+    </section>
+
+    <section class="card" id="template">
+      <h2>3. Cara B: langsung dari template</h2>
+      <video class="guide-video" controls preload="metadata" playsinline poster="video/pasang-template.jpg">
+        <source src="video/pasang-template.mp4" type="video/mp4">
+        Browser Anda tidak dapat memutar video. <a href="video/pasang-template.mp4">Unduh videonya</a>.
+      </video>
+      <p class="muted">Video ±2,5 menit dengan suara.</p>
+      <ol>
+        <li>Buka <a href="https://docs.google.com/spreadsheets/d/1xzxGbIcNjYQKPswTwNS970Ezs5Mp-33cuj-ylsT65jE/copy" target="_blank" rel="noopener"><b>tautan salin template</b></a> → <b>Buat salinan</b>. Beri nama sesuai sekolah.</li>
+        <li>Tunggu menu <b>Pustaka Sekolah</b> muncul (±10 detik; muat ulang bila belum ada), lalu pilih <b>Pasang Otomatis (mulai di sini)</b> → <b>Oke</b>.</li>
+        <li>Berikan izin Google (pilih akun → <b>Lanjutan</b> → <b>Buka … (tidak aman)</b> → <b>Izinkan</b>), lalu tempel kode lisensi → <b>Oke</b>.</li>
+        <li>Tunggu jendela pemasangan selesai menyiapkan database, lalu catat <b>username <code>admin</code></b> dan <b>password sementara</b>.</li>
+        <li>Ikuti <a href="#installer">Langkah 4 pada Cara A</a>: deploy sebagai Web App, cek sekarang, tempel URL, lalu buka aplikasi dan login.</li>
+      </ol>
+    </section>
+
+    <section class="card" id="setelah">
+      <h2>4. Setelah terpasang</h2>
+      <ol>
+        <li><b>Ganti password admin</b> saat diminta, lalu ikuti <b>tur pengenalan menu</b> yang muncul otomatis.</li>
+        <li>Isi <b>Pengaturan → Profil &amp; Aturan</b>: nama sekolah, lama pinjam, denda, dan lain-lain.</li>
+        <li>Buat akun untuk setiap petugas di <b>Kelola Pengguna</b>. Jangan berbagi satu akun.</li>
+        <li><b>Bagikan tautan aplikasi</b> ke petugas. Tautan dapat dilihat kapan saja di spreadsheet: menu <b>Pustaka Sekolah → Buka Aplikasi / Info Pemasangan</b>.</li>
+        <li>Pasang aplikasi ke laptop/HP lewat <b>Pengaturan → Pasang ke Perangkat</b>.</li>
+        <li>Baca <a href="../panduan/index.html">Panduan Petugas</a> untuk pekerjaan harian, bulanan, dan tahunan.</li>
+      </ol>
+    </section>
+
+    <section class="card" id="masalah">
+      <h2>5. Masalah umum</h2>
+      <table>
+        <tr><th>Gejala</th><th>Yang perlu dilakukan</th></tr>
+        <tr><td>Menu <b>Pustaka Sekolah</b> tidak muncul</td><td>Tunggu 10–20 detik. Bila tetap tidak ada, muat ulang halaman (<kbd>F5</kbd>). Salinan yang baru dibuat kadang perlu dibuka ulang sekali.</td></tr>
+        <tr><td>Peringatan “Google belum memverifikasi aplikasi ini”</td><td>Normal. Klik <b>Lanjutan</b> → <b>Buka … (tidak aman)</b> → <b>Izinkan</b>.</td></tr>
+        <tr><td>“Kode lisensi ini sudah terpasang di spreadsheet lain”</td><td>Satu kode hanya untuk satu spreadsheet. Pakai spreadsheet yang pertama, atau minta penjual melepas ikatan kodenya.</td></tr>
+        <tr><td>Jendela pemasangan tertutup sebelum password dicatat</td><td>Di spreadsheet: menu <b>Pustaka Sekolah → Reset Password Admin</b> untuk membuat password sementara baru.</td></tr>
+        <tr><td>“URL belum bisa dibuka” saat menempel URL</td><td>Pastikan <b>Yang memiliki akses = Siapa saja</b>. Ubah lewat <b>Terapkan → Kelola deployment → ✏️ Edit</b>, lalu salin ulang URL berakhiran <code>/exec</code>.</td></tr>
+        <tr><td>Aplikasi menampilkan “Tidak dapat terhubung ke server sekolah”</td><td>Buka tautan dari menu <b>Buka Aplikasi / Info Pemasangan</b>, atau tempel ulang URL Web App di layar <b>Hubungkan ke database sekolah</b>.</td></tr>
+        <tr><td>Login selalu “Username atau password salah”</td><td>Browser mungkin mengisi otomatis akun lain. Hapus isi kolom, ketik <code>admin</code> dan password sementara secara manual. Bila tetap gagal, gunakan <b>Reset Password Admin</b>.</td></tr>
+        <tr><td>“Lisensi tidak aktif / masa berlaku berakhir”</td><td>Hubungi penjual. Data sekolah tetap aman di spreadsheet.</td></tr>
+      </table>
+    </section>
+
+    <section class="card" id="keamanan">
+      <h2>6. Keamanan data sekolah</h2>
+      <ul>
+        <li>Data perpustakaan hanya tersimpan di Google Spreadsheet milik sekolah Anda. Penjual tidak dapat membacanya.</li>
+        <li>Jangan bagikan spreadsheet ke pihak yang tidak berwenang: siapa pun yang bisa mengedit spreadsheet dapat mereset password admin.</li>
+        <li>Jangan sebarkan kode lisensi dan URL Web App secara publik.</li>
+        <li>Aktifkan verifikasi 2 langkah pada akun Google sekolah.</li>
+      </ul>
+      <p class="muted">Lihat juga <a href="../info/privasi.html">Kebijakan Privasi</a> dan <a href="../info/syarat.html">Syarat Penggunaan</a>.</p>
+    </section>
+  </main>
+  <p class="info-foot">Pustaka Sekolah · Panduan Instalasi versi 0.4.1</p>
+</body>
+</html>

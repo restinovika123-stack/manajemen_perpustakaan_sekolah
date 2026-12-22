@@ -144,7 +144,7 @@ function step3() {
       <div class="mock-menu"><div class="hl">▶ Pasang Otomatis (mulai di sini)</div><div>Buka Aplikasi / Info Pemasangan</div><div>Reset Password Admin</div><hr><div>Perbarui Struktur Database</div></div>
     </div>
     <div class="grid2">
-      <div class="tile"><i>1</i><div>Di spreadsheet salinan, tunggu menu <b>Pustaka Sekolah</b> muncul (±5 detik; muat ulang halaman jika belum ada), lalu klik <b>▶ Pasang Otomatis</b>.</div></div>
+      <div class="tile"><i>1</i><div>Di spreadsheet salinan, tunggu menu <b>Pustaka Sekolah</b> muncul (±10 detik; muat ulang halaman jika belum ada), lalu klik <b>▶ Pasang Otomatis</b>.</div></div>
       <div class="tile"><i>2</i><div>Google meminta izin: pilih akun → <b>Advanced / Lanjutan</b> → <b>Go to … (unsafe)</b> → <b>Allow / Izinkan</b>. Lalu klik menu yang sama sekali lagi.</div></div>
       <div class="tile"><i>3</i><div>Saat diminta, tempel kode lisensi:
         ${state.kode ? html`<div class="copybox mt"><b>${state.kode}</b><button class="btn" id="copyCode">Salin</button></div>` : html`<span class="hint">(tidak diperlukan)</span>`}</div></div>

@@ -21,6 +21,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;           // server sekolah & Google: langsung ke jaringan
   if (url.pathname.includes('/pembaruan/')) return;            // kode pembaruan selalu terbaru
+  if (req.headers.has('range') || url.pathname.endsWith('.mp4')) return; // video panduan: streaming langsung, tidak di-cache
   event.respondWith(fetch(req).then((res) => {
     if (res.ok && res.type === 'basic') {
       const copy = res.clone();

@@ -307,7 +307,7 @@ export function createBackend(opts = {}) {
         const b = { timeBased: () => b, everyDays: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => { const t = { getHandlerFunction: () => fn }; triggers.push(t); return t; } };
         return b;
       },
-      getService: () => ({ getUrl: () => '' }),
+      getService: () => ({ getUrl: () => opts.serviceUrl || '' }),
     },
   };
   vm.createContext(context);

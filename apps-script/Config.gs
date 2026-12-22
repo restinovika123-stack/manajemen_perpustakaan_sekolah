@@ -12,7 +12,7 @@
  */
 var APP = {
   NAME: 'Pustaka Sekolah',
-  VERSION: '0.4.0',
+  VERSION: '0.4.1',
   // Naikkan jika kontrak API berubah tidak kompatibel. Frontend memeriksa nilai ini.
   API_VERSION: 1,
   SCHEMA_VERSION: 6,

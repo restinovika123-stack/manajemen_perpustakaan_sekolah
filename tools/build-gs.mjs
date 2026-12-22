@@ -71,7 +71,7 @@ if (!/APP_URL: ''/.test(cfg.text)) {
 }
 cfg.text = cfg.text.replace("APP_URL: ''", `APP_URL: '${frontendUrl}'`);
 const code = bundle('Pustaka Sekolah — backend sekolah', schoolSources,
-  'Cara pasang: buat salinan template dari penyedia aplikasi (kode ini sudah terpasang),\n * lalu menu "Pustaka Sekolah" → "1. Siapkan Database".');
+  'Cara pasang: buat salinan template dari penyedia aplikasi (kode ini sudah terpasang),\n * lalu menu "Pustaka Sekolah" → "▶ Pasang Otomatis".');
 
 // ---- Pusat.gs ----
 const centralSources = [

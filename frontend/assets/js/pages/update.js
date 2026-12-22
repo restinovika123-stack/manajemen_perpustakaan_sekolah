@@ -9,6 +9,11 @@ import { icon } from '../icons.js';
 
 /** Catatan rilis backend, terbaru di atas. Tambahkan entri setiap kali APP.VERSION dinaikkan. */
 export const CATATAN_RILIS = [
+  { version: '0.4.1', tanggal: '2026-12-22', isi: [
+    'Perbaikan pemasangan: tombol "Buka aplikasi & login" kini selalu memakai URL Web App yang benar. Sebelumnya bisa memakai URL uji coba Google sehingga aplikasi gagal terhubung.',
+    'Bila URL tidak terdeteksi, jendela pemasangan meminta URL dari tombol Salin di jendela Deployment dan memeriksanya sebelum dipakai.',
+    'Perbaikan pemasangan: password admin sementara selalu tampil walaupun kotak kode lisensi lama dibiarkan terbuka (sebelumnya bisa terpotong batas waktu 6 menit Google).',
+  ] },
   { version: '0.4.0', tanggal: '2026-12-21', isi: [
     'Tutup Buku Tahunan (Pengaturan): transaksi tahun pelajaran yang sudah berakhir dipindah ke spreadsheet arsip agar aplikasi tetap cepat. Selalu didahului backup otomatis.',
     'Laporan untuk periode yang sudah ditutup buku diberi keterangan.',
