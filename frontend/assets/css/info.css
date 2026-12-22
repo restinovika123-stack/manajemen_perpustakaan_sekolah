@@ -32,6 +32,8 @@ th { background: var(--soft); color: var(--navy); }
 kbd { font: 13px ui-monospace, monospace; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: #fff; }
 code { font-size: 13.5px; overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: 14px; }
+.wa-btn { display: inline-block; background: #0b7a3e; color: #fff; font-weight: 800; text-decoration: none; padding: 10px 20px; border-radius: 999px; }
+.wa-btn:hover { background: #086231; }
 .guide-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 6px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: #14254a; }
 .info-foot { text-align: center; color: var(--muted); font-size: 13.5px; padding: 0 20px 30px; }
 @media (max-width: 640px) { table { display: block; overflow-x: auto; font-size: 13.5px; } th, td { min-width: 110px; } .info-hero h1 { font-size: 25px; } .card { padding: 18px; } .toc { columns: 1; } .info-top nav { width: 100%; } }
