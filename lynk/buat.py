@@ -5,6 +5,7 @@ SITUS = 'https://pustaka-sekolah-delta.vercel.app'
 IMG = SITUS + '/assets/img/jual/'
 DEMO = SITUS + '/demo/'
 WA = 'https://wa.me/6285788408882?text=' + urllib.parse.quote('Halo Admin, saya mau bertanya tentang aplikasi Pustaka Sekolah.')
+CHECKOUT = 'https://lynk.id/restinovika/yox1763qlnlr/checkout'  # tujuan semua tombol BELI SEKARANG
 HARGA = 'Rp99.000'
 N, G, B = '#0F2557', '#F5B82E', '#1D4ED8'
 
@@ -15,7 +16,7 @@ def baris(items, ikon): return ''.join(f'<div style="padding:9px 0;border-bottom
 def gambar(f, alt, x=''): return f'<img src="{IMG}{f}" alt="{alt}" style="display:block;width:100%;height:auto;border-radius:14px;border:1px solid #DCE4F2;{x}">'
 def kotak(isi, bg='#F4F7FD', bd='#DCE4F2', x=''): return f'<div style="background:{bg};border:1px solid {bd};border-radius:16px;padding:16px;margin-top:14px;font-size:14.5px;color:#334155;{x}">{isi}</div>'
 def tombol_demo(t='▶ Coba Demo Aplikasi'): return a(DEMO, t, f'display:block;background:{G};color:{N};font-weight:800;font-size:17px;text-align:center;text-decoration:none;border-radius:14px;padding:15px 16px;')
-def beli(t): return f'<div style="background:{B};color:#ffffff;font-weight:800;font-size:18px;text-align:center;border-radius:14px;padding:14px 16px;">BELI SEKARANG<div style="font-weight:600;font-size:13px;color:#DBE6FF;margin-top:2px;">{t}</div></div>'
+def beli(t): return a(CHECKOUT, f'BELI SEKARANG<span style="display:block;font-weight:600;font-size:13px;color:#DBE6FF;margin-top:2px;">{t}</span>', f'display:block;background:{B};color:#ffffff;font-weight:800;font-size:18px;text-align:center;text-decoration:none;border-radius:14px;padding:14px 16px;')
 
 fitur = [
  ('📚 Katalog buku dan eksemplar', 'Mencatat judul, setiap eksemplar, nomor induk, lokasi rak, dan kondisinya.', 'Anda tahu buku ada di mana dan berapa yang masih tersedia.'),
@@ -65,7 +66,7 @@ isi = f'''<!-- Pustaka Sekolah: deskripsi produk Lynk.id ({HARGA}).
 <div style="font-size:15px;color:#D3DDF2;margin:0 0 18px;">Untuk petugas perpustakaan dan guru yang masih mencatat buku, peminjaman, dan kunjungan di banyak buku besar atau file. Cukup catat sekali, laporannya ikut tersusun.</div>
 {tombol_demo('▶ COBA DEMO APLIKASI, GRATIS')}
 <div style="font-size:13px;color:#B9C7E6;margin:8px 0 14px;">Langsung terbuka dengan data contoh. Tidak perlu daftar.</div>
-{beli(f'{HARGA} sekali bayar. Ketuk tombol Beli di halaman ini.')}
+{beli(f'{HARGA} sekali bayar, akses selamanya')}
 </div>
 
 {a(DEMO, gambar('laptop-beranda.jpg', 'Dashboard aplikasi Pustaka Sekolah di laptop', 'margin-top:14px;'), 'display:block;text-decoration:none;')}
@@ -140,7 +141,7 @@ isi = f'''<!-- Pustaka Sekolah: deskripsi produk Lynk.id ({HARGA}).
 {rinci('Dukungan', 'WhatsApp admin pada hari dan jam kerja')}
 {rinci('Garansi', 'Uang kembali dalam 7 hari bila gagal dipasang setelah dibantu')}
 {rinci('Perangkat', 'Laptop, HP, tablet, MacBook, dan iPhone', True)}
-<div style="margin-top:12px;">{beli('Ketuk tombol Beli di halaman ini 👇')}</div>
+<div style="margin-top:12px;">{beli('Lanjut ke halaman pembayaran')}</div>
 </div>
 
 <!-- 13. DUKUNGAN -->
@@ -157,7 +158,7 @@ isi = f'''<!-- Pustaka Sekolah: deskripsi produk Lynk.id ({HARGA}).
 <div style="background:{N};color:#ffffff;border-radius:20px;padding:24px 18px;margin-top:32px;text-align:center;">
 <div style="font-weight:800;font-size:21px;line-height:1.3;">Saatnya Mengelola Perpustakaan dengan Cara yang Lebih Praktis!</div>
 <div style="font-size:15px;color:#D3DDF2;margin:8px 0 16px;">Mulai dari mencatat buku hari ini. Saat laporan diminta, datanya sudah ada.</div>
-{beli(f'{HARGA} sekali bayar. Ketuk tombol Beli di halaman ini 👇')}
+{beli(f'{HARGA} sekali bayar, akses selamanya')}
 <div style="font-size:14px;color:#D3DDF2;margin:16px 0 8px;">Masih ragu? Coba dulu, gratis.</div>
 {tombol_demo()}
 </div>
