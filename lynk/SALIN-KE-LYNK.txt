@@ -1,0 +1,26 @@
+=== DATA PRODUK DI LYNK.ID ===
+
+JUDUL PRODUK (pilih salah satu):
+- Aplikasi Perpustakaan Sekolah: Buku, Peminjaman, dan Laporan dalam Satu Aplikasi
+- Pustaka Sekolah: Aplikasi Manajemen Perpustakaan, Sekali Bayar
+
+HARGA: Rp99.000
+
+DESKRIPSI SINGKAT (jika Lynk meminta ringkasan):
+Aplikasi perpustakaan berbasis web untuk SD, SMP, dan SMA/SMK sederajat. Catat buku, peminjaman, dan kunjungan, lalu cetak laporannya. Data tersimpan di Google Drive sekolah sendiri. Sekali bayar untuk satu sekolah. Bantuan pemasangan lewat WhatsApp 0857-8840-8882.
+
+DESKRIPSI LENGKAP:
+Salin seluruh isi file deskripsi-lynk.html ke kolom deskripsi / kode HTML produk.
+
+LINK YANG DITERIMA PEMBELI SETELAH BAYAR:
+https://pustaka-sekolah-delta.vercel.app/panduan-instalasi/
+(panduan + video pemasangan + tombol WhatsApp untuk meminta kode lisensi)
+
+LINK DEMO (untuk bio, story, iklan):
+https://pustaka-sekolah-delta.vercel.app/demo/
+
+COVER PRODUK:
+lynk/cover/cover-lynk-1024.jpg
+
+MENGUBAH TEKS ATAU HARGA:
+Ubah di lynk/buat.py, jalankan "python lynk/buat.py", lalu salin ulang deskripsi-lynk.html.
