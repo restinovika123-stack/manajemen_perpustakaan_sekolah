@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProblem } from '../api.js';
 import { icon } from '../icons.js';
 import { initSaveStatus } from '../save-status.js';
-import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime, bindPasswordToggles } from '../ui.js';
+import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime, bindPasswordToggles, watchTables } from '../ui.js';
 import { nomorWa, rapikanNomor, tautanWa } from './wa.js';
 
 const app = document.getElementById('app');
@@ -616,5 +616,6 @@ function shelfArt() {
 }
 
 initSaveStatus();
+watchTables();
 window.addEventListener('hashchange', route);
 route();

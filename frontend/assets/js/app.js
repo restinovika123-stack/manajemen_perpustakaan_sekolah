@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { store, getNotifCount, IS_DEMO } from './store.js';
 import { api, onAuthProblem } from './api.js';
-import { html, mount, $, $all, toast } from './ui.js';
+import { html, mount, $, $all, toast, watchTables } from './ui.js';
 import { MENU, findMenuItem } from './menu.js';
 import { icon } from './icons.js';
 import { initSaveStatus } from './save-status.js';
@@ -311,6 +311,7 @@ onAuthProblem((err) => {
 });
 
 initSaveStatus();
+watchTables();
 if (IS_DEMO) import('./demo/ribbon.js').then((m) => m.initDemoRibbon());
 window.addEventListener('hashchange', route);
 route();

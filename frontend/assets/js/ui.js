@@ -107,6 +107,39 @@ export function mount(el, content) {
   el.innerHTML = String(content);
 }
 
+/** Isi data-label sel tabel dari judul kolomnya, dipakai saat tabel tampil sebagai kartu di HP/tablet. */
+export function labelTable(table) {
+  const heads = [...(table.tHead?.rows[0]?.cells || [])].map((th) =>
+    (th.colSpan > 1 || th.querySelector('select, input, .sr-only') ? '' : th.textContent.trim()));
+  if (!heads.some(Boolean)) return;
+  for (const body of table.tBodies) {
+    for (const row of body.rows) {
+      if (row.cells.length !== heads.length) continue;
+      heads.forEach((h, i) => {
+        const cell = row.cells[i];
+        if (h && h !== '#' && !cell.dataset.label && cell.childNodes.length) cell.dataset.label = h;
+      });
+    }
+  }
+}
+
+/** Pantau tabel yang baru ditampilkan (halaman maupun jendela) lalu beri label. Panggil sekali saat aplikasi mulai. */
+export function watchTables(root = document.body) {
+  new MutationObserver((list) => {
+    const tables = new Set();
+    for (const m of list) {
+      const own = m.target.closest?.('table.table');
+      if (own) tables.add(own);
+      for (const n of m.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.matches('table.table')) tables.add(n);
+        n.querySelectorAll('table.table').forEach((t) => tables.add(t));
+      }
+    }
+    tables.forEach(labelTable);
+  }).observe(root, { childList: true, subtree: true });
+}
+
 export function $(sel, root = document) {
   return root.querySelector(sel);
 }

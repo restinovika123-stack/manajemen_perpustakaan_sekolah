@@ -1235,3 +1235,20 @@ body.tour-on .sidebar { z-index: 30; }
 /* Pita demo tidak menutupi menu paling bawah (Instal Aplikasi). */
 @media (min-width: 1201px) { body:not(.sidebar-collapsed):has(.sidebar) .demo-ribbon { left: calc(var(--sidebar-w) + 14px); } }
 @media (max-width: 1200px) { .demo-ribbon { z-index: 15; } }
+
+/* ---------- Jendela formulir di HP/tablet ---------- */
+/* dvh: tinggi layar yang benar-benar terlihat (tanpa bilah alamat browser HP). */
+.dialog form, .dialog > .dlg { max-height: calc(100vh - 60px); max-height: calc(100dvh - 40px); }
+/* Tombol Batal/Simpan selalu terlihat walau formulirnya panjang. */
+.dialog-actions { position: sticky; bottom: 0; z-index: 3; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .dialog, .dialog-wide, .dialog-doc { width: calc(100vw - 20px); max-width: none; }
+  .dialog > form, .dialog .dlg { padding: 20px 18px 0; }
+  .dialog-actions { margin: 18px -18px 0; padding: 12px 18px; }
+  .dialog-actions .btn { min-height: 44px; }
+}
+/* Tablet: isian dua kolom di dalam jendela lebar. */
+@media (min-width: 681px) and (max-width: 960px) { .dialog-wide .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Formulir di dalam .dlg ikut gulir jendelanya, tidak punya gulir sendiri. */
+.dialog > .dlg > form { max-height: none; overflow: visible; }
+.dialog .table-wrap { margin-top: 10px; margin-bottom: 14px; }
