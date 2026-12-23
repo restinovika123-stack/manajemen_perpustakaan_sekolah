@@ -5,8 +5,10 @@ import { api, isValidApiUrl, normalizeApiUrl, ApiError, newRequestId, onAuthProb
 import { icon } from '../icons.js';
 import { initSaveStatus } from '../save-status.js';
 import { html, mount, authLayout, $, $all, toast, withBusy, showFormError, formValues, dialog, formatDateTime, bindPasswordToggles } from '../ui.js';
+import { nomorWa, rapikanNomor, tautanWa } from './wa.js';
 
 const app = document.getElementById('app');
+const APP_BASE = new URL('../', location.href.split('#')[0]).href; // …/pusat/ → alamat aplikasi
 
 // ---------- Penyimpanan ----------
 const K = { url: 'ps.pusat.url', session: 'ps.pusat.session' };
@@ -319,11 +321,12 @@ async function pageLicenses(main, s) {
           <div class="form-alert alert alert-error" hidden></div>
           <div class="grid-3">
             <label class="field"><span>Nama pemegang / pembeli</span><input name="namaPemegang" required maxlength="120"></label>
-            <label class="field"><span>Kontak (WA / email)</span><input name="kontak" maxlength="120"></label>
+            <label class="field"><span>Nomor WhatsApp pembeli</span><input name="kontak" type="tel" inputmode="tel" autocomplete="off" required maxlength="25" placeholder="mis. 081234567890">
+              <small class="hint">Dipakai untuk mengirim kode lisensi.</small></label>
             <label class="field"><span>Nama sekolah</span><input name="namaSekolah" maxlength="150"></label>
             <label class="field"><span>Berlaku sampai</span><input name="berlakuSampai" type="date">
               <small class="hint">Kosongkan untuk lisensi tanpa batas waktu.</small></label>
-            <label class="field span-2"><span>Catatan</span><input name="catatan" maxlength="500" placeholder="mis. No. pesanan, paket"></label>
+            <label class="field span-2"><span>Catatan</span><input name="catatan" maxlength="500" placeholder="mis. No. pesanan, paket, email"></label>
           </div>
           <button class="btn btn-primary" type="submit">Buat kode lisensi</button>
         </form>
@@ -350,6 +353,9 @@ async function pageLicenses(main, s) {
                 ? html`Terpasang · cek terakhir ${formatDateTime(l.lastCheckAt)}<div class="muted small">v${l.lastVersion || '?'} · ${l.jumlahAkun ?? 0} akun</div>`
                 : html`<span class="muted">Belum diaktifkan</span>`}</td>
               <td class="row-actions">
+                ${l.statusEfektif !== 'aktif' ? '' : nomorWa(l.kontak)
+                  ? html`<a class="btn btn-small btn-wa" href="${tautanWa(l, APP_BASE)}" target="_blank" rel="noopener noreferrer" title="Kirim kode lisensi ke WhatsApp ${l.kontak}">Kirim WA</a>`
+                  : html`<button class="btn btn-small" data-act="edit" data-id="${l.lisensiId}" title="Nomor WhatsApp pembeli belum dicatat">Isi nomor WA</button>`}
                 <button class="btn btn-small" data-act="edit" data-id="${l.lisensiId}">Ubah</button>
                 <button class="btn btn-small ${l.status === 'aktif' ? 'btn-danger-ghost' : ''}" data-act="toggle" data-id="${l.lisensiId}">${l.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>
                 ${isSuper && l.terikat ? html`<button class="btn btn-small" data-act="unbind" data-id="${l.lisensiId}">Lepas ikatan</button>` : ''}
@@ -371,14 +377,21 @@ async function pageLicenses(main, s) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     showFormError(form, null);
+    const data = formValues(form);
+    if (data.namaPemegang) {
+      data.kontak = rapikanNomor(data.kontak);
+      if (!data.kontak) return showFormError(form, new ApiError('VALIDATION', 'Nomor WhatsApp belum sesuai. Contoh: 081234567890.', { field: 'kontak' }));
+    }
     await withBusy(form.querySelector('button[type=submit]'), async () => {
       try {
-        const r = await call('licenses.create', formValues(form), { requestId: newRequestId() });
+        const r = await call('licenses.create', data, { requestId: newRequestId() });
         await dialog({
           title: 'Lisensi dibuat',
-          body: html`<p>Kirimkan kode ini kepada <strong>${r.license.namaPemegang}</strong> bersama tautan salinan template.
-            Kode dimasukkan saat menjalankan menu <em>Pasang Otomatis</em> (atau langsung di halaman /pasang/).</p>
-            <p><code class="big">${r.license.kodeLisensi}</code></p>`,
+          body: html`<p>Kirimkan kode ini kepada <strong>${r.license.namaPemegang}</strong> (${r.license.kontak}).</p>
+            <p><code class="big">${r.license.kodeLisensi}</code></p>
+            <p><a class="btn btn-wa" href="${tautanWa(r.license, APP_BASE)}" target="_blank" rel="noopener noreferrer">Kirim ke WhatsApp pembeli</a></p>
+            <p class="muted small">WhatsApp terbuka dengan pesan yang sudah terisi: kode lisensi, tautan pemasangan, dan panduan. Periksa lalu tekan Kirim.
+              Pesan bisa dikirim ulang kapan saja dari tombol <b>Kirim WA</b> di daftar lisensi.</p>`,
           confirmText: 'Selesai', hideCancel: true,
         });
         reload();
@@ -434,7 +447,7 @@ async function editLicense(l, reload) {
       <h2 class="dialog-title">Ubah lisensi <code>${l.kodeLisensi}</code></h2>
       <div class="form-alert alert alert-error" hidden></div>
       <label class="field"><span>Nama pemegang</span><input name="namaPemegang" value="${l.namaPemegang}" required></label>
-      <label class="field"><span>Kontak</span><input name="kontak" value="${l.kontak}"></label>
+      <label class="field"><span>Nomor WhatsApp pembeli</span><input name="kontak" type="tel" inputmode="tel" maxlength="120" value="${l.kontak}" placeholder="mis. 081234567890"></label>
       <label class="field"><span>Nama sekolah</span><input name="namaSekolah" value="${l.namaSekolah}"></label>
       <label class="field"><span>Berlaku sampai</span><input name="berlakuSampai" type="date" value="${l.berlakuSampai}">
         <small class="hint">Kosongkan untuk tanpa batas waktu.</small></label>
@@ -452,9 +465,15 @@ async function editLicense(l, reload) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     showFormError(f, null);
+    const data = formValues(f);
+    // Kontak lama (mis. email) boleh dibiarkan; bila diubah, harus berupa nomor WhatsApp.
+    if (data.kontak && data.kontak !== l.kontak) {
+      data.kontak = rapikanNomor(data.kontak);
+      if (!data.kontak) return showFormError(f, new ApiError('VALIDATION', 'Nomor WhatsApp belum sesuai. Contoh: 081234567890.', { field: 'kontak' }));
+    }
     await withBusy(f.querySelector('[type=submit]'), async () => {
       try {
-        await call('licenses.update', { lisensiId: l.lisensiId, ...formValues(f) }, { requestId: newRequestId() });
+        await call('licenses.update', { lisensiId: l.lisensiId, ...data }, { requestId: newRequestId() });
         d.close();
         toast('Lisensi diperbarui.', 'success');
         reload();

@@ -1201,3 +1201,10 @@ body.tour-on .sidebar { z-index: 30; }
 @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
 .tour-pop { display: flex; flex-direction: column; overflow: hidden; }
 .tour-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+
+/* Tombol WhatsApp (panel super admin) */
+.btn-wa, .btn-wa:hover { background: #0b7a3e; border-color: #0b7a3e; color: #fff; }
+.btn-wa:hover { background: #086231; }
+.theme-pusat .lic-code code { white-space: nowrap; }
+.theme-pusat .row-actions { white-space: normal; min-width: 190px; }
+.theme-pusat .row-actions .btn { margin: 2px 0; }

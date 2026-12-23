@@ -67,8 +67,8 @@ Saat sekolah membuat salinan, Google ikut menyalin kodenya, tetapi **tidak** men
 
 ### A4. Menjual / memberikan akses ke sekolah baru
 
-1. Panel `/pusat/` → **Buat lisensi baru**: nama pembeli, kontak, nama sekolah, tanggal berlaku (opsional).
-2. Kirim ke pembeli: **kode lisensi** dan alamat installer **`https://pustaka-sekolah-delta.vercel.app/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
+1. Panel `/pusat/` → **Buat lisensi baru**: nama pembeli, **nomor WhatsApp**, nama sekolah, tanggal berlaku (opsional). Nomor tersimpan di kolom `kontak` sheet LISENSI.
+2. Klik **Kirim ke WhatsApp pembeli** (atau **Kirim WA** di daftar lisensi): WhatsApp terbuka dengan pesan berisi **kode lisensi**, panduan instalasi, dan alamat installer **`https://pustaka-sekolah-delta.vercel.app/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
 3. Pantau kolom **Pemakaian**. Setelah sekolah melakukan aktivasi, kolom ini menampilkan "Terpasang", tanggal cek terakhir, versi, dan jumlah akun.
 
 Tindakan lain di panel:
