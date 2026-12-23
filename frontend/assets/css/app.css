@@ -1138,6 +1138,9 @@ textarea { min-height: 90px; }
 .update-steps { margin: 0; padding-left: 22px; display: grid; gap: 16px; line-height: 1.55; }
 .update-steps .step-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .update-steps kbd { font: 12px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--c-border); border-bottom-width: 2px; border-radius: 4px; background: #fff; }
+.update-pop-notes { max-height: 34vh; overflow-y: auto; margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #fff7e0; border: 1px solid #f5d27a; font-size: 13.5px; }
+.update-pop-notes ul { margin: 4px 0 10px; padding-left: 20px; }
+.update-pop-notes ul:last-child { margin-bottom: 0; }
 .release { padding: 10px 0; border-top: 1px solid var(--c-border); }
 .release:first-of-type { border-top: 0; }
 .release ul { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; }

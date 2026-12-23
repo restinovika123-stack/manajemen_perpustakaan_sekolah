@@ -3,7 +3,8 @@
 import { CONFIG } from '../config.js';
 import { RILIS } from '../rilis.js';
 import { api } from '../api.js';
-import { html, mount, $, toast } from '../ui.js';
+import { html, mount, $, toast, dialog } from '../ui.js';
+import { store, IS_DEMO } from '../store.js';
 import { pageHead } from '../components.js';
 import { icon } from '../icons.js';
 
@@ -96,11 +97,57 @@ export async function renderUpdate(main) {
   $('#recheck', main)?.addEventListener('click', () => { sessionStorage.removeItem('pustaka.updateNotice'); location.reload(); });
 }
 
+// ---------- Popup pembaruan (khusus admin) ----------
+const HALAMAN = '#/pengaturan/pembaruan';
+const POPUP_KEY = 'pustaka.updatePopup';
+const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const tandaPopup = (userId) => `${userId}|${RILIS.version}|${hariIni()}`;
+let popupMenunggu = false;
+let popupTerakhir = null; // cadangan bila localStorage diblokir
+
+/** Popup hanya bila server tertinggal, bukan demo, dan belum tampil untuk admin ini hari ini. */
+export function perluPopup({ versiServer, versiRilis, demo, tersimpan, tanda, hash }) {
+  return !demo && compareVersion(versiServer, versiRilis) < 0 && tersimpan !== tanda && !String(hash || '').startsWith(HALAMAN);
+}
+
+/** Tunggu sampai tur atau dialog lain selesai, lalu tampilkan popup satu kali per hari. */
+function jadwalkanPopup(v) {
+  const user = store.getSession()?.user;
+  if (popupMenunggu || !user) return;
+  const boleh = () => {
+    let tersimpan = popupTerakhir;
+    try { tersimpan = localStorage.getItem(POPUP_KEY) || popupTerakhir; } catch { /* abaikan */ }
+    return perluPopup({ versiServer: v, versiRilis: RILIS.version, demo: IS_DEMO, tersimpan, tanda: tandaPopup(user.userId), hash: location.hash });
+  };
+  if (!boleh()) return;
+  popupMenunggu = true;
+  const coba = async () => {
+    const kini = store.getSession()?.user;
+    if (!kini || kini.userId !== user.userId || !boleh()) { popupMenunggu = false; return; }
+    if (!document.querySelector('.sidebar') || document.body.classList.contains('tour-on') || document.querySelector('dialog[open]')) { setTimeout(coba, 1000); return; }
+    popupMenunggu = false;
+    popupTerakhir = tandaPopup(user.userId);
+    try { localStorage.setItem(POPUP_KEY, popupTerakhir); } catch { /* abaikan */ }
+    const baru = CATATAN_RILIS.filter((c) => compareVersion(c.version, v) > 0);
+    const jawaban = dialog({
+      title: 'Pembaruan aplikasi tersedia',
+      body: html`<p>Server sekolah masih versi <b>${v}</b>. Versi terbaru adalah <b>${RILIS.version}</b>, dan kode server (<b>Code.gs</b>) perlu diperbarui oleh admin.</p>
+        <div class="update-pop-notes">${baru.map((c) => html`<b>Yang baru di versi ${c.version}</b><ul>${c.isi.map((x) => html`<li>${x}</li>`)}</ul>`)}</div>
+        <p class="muted small">Butuh ±3 menit dengan panduan langkah demi langkah. Data perpustakaan tidak berubah. Bila dipilih “Nanti”, pengingat ini muncul lagi besok.</p>`,
+      confirmText: 'Perbarui sekarang', cancelText: 'Nanti',
+    });
+    document.querySelector('dialog[open] button[value="ok"]')?.focus(); // bukan ke kotak catatan yang bisa digulir
+    if (await jawaban) location.hash = HALAMAN;
+  };
+  setTimeout(coba, 1500); // beri waktu tur login pertama (700 ms) untuk mulai lebih dulu
+}
+
 /** Spanduk kecil untuk admin bila server sekolah tertinggal versi. Dipanggil dari kerangka aplikasi. */
 export async function checkUpdateNotice(anchor) {
   try {
     const v = await serverVersion();
     if (compareVersion(v, RILIS.version) >= 0) return;
+    jadwalkanPopup(v);
     if (sessionStorage.getItem('pustaka.updateNotice') === RILIS.version) return;
     const el = document.createElement('div');
     el.className = 'update-banner';

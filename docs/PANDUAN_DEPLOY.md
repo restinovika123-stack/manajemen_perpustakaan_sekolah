@@ -125,7 +125,7 @@ Menu **Buka Aplikasi / Info Pemasangan** dapat dibuka kapan saja untuk menampilk
 
 ### B4. Memperbarui ke versi baru
 
-Admin melihat spanduk **“Versi baru aplikasi tersedia”** di aplikasi. Buka **Pengaturan → Pembaruan Aplikasi**, lalu:
+Admin melihat popup **“Pembaruan aplikasi tersedia”** (sekali sehari sampai diperbarui; petugas tidak melihatnya) dan spanduk **“Versi baru aplikasi tersedia”** di aplikasi. Buka **Pengaturan → Pembaruan Aplikasi**, lalu:
 
 1. Buat backup (tombol di halaman tersebut).
 2. Tekan **Salin kode terbaru** (atau Unduh berkas Code.gs).
