@@ -67,9 +67,11 @@ Saat sekolah membuat salinan, Google ikut menyalin kodenya, tetapi **tidak** men
 
 ### A4. Menjual / memberikan akses ke sekolah baru
 
-1. Panel `/pusat/` → **Buat lisensi baru**: nama pembeli, **nomor WhatsApp**, nama sekolah, tanggal berlaku (opsional). Nomor tersimpan di kolom `kontak` sheet LISENSI.
-2. Klik **Kirim ke WhatsApp pembeli** (atau **Kirim WA** di daftar lisensi): WhatsApp terbuka dengan pesan berisi **kode lisensi**, panduan instalasi, dan alamat installer **`https://pustaka-sekolah-delta.vercel.app/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
-3. Pantau kolom **Pemakaian**. Setelah sekolah melakukan aktivasi, kolom ini menampilkan "Terpasang", tanggal cek terakhir, versi, dan jumlah akun.
+1. Panel `/pusat/` → **Buat Lisensi**: nama pembeli, **nomor WhatsApp**, nama sekolah, tanggal berlaku (opsional), harga, tanggal bayar, dan nomor pesanan. Data pembelian tersimpan di sheet PENJUALAN.
+2. Klik **Kirim ke WhatsApp pembeli** (atau dari halaman detail pembeli): WhatsApp terbuka dengan pesan berisi **kode lisensi**, panduan instalasi, dan alamat installer **`https://pustaka-sekolah-delta.vercel.app/pasang/`**. Installer memandu sekolah dari salin template sampai aplikasi terbuka.
+3. Pantau **Dashboard**: bagian *Perlu ditindaklanjuti* menampilkan pembeli yang belum memasang, lama tidak aktif, memakai versi lama, atau belum punya nomor WhatsApp. Halaman detail pembeli menampilkan tanggal pemasangan, versi, dan jumlah akun.
+
+**Memperbarui kode Pusat Lisensi** (perlu bila `dist/Pusat.gs` berubah): buka spreadsheet Pusat → **Ekstensi → Apps Script**, ganti seluruh isi kode dengan `dist/Pusat.gs`, simpan, lalu **Terapkan → Kelola deployment → ikon pensil → Versi: Versi baru → Terapkan**. Jangan membuat deployment baru, karena URL-nya akan berubah dan pengecekan lisensi sekolah gagal. Sheet PENJUALAN dibuat otomatis saat pembelian pertama dicatat.
 
 Tindakan lain di panel:
 

@@ -1,5 +1,5 @@
 /**
- * Pustaka Sekolah — Pusat Lisensi (khusus penyedia aplikasi) v0.2.0
+ * Pustaka Sekolah — Pusat Lisensi (khusus penyedia aplikasi) v0.3.0
  * File gabungan hasil build (tools/build-gs.mjs). Jangan diedit langsung;
  * ubah sumbernya di repositori lalu build ulang.
  *
@@ -23,9 +23,9 @@
  */
 var APP = {
   NAME: 'Pusat Lisensi Pustaka Sekolah',
-  VERSION: '0.2.0',
+  VERSION: '0.3.0',
   API_VERSION: 1,
-  SCHEMA_VERSION: 1,
+  SCHEMA_VERSION: 2,
 
   TIMEZONE: 'Asia/Jakarta',
 
@@ -871,7 +871,7 @@ function effectiveLicenseStatus_(lic) {
   return 'aktif';
 }
 
-function licenseView_(lic) {
+function licenseView_(lic, jual) {
   return {
     lisensiId: lic.lisensiId,
     kodeLisensi: lic.kodeLisensi,
@@ -889,8 +889,60 @@ function licenseView_(lic) {
     namaSekolahTerlapor: lic.namaSekolahTerlapor || '',
     npsnTerlapor: lic.npsnTerlapor || '',
     jumlahAkun: lic.jumlahAkun,
-    createdAt: lic.createdAt
+    createdAt: lic.createdAt,
+    penjualan: jual ? { harga: Number(jual.harga) || 0, tanggalBayar: jual.tanggalBayar || '', nomorPesanan: jual.nomorPesanan || '', statusBayar: jual.statusBayar } : null
   };
+}
+
+// ---------- Penjualan (satu baris per lisensi) ----------
+
+var STATUS_BAYAR = { LUNAS: 'lunas', REFUND: 'refund' };
+
+/** Tabel penjualan, atau null bila sheet belum dibuat (hanya membaca; tidak membuat sheet). */
+function penjualanTable_() {
+  return getSpreadsheet_().getSheetByName('PENJUALAN') ? Table_('PENJUALAN') : null;
+}
+
+function penjualanOf_(lisensiId) {
+  var t = penjualanTable_();
+  return t ? t.findOne('lisensiId', lisensiId) : null;
+}
+
+/** Periksa isian penjualan. undefined = tidak dikirim, null = kosong (tidak dicatat). */
+function readPenjualan_(payload) {
+  if (payload.harga === undefined) return undefined;
+  var harga = String(payload.harga === null ? '' : payload.harga).trim();
+  var tanggal = optionalDate_(payload, 'tanggalBayar', 'Tanggal bayar');
+  var nomor = optionalString_(payload, 'nomorPesanan', { label: 'Nomor pesanan', max: 80 });
+  if (harga === '') {
+    if (tanggal || nomor) throw AppError_(ERR.VALIDATION, 'Isi harga agar pembelian tercatat (0 bila gratis).', { field: 'harga' });
+    return null;
+  }
+  if (!/^\d{1,10}$/.test(harga)) throw AppError_(ERR.VALIDATION, 'Harga harus angka tanpa titik atau koma.', { field: 'harga' });
+  return {
+    harga: Number(harga), tanggalBayar: tanggal || todayLocal_(), nomorPesanan: nomor,
+    statusBayar: payload.statusBayar ? requireString_(payload, 'statusBayar', { label: 'Status pembayaran', oneOf: [STATUS_BAYAR.LUNAS, STATUS_BAYAR.REFUND] }) : STATUS_BAYAR.LUNAS
+  };
+}
+
+/** Simpan data penjualan satu lisensi. Dipanggil di dalam lock, setelah siapkanPenjualan_(). */
+function savePenjualan_(lisensiId, data, ctx) {
+  var t = penjualanTable_();
+  var lama = t ? t.findOne('lisensiId', lisensiId) : null;
+  var now = nowIso_();
+  if (!data) {
+    if (lama) t.clear(lama._row);
+    return null;
+  }
+  var isi = { harga: data.harga, tanggalBayar: data.tanggalBayar, nomorPesanan: data.nomorPesanan, statusBayar: data.statusBayar, updatedAt: now, updatedBy: ctx.user.userId };
+  if (lama) { t.update(lama._row, isi); return isi; }
+  isi.lisensiId = lisensiId; isi.createdAt = now; isi.createdBy = ctx.user.userId;
+  return t.insert(isi);
+}
+
+/** Buat sheet PENJUALAN bila belum ada. Harus di dalam lock dan sebelum tabel lain dipakai. */
+function siapkanPenjualan_() {
+  if (!getSpreadsheet_().getSheetByName('PENJUALAN')) ensureSheets_();
 }
 
 function optionalDate_(payload, field, label) {
@@ -970,7 +1022,10 @@ function licensePeek_(payload) {
 // ---------- Super admin / operator ----------
 
 function licensesList_(payload, ctx) {
-  var items = Table_('LISENSI').all().map(licenseView_);
+  var jual = {};
+  var tj = penjualanTable_();
+  if (tj) tj.all().forEach(function (p) { jual[p.lisensiId] = p; });
+  var items = Table_('LISENSI').all().map(function (l) { return licenseView_(l, jual[l.lisensiId]); });
   items.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
   var weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
   var summary = { total: items.length, aktif: 0, nonaktif: 0, kedaluwarsa: 0, belumDipakai: 0, aktif7Hari: 0 };
@@ -979,7 +1034,7 @@ function licensesList_(payload, ctx) {
     if (!l.terikat) summary.belumDipakai++;
     if (l.lastCheckAt && l.lastCheckAt >= weekAgo) summary.aktif7Hari++;
   });
-  return { items: items, summary: summary };
+  return { items: items, summary: summary, fitur: ['penjualan'], version: APP.VERSION };
 }
 
 function licensesCreate_(payload, ctx) {
@@ -988,6 +1043,8 @@ function licensesCreate_(payload, ctx) {
   var namaSekolah = optionalString_(payload, 'namaSekolah', { label: 'Nama sekolah', max: 150 });
   var berlakuSampai = optionalDate_(payload, 'berlakuSampai', 'Berlaku sampai');
   var catatan = optionalString_(payload, 'catatan', { label: 'Catatan', max: 500 });
+  var penjualan = readPenjualan_(payload);
+  if (penjualan) siapkanPenjualan_();
 
   var table = Table_('LISENSI');
   var kode;
@@ -1000,12 +1057,15 @@ function licensesCreate_(payload, ctx) {
     instanceId: '', terikatAt: '', lastCheckAt: '', lastVersion: '', namaSekolahTerlapor: '', npsnTerlapor: '', jumlahAkun: '',
     createdAt: now, createdBy: ctx.user.userId, updatedAt: now, updatedBy: ctx.user.userId
   });
+  var jual = penjualan ? savePenjualan_(lic.lisensiId, penjualan, ctx) : null;
   logActivity_(ctx, 'licenses.create', 'LISENSI', lic.lisensiId, 'Membuat lisensi untuk ' + namaPemegang);
-  return { license: licenseView_(lic) };
+  return { license: licenseView_(lic, jual) };
 }
 
 function licensesUpdate_(payload, ctx) {
   var id = requireString_(payload, 'lisensiId', { label: 'ID lisensi', max: 40 });
+  var penjualan = readPenjualan_(payload);
+  if (penjualan) siapkanPenjualan_();
   var table = Table_('LISENSI');
   var lic = table.findOne('lisensiId', id);
   if (!lic) throw AppError_(ERR.NOT_FOUND, 'Lisensi tidak ditemukan.');
@@ -1017,14 +1077,15 @@ function licensesUpdate_(payload, ctx) {
   if (payload.catatan !== undefined) patch.catatan = optionalString_(payload, 'catatan', { label: 'Catatan', max: 500 });
   if (payload.berlakuSampai !== undefined) patch.berlakuSampai = optionalDate_(payload, 'berlakuSampai', 'Berlaku sampai');
   if (payload.status !== undefined) patch.status = requireString_(payload, 'status', { label: 'Status', oneOf: [LICENSE_STATUS.AKTIF, LICENSE_STATUS.NONAKTIF] });
-  if (!Object.keys(patch).length) return { license: licenseView_(lic) };
+  if (!Object.keys(patch).length && penjualan === undefined) return { license: licenseView_(lic, penjualanOf_(id)) };
 
   patch.updatedAt = nowIso_();
   patch.updatedBy = ctx.user.userId;
   table.update(lic._row, patch);
   logActivity_(ctx, 'licenses.update', 'LISENSI', lic.lisensiId, 'Mengubah lisensi ' + lic.kodeLisensi, patch);
   Object.keys(patch).forEach(function (k) { lic[k] = patch[k]; });
-  return { license: licenseView_(lic) };
+  var jual = penjualan === undefined ? penjualanOf_(id) : savePenjualan_(id, penjualan, ctx);
+  return { license: licenseView_(lic, jual) };
 }
 
 /** Lepas ikatan spreadsheet, agar kode dapat diaktifkan di spreadsheet baru (pindah akun/salinan). */
@@ -1037,7 +1098,7 @@ function licensesResetBinding_(payload, ctx) {
   logActivity_(ctx, 'licenses.resetBinding', 'LISENSI', lic.lisensiId, 'Melepas ikatan spreadsheet lisensi ' + lic.kodeLisensi);
   lic.instanceId = '';
   lic.terikatAt = '';
-  return { license: licenseView_(lic) };
+  return { license: licenseView_(lic, penjualanOf_(id)) };
 }
 
 function activityList_(payload, ctx) {
@@ -1132,6 +1193,9 @@ function getSchema_() {
       'instanceId', 'terikatAt:datetime', 'lastCheckAt:datetime', 'lastVersion',
       'namaSekolahTerlapor', 'npsnTerlapor', 'jumlahAkun:number'
     ]),
+    // Data pembelian per lisensi. Sengaja di sheet terpisah (bukan kolom di LISENSI) agar pengecekan
+    // lisensi sekolah tetap berjalan walau sheet ini belum dibuat; dibuat otomatis saat pertama dipakai.
+    PENJUALAN: withAudit_(['lisensiId', 'harga:number', 'tanggalBayar:date', 'nomorPesanan', 'statusBayar']),
     USERS: c.USERS,
     SESSIONS: c.SESSIONS,
     LOG_AKTIVITAS: c.LOG_AKTIVITAS

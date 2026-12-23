@@ -40,26 +40,29 @@ const PANDUAN = [
 
 const cocok = (d) => (d.os === 'ios' ? 'ios' : d.os === 'android' ? 'android' : d.os === 'mac' ? 'mac' : 'pc');
 
-export function renderInstall(main) {
-  document.title = `Instal Aplikasi — ${CONFIG.APP_NAME}`;
+/** opts dipakai panel super admin: { nama, judul, subtitle, catatan, tanpaServer }. */
+export function renderInstall(main, opts = {}) {
+  const nama = opts.nama || CONFIG.APP_NAME;
+  const untuk = (t) => t.replaceAll('Pustaka Sekolah', nama);
+  document.title = `Instal Aplikasi — ${nama}`;
   const d = detectDevice();
   const key = cocok(d);
   // Safari memberi aplikasi terpasang penyimpanan terpisah, jadi alamat server perlu ditempel sekali lagi di sana.
-  const serverUrl = IS_DEMO ? '' : store.getApiUrl();
+  const serverUrl = IS_DEMO || opts.tanpaServer ? '' : store.getApiUrl();
   mount(main, html`<div class="page">
-    ${pageHead({ title: 'Instal Aplikasi', subtitle: 'Pasang Pustaka Sekolah seperti aplikasi biasa: ada ikon di layar utama atau desktop, terbuka di jendela sendiri tanpa bilah browser, dan lebih cepat dibuka.' })}
+    ${pageHead({ title: 'Instal Aplikasi', subtitle: opts.subtitle || 'Pasang Pustaka Sekolah seperti aplikasi biasa: ada ikon di layar utama atau desktop, terbuka di jendela sendiri tanpa bilah browser, dan lebih cepat dibuka.' })}
     <section class="card install-hero" id="status"></section>
     <div class="install-grid">${PANDUAN.map((p) => html`<section class="card install-card ${p.key === key ? 'is-match' : ''}">
       <div class="install-card-head"><span class="install-ico">${icon(p.icon)}</span><div><h2>${p.judul}</h2><p class="small muted">${p.sub}</p></div>
         ${p.key === key ? html`<span class="pill pill-ok">Perangkat Anda</span>` : ''}</div>
-      <ol>${p.langkah.map((l) => html`<li>${html([l])}</li>`)}</ol>
+      <ol>${p.langkah.filter((l) => !opts.tanpaServer || !l.includes('alamat server sekolah')).map((l) => html`<li>${html([untuk(l)])}</li>`)}</ol>
       ${serverUrl && ['ios', 'mac'].includes(p.key) ? html`<button type="button" class="btn btn-small install-copy" data-copy-url>${icon('copy')} Salin alamat server sekolah</button>` : ''}</section>`)}</div>
-    <section class="card"><h2>Perlu diketahui</h2><ul class="small install-notes">
+    <section class="card"><h2>Perlu diketahui</h2><ul class="small install-notes">${opts.catatan ? opts.catatan.map((c) => html`<li>${c}</li>`) : html`
       <li>Aplikasi yang dipasang memakai <b>data yang sama</b> dengan versi browser. Centang “Ingat saya” saat login agar tidak perlu login setiap kali dibuka.</li>
       <li>Tetap <b>membutuhkan internet</b> untuk menyimpan dan membaca data, karena data tersimpan di Google Spreadsheet sekolah.</li>
       <li>Pembaruan tampilan terpasang otomatis. Tidak perlu memasang ulang.</li>
       <li>Firefox di laptop belum mendukung pemasangan aplikasi; gunakan Chrome atau Edge.</li>
-      <li>Untuk menghapus: tahan/klik kanan ikon aplikasi → <b>Hapus</b> / <b>Uninstall</b>. Data perpustakaan tidak ikut terhapus.</li>
+      <li>Untuk menghapus: tahan/klik kanan ikon aplikasi → <b>Hapus</b> / <b>Uninstall</b>. Data perpustakaan tidak ikut terhapus.</li>`}
     </ul></section></div>`);
 
   $all('[data-copy-url]', main).forEach((b) => b.addEventListener('click', async () => {
@@ -78,7 +81,7 @@ export function renderInstall(main) {
         <button class="btn btn-primary" id="installNow">${icon('download')} Instal sekarang</button></div>`);
       $('#installNow', el).addEventListener('click', async () => {
         const r = await promptInstall();
-        if (r === 'accepted') toast('Pustaka Sekolah sedang dipasang. Cari ikonnya di layar utama atau desktop.', 'success');
+        if (r === 'accepted') toast(nama + ' sedang dipasang. Cari ikonnya di layar utama atau desktop.', 'success');
         status();
       });
     } else {

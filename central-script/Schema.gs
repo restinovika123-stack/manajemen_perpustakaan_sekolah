@@ -12,6 +12,9 @@ function getSchema_() {
       'instanceId', 'terikatAt:datetime', 'lastCheckAt:datetime', 'lastVersion',
       'namaSekolahTerlapor', 'npsnTerlapor', 'jumlahAkun:number'
     ]),
+    // Data pembelian per lisensi. Sengaja di sheet terpisah (bukan kolom di LISENSI) agar pengecekan
+    // lisensi sekolah tetap berjalan walau sheet ini belum dibuat; dibuat otomatis saat pertama dipakai.
+    PENJUALAN: withAudit_(['lisensiId', 'harga:number', 'tanggalBayar:date', 'nomorPesanan', 'statusBayar']),
     USERS: c.USERS,
     SESSIONS: c.SESSIONS,
     LOG_AKTIVITAS: c.LOG_AKTIVITAS

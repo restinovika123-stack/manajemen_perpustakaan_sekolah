@@ -31,7 +31,7 @@ self.addEventListener('fetch', (event) => {
   }).catch(async () => {
     const hit = await caches.match(req, { ignoreSearch: true });
     if (hit) return hit;
-    if (req.mode === 'navigate') return (await caches.match('./')) || (await caches.match('index.html')) || Response.error();
+    if (req.mode === 'navigate' && !url.pathname.includes('/pusat/')) return (await caches.match('./')) || (await caches.match('index.html')) || Response.error();
     return Response.error();
   }));
 });

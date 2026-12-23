@@ -4,9 +4,9 @@ let deferred = null;
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => { try { fn(); } catch { /* abaikan */ } });
 
-export function initPwa() {
+export function initPwa(sw = 'sw.js') {
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    window.addEventListener('load', () => { navigator.serviceWorker.register(sw).catch(() => {}); });
   }
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; notify(); });
   window.addEventListener('appinstalled', () => { deferred = null; notify(); });

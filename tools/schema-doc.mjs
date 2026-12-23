@@ -109,6 +109,11 @@ for (const spec of central.LISENSI) {
   const [name, type = 'string'] = spec.split(':');
   md += `| \`${name}\` | ${type} |\n`;
 }
+md += `\n## PENJUALAN\n\nData pembelian, satu baris per lisensi. Dibuat otomatis saat pembelian pertama dicatat.\n\n| Kolom | Tipe |\n|---|---|\n`;
+for (const spec of central.PENJUALAN) {
+  const [name, type = 'string'] = spec.split(':');
+  md += `| \`${name}\` | ${type} |\n`;
+}
 
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(root, 'docs', 'SKEMA_DATABASE.md'), md);

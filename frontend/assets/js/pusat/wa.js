@@ -48,8 +48,56 @@ export function pesanLisensi(l, base) {
   ].join('\n');
 }
 
+const sekolahDari = (l) => l.namaSekolahTerlapor || l.namaSekolah;
+
+/** Menanyakan kendala kepada pembeli yang belum memasang. */
+export function pesanKendala(l, base) {
+  const sekolah = sekolahDari(l);
+  return [
+    `Halo ${l.namaPemegang},`,
+    '',
+    `Saya Admin Pustaka Sekolah. Aplikasi${sekolah ? ` untuk ${sekolah}` : ' Anda'} belum terpasang. Apakah ada kendala saat memasangnya?`,
+    '',
+    'Panduan instalasi dengan video:',
+    `${base}panduan-instalasi/`,
+    '',
+    'Bila ada langkah yang membingungkan, balas pesan ini dan kirim tangkapan layarnya. Saya bantu sampai terpasang.',
+  ].join('\n');
+}
+
+/** Mengabarkan pembaruan aplikasi kepada sekolah yang sudah memasang. */
+export function pesanPembaruan(l, base) {
+  return [
+    `Halo ${l.namaPemegang},`,
+    '',
+    'Ada pembaruan aplikasi Pustaka Sekolah. Pembaruan ini gratis dan data sekolah tetap aman.',
+    '',
+    'Caranya: login sebagai admin sekolah, buka menu *Pembaruan Aplikasi*, lalu ikuti langkahnya.',
+    base,
+    '',
+    'Bila ada kendala, balas pesan ini.',
+  ].join('\n');
+}
+
+/** Menyapa sekolah yang lama tidak membuka aplikasi. */
+export function pesanSapa(l) {
+  const sekolah = sekolahDari(l);
+  return [
+    `Halo ${l.namaPemegang},`,
+    '',
+    `Saya Admin Pustaka Sekolah. Bagaimana pemakaian aplikasinya${sekolah ? ` di ${sekolah}` : ''}? Bila ada kendala atau fitur yang membingungkan, balas pesan ini. Saya siap membantu.`,
+  ].join('\n');
+}
+
+export const PESAN = {
+  kode: { label: 'Kirim kode lisensi', teks: pesanLisensi },
+  kendala: { label: 'Tanya kendala pemasangan', teks: pesanKendala },
+  pembaruan: { label: 'Info pembaruan aplikasi', teks: pesanPembaruan },
+  sapa: { label: 'Sapa pengguna lama tidak aktif', teks: pesanSapa },
+};
+
 /** Tautan wa.me siap klik, atau '' bila kontak tidak memuat nomor WA. */
-export function tautanWa(l, base) {
+export function tautanWa(l, base, jenis = 'kode', teks = null) {
   const n = nomorWa(l.kontak);
-  return n ? `https://wa.me/${n}?text=${encodeURIComponent(pesanLisensi(l, base))}` : '';
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(teks ?? PESAN[jenis].teks(l, base))}` : '';
 }

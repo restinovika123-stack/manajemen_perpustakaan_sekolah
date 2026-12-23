@@ -77,6 +77,15 @@
       ]
     },
     {
+      "source": "/pusat/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
       "source": "/demo/manifest.webmanifest",
       "headers": [
         {

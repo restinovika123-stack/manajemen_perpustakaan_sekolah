@@ -1170,3 +1170,19 @@ Daftar lisensi sekolah. Kolom `instanceId` sampai `jumlahAkun` diisi otomatis sa
 | `createdBy` | string |
 | `updatedAt` | datetime |
 | `updatedBy` | string |
+
+## PENJUALAN
+
+Data pembelian, satu baris per lisensi. Dibuat otomatis saat pembelian pertama dicatat.
+
+| Kolom | Tipe |
+|---|---|
+| `lisensiId` | string |
+| `harga` | number |
+| `tanggalBayar` | date |
+| `nomorPesanan` | string |
+| `statusBayar` | string |
+| `createdAt` | datetime |
+| `createdBy` | string |
+| `updatedAt` | datetime |
+| `updatedBy` | string |

@@ -222,3 +222,57 @@ test('data yang dikirim sekolah ke pusat terbatas (tanpa data perpustakaan)', ()
   assert.deepEqual(Object.keys(sent[0].payload).sort(),
     ['instanceId', 'jumlahAkun', 'kodeLisensi', 'namaSekolah', 'npsn', 'version'].sort());
 });
+
+// ---------- Penjualan ----------
+function pusat({ lama = false } = {}) {
+  const c = createBackend({ bundle: PUSAT });
+  const g = c.context;
+  if (lama) { // Pusat versi lama: sheet PENJUALAN belum pernah ada.
+    const asli = g.getSchema_;
+    g.getSchema_ = () => { const s = { ...asli() }; delete s.PENJUALAN; return s; };
+    g.__asli = asli;
+  }
+  const { admin } = g.setupPusat_();
+  if (lama) g.getSchema_ = g.__asli;
+  const t = c.call('auth.login', { username: 'superadmin', password: admin.tempPassword }).data.token;
+  assert.equal(c.call('auth.changePassword', { oldPassword: admin.tempPassword, newPassword: 'SuperAman2026' }, t).ok, true);
+  return { c, call: (a, p) => c.call(a, p, t) };
+}
+const beli = { namaPemegang: 'Bu Rina', kontak: '081234567890', harga: '99000', tanggalBayar: '2026-12-20', nomorPesanan: 'LYNK-1' };
+
+test('penjualan: tercatat saat lisensi dibuat, bisa diubah dan ditandai refund', () => {
+  const { call } = pusat();
+  const lic = call('licenses.create', beli).data.license;
+  assert.deepEqual({ ...lic.penjualan }, { harga: 99000, tanggalBayar: '2026-12-20', nomorPesanan: 'LYNK-1', statusBayar: 'lunas' });
+  const r = call('licenses.update', { lisensiId: lic.lisensiId, harga: 99000, tanggalBayar: '2026-12-20', nomorPesanan: 'LYNK-1', statusBayar: 'refund' });
+  assert.equal(r.data.license.penjualan.statusBayar, 'refund');
+  // Mengubah data lain tidak menghapus penjualan.
+  assert.equal(call('licenses.update', { lisensiId: lic.lisensiId, status: 'nonaktif' }).data.license.penjualan.harga, 99000);
+  const list = call('licenses.list', {}).data;
+  assert.ok(list.fitur.includes('penjualan'));
+  assert.equal(list.items[0].penjualan.nomorPesanan, 'LYNK-1');
+  assert.equal(call('licenses.update', { lisensiId: lic.lisensiId, harga: '', tanggalBayar: '', nomorPesanan: '' }).data.license.penjualan, null);
+  assert.equal(call('licenses.list', {}).data.items[0].penjualan, null);
+});
+
+test('penjualan: isian keliru ditolak tanpa membuat lisensi', () => {
+  const { call } = pusat();
+  for (const x of [{ harga: '99.000' }, { harga: '-1' }, { harga: '', nomorPesanan: 'A' }, { statusBayar: 'utang' }, { tanggalBayar: '20/12/2026' }]) {
+    assert.equal(call('licenses.create', { ...beli, ...x }).error.code, 'VALIDATION', JSON.stringify(x));
+  }
+  assert.equal(call('licenses.list', {}).data.items.length, 0);
+});
+
+test('pusat lama yang baru diperbarui: daftar & cek lisensi tetap jalan, sheet dibuat saat pertama mencatat', () => {
+  const { c, call } = pusat({ lama: true });
+  const ada = () => !!c.context.getSpreadsheet_().getSheetByName('PENJUALAN');
+  const { kodeLisensi, lisensiId } = call('licenses.create', { namaPemegang: 'Pak Budi', kontak: '081234567890' }).data.license;
+  assert.equal(ada(), false);
+  assert.equal(call('licenses.list', {}).data.items[0].penjualan, null);
+  assert.equal(c.call('license.check', { kodeLisensi, instanceId: '0f8fad5b-d9cb-469f-a165-70867728950e' }).data.status, 'aktif');
+  const r = call('licenses.update', { lisensiId, harga: 99000 });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(ada(), true);
+  assert.equal(call('licenses.list', {}).data.items[0].penjualan.harga, 99000);
+  assert.equal(call('licenses.list', {}).data.items[0].terikat, true);
+});
