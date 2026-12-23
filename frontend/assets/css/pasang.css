@@ -49,7 +49,8 @@ input[aria-invalid=true] { border-color: var(--bd); box-shadow: 0 0 0 3px var(--
 .btn.t { background: var(--teal); border-color: var(--teal); color: #fff; }
 .btn.wa { background: #0b7a3e; border-color: #0b7a3e; color: #fff; }
 .help { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--ln); padding-top: 16px; }
-.help .hint { display: block; }
+.help .hint, .ask-lic .hint { display: block; }
+.ask-lic { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff7e0; border: 1px solid #f5d27a; border-radius: 12px; padding: 14px 16px; margin: 16px 0; }
 .btn.g { background: transparent; border-color: transparent; color: var(--blue); padding: 0 6px; }
 .btn.lg { height: 52px; font-size: 15px; padding: 0 22px; }
 .btn:disabled { opacity: .55; cursor: progress; }

@@ -44,6 +44,9 @@ function bantuan(n) {
   main.appendChild(el);
 }
 
+// Permintaan kode lisensi: pembeli melampirkan bukti pembayaran sendiri di chat (wa.me tidak bisa melampirkan berkas).
+const PESAN_LISENSI = 'Halo Admin Pustaka Sekolah, saya ingin meminta kode lisensi.\n\nNama pembeli: \nNama sekolah: \nTanggal pembayaran: \n\nBukti pembayaran saya lampirkan di chat ini.';
+
 function setStep(n) {
   save({ step: n });
   document.querySelectorAll('#steps li').forEach((li) => {
@@ -82,7 +85,11 @@ function step1() {
         <button class="btn p lg" type="submit">Periksa kode</button>
       </div>
       <div id="res"></div>
-    </form>`);
+    </form>
+    <div class="ask-lic">
+      <div><b>Belum punya kode lisensi?</b><span class="hint">Minta lewat WhatsApp dan lampirkan bukti pembayaran (foto atau tangkapan layar) di chat.</span></div>
+      <a class="btn wa" href="https://wa.me/${CONFIG.SUPPORT_WA}?text=${encodeURIComponent(PESAN_LISENSI)}" target="_blank" rel="noopener">Minta kode lisensi</a>
+    </div>`);
   const f = $('#f');
   const res = $('#res');
   f.elements.kode.focus();

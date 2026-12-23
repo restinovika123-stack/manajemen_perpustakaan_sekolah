@@ -34,7 +34,14 @@ code { font-size: 13.5px; overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: 14px; }
 .wa-btn { display: inline-block; background: #0b7a3e; color: #fff; font-weight: 800; text-decoration: none; padding: 10px 20px; border-radius: 999px; }
 .wa-btn:hover { background: #086231; }
+.cta { background: linear-gradient(135deg, #fff3cd, #ffe08a); border: 2px solid var(--gold); border-radius: 16px; padding: 22px 26px; margin-bottom: 18px; box-shadow: 0 8px 24px rgba(245, 184, 46, .28); }
+.cta h2 { font-size: 23px; }
+.cta-btn { display: inline-block; background: var(--blue); color: #fff; font-weight: 800; font-size: 18px; text-decoration: none; padding: 13px 28px; border-radius: 999px; box-shadow: 0 6px 16px rgba(29, 78, 216, .3); }
+.cta-btn:hover { background: var(--navy); }
+.cta a:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
+.cta-lisensi { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; background: #fff; border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+.cta-lisensi p { margin: 0; flex: 1 1 320px; }
 .guide-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 6px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: #14254a; }
 .info-foot { text-align: center; color: var(--muted); font-size: 13.5px; padding: 0 20px 30px; }
-@media (max-width: 640px) { table { display: block; overflow-x: auto; font-size: 13.5px; } th, td { min-width: 110px; } .info-hero h1 { font-size: 25px; } .card { padding: 18px; } .toc { columns: 1; } .info-top nav { width: 100%; } }
-@media print { .info-top nav, .info-foot { display: none; } body { background: #fff; } .card { box-shadow: none; border: 0; padding: 0; } }
+@media (max-width: 640px) { table { display: block; overflow-x: auto; font-size: 13.5px; } th, td { min-width: 110px; } .info-hero h1 { font-size: 25px; } .card, .cta { padding: 18px; } .cta-btn { font-size: 16px; padding: 12px 20px; } .cta-lisensi p { flex-basis: 100%; } .toc { columns: 1; } .info-top nav { width: 100%; } }
+@media print { .info-top nav, .info-foot, .cta { display: none; } body { background: #fff; } .card { box-shadow: none; border: 0; padding: 0; } }
