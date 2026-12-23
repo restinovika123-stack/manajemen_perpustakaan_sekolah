@@ -15,10 +15,10 @@ export function renderPlaceholder(main, { path }) {
   document.title = `${title} — ${CONFIG.APP_NAME}`;
   mount(main, html`
     <div class="page">
-      <header class="page-head">
+      <header class="page-head"><div class="page-head-row"><div class="page-head-text">
         ${item?.parent ? html`<p class="eyebrow">${item.parent}</p>` : ''}
         <h1>${title}</h1>
-      </header>
+      </div></div></header>
       <div class="empty">
         <p><strong>Modul ini belum tersedia.</strong></p>
         <p class="muted">Direncanakan pada ${item ? TAHAP[item.tahap] : 'tahap berikutnya'}.

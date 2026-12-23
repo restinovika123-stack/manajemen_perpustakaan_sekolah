@@ -14,8 +14,8 @@ export async function renderUsers(main, ctx) {
 
   mount(main, html`
     <div class="page">
-      <header class="page-head"><h1>Kelola Pengguna</h1>
-        <p class="muted">Akun petugas yang dapat masuk ke aplikasi perpustakaan sekolah ini.</p></header>
+      <header class="page-head"><div class="page-head-row"><div class="page-head-text"><h1>Kelola Pengguna</h1>
+        <p class="muted">Akun petugas yang dapat masuk ke aplikasi perpustakaan sekolah ini.</p></div></div></header>
 
       <section class="card">
         <div class="table-wrap">

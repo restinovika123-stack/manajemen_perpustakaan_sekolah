@@ -271,7 +271,7 @@ function shell(path, s) {
     </div>`);
   const sb = $('#sidebar');
   const toggle = $('#menuToggle');
-  const mobile = () => window.matchMedia('(max-width: 820px)').matches;
+  const mobile = () => window.matchMedia('(max-width: 1200px)').matches;
   const setOpen = (o) => {
     if (mobile()) { sb.classList.toggle('is-open', o); $('#backdrop').classList.toggle('is-open', o); }
     else document.body.classList.toggle('sidebar-collapsed', !o);
@@ -488,8 +488,8 @@ async function pageAccounts(main, s) {
   const { items } = await call('users.list');
   mount(main, html`
     <div class="page">
-      <header class="page-head"><h1>Akun pusat</h1>
-        <p class="muted"><strong>Super admin</strong> mengelola lisensi dan akun. <strong>Operator</strong> hanya membuat dan mengubah lisensi.</p></header>
+      <header class="page-head"><div class="page-head-row"><div class="page-head-text"><h1>Akun pusat</h1>
+        <p class="muted"><strong>Super admin</strong> mengelola lisensi dan akun. <strong>Operator</strong> hanya membuat dan mengubah lisensi.</p></div></div></header>
       <section class="card"><div class="table-wrap"><table class="table">
         <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th>Login terakhir</th><th><span class="sr-only">Aksi</span></th></tr></thead>
         <tbody>${items.map((u) => html`<tr>
@@ -551,8 +551,8 @@ async function pageAccounts(main, s) {
 async function pageActivity(main) {
   document.title = 'Aktivitas — Pusat Lisensi';
   const { items } = await call('activity.list');
-  mount(main, html`<div class="page"><header class="page-head"><h1>Aktivitas</h1>
-    <p class="muted">100 aktivitas terakhir di Pusat Lisensi.</p></header>
+  mount(main, html`<div class="page"><header class="page-head"><div class="page-head-row"><div class="page-head-text"><h1>Aktivitas</h1>
+    <p class="muted">100 aktivitas terakhir di Pusat Lisensi.</p></div></div></header>
     <section class="card"><div class="table-wrap"><table class="table">
       <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Keterangan</th></tr></thead>
       <tbody>${items.map((a) => html`<tr><td data-label="Waktu">${formatDateTime(a.waktu)}</td><td data-label="Pengguna">${a.username}</td>
@@ -567,7 +567,7 @@ async function pageMe(main, s) {
   const initials = String(u.nama || u.username || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
   const role = u.role === 'superadmin' ? 'Super Admin' : 'Admin Pusat';
   mount(main, html`<div class="page">
-    <header class="page-head"><h1>Akun saya</h1><p class="muted">Informasi akun dan penggantian password Pusat Lisensi.</p></header>
+    <header class="page-head"><div class="page-head-row"><div class="page-head-text"><h1>Akun saya</h1><p class="muted">Informasi akun dan penggantian password Pusat Lisensi.</p></div></div></header>
     <div class="account-grid">
       <section class="card profile-card">
         <div class="profile-top">

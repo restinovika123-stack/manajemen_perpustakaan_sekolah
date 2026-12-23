@@ -18,8 +18,8 @@ export async function renderSettingsProfile(main) {
 
   mount(main, html`
     <div class="page">
-      <header class="page-head"><h1>Profil & Aturan</h1>
-        <p class="muted">Data ini tampil di aplikasi dan kop laporan.</p></header>
+      <header class="page-head"><div class="page-head-row"><div class="page-head-text"><h1>Profil & Aturan</h1>
+        <p class="muted">Data ini tampil di aplikasi dan kop laporan.</p></div></div></header>
       <form id="settingsForm" class="stack" novalidate>
         <div class="form-alert alert alert-error" hidden></div>
         <section class="card">

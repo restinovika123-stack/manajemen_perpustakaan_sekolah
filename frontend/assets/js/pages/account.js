@@ -13,11 +13,11 @@ export async function renderAccount(main) {
 
   mount(main, html`
     <div class="page">
-      <header class="page-head">
+      <header class="page-head"><div class="page-head-row"><div class="page-head-text">
         <p class="eyebrow">Pengaturan</p>
         <h1>Akun Saya</h1>
         <p class="muted">Lihat informasi akun, ganti password, dan kelola sesi login Anda.</p>
-      </header>
+      </div></div></header>
       <div class="account-grid">
         <section class="card profile-card">
           <div class="profile-top">

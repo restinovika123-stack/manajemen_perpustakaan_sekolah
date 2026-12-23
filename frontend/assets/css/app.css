@@ -238,14 +238,10 @@ input[aria-invalid="true"] { border-color: var(--c-danger); box-shadow: 0 0 0 3p
   .grid-3 { grid-template-columns: minmax(0, 1fr); }
   .span-2 { grid-column: auto; }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .auth { grid-template-columns: 1fr; }
   .auth-side { display: none; }
   .auth-brand { display: flex; }
-  #menuToggle { display: inline-flex; }
-  .sidebar { position: fixed; left: 0; top: 0; z-index: 30; transform: translateX(-100%); transition: transform .2s ease; }
-  .sidebar.is-open { transform: none; }
-  .sidebar-backdrop.is-open { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 20; }
   .topbar { padding: 6px 12px; }
   .page > * { margin-left: 12px; margin-right: 12px; }
   .page > .page-head { padding: 12px; }
@@ -303,7 +299,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); box-shadow: 0 0 0 3p
   .side-l, .side-r { grid-template-columns: 1fr; }
   .mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .form-grid { grid-template-columns: 1fr; }
   .fbar-search { max-width: none; }
 }
@@ -320,7 +316,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); box-shadow: 0 0 0 3p
 .is-done .check-dot { background: var(--c-ok); border-color: var(--c-ok); color: #fff; }
 .c-ok { background: var(--c-ok); } .c-warn { background: #d99a1f; } .c-danger { background: var(--c-danger); } .c-muted { background: #9aa4b4; }
 .card.card-flush > .table-wrap:first-child { margin: 0; }
-@media (max-width: 820px) { .table td.num { text-align: left; } }
+@media (max-width: 960px) { .table td.num { text-align: left; } }
 
 /* ---------- Sirkulasi (Tahap 1B) ---------- */
 .steps { display: flex; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); overflow: hidden; }
@@ -353,7 +349,7 @@ input[aria-invalid="true"] { border-color: var(--c-danger); box-shadow: 0 0 0 3p
   #print-area { display: block; }
   #print-area .receipt { border: 0; width: 72mm; font-size: 11px; }
 }
-@media (max-width: 820px) { .steps > div span { display: none; } }
+@media (max-width: 960px) { .steps > div span { display: none; } }
 .pad { padding: 10px 14px; margin: 0; }
 
 /* ---------- Layanan (Tahap 1C) ---------- */
@@ -650,7 +646,7 @@ body.sidebar-collapsed .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
   .hero::after, .hero::before { display: none; }
   .hero-text { max-width: none; }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .kpi { padding: 12px; gap: 10px; }
   .kpi-ico { width: 44px; height: 44px; }
@@ -662,7 +658,6 @@ body.sidebar-collapsed .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
   .hero h1 { font-size: 22px; }
   .crumb-parent, .crumb-parent + .crumb-sep { display: none; }
   .user-text, .user-caret { display: none; }
-  body.sidebar-collapsed .sidebar { margin-left: 0; }
   .status-body { flex-direction: column; align-items: flex-start; }
   .status-body > div { border-left: 0; padding-left: 0; }
 }
@@ -921,7 +916,7 @@ textarea { min-height: 90px; }
 .password-card .field-lg input { min-height: 50px; }
 @media (max-width: 1100px) { .account-grid { grid-template-columns: minmax(0, 1fr); } }
 .info-list b { min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .page > .page-head { padding: 16px 16px 4px; }
   .page > * { margin-left: 16px; margin-right: 16px; }
   .page-head h1 { font-size: 22px; }
@@ -1064,7 +1059,7 @@ textarea { min-height: 90px; }
   .fbar-actions { margin-left: 0; flex: 1 1 100%; }
   .fbar-actions .btn { flex: 1; }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .page > .page-head { padding: 22px 16px; }
   .page > .page-head h1 { font-size: 26px; }
   .page > .page-head p.muted { font-size: 14px; }
@@ -1118,7 +1113,7 @@ textarea { min-height: 90px; }
   .act-group { gap: 6px; }
   .act { width: 30px; }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .fselect { flex: 1 1 140px; min-width: 0; }
   .fsearch input.fbar-search, .fselect select, .fbar-actions .btn { min-height: 46px; }
 }
@@ -1145,7 +1140,7 @@ textarea { min-height: 90px; }
 .release:first-of-type { border-top: 0; }
 .release ul { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; }
 .release.is-new b { color: #8a5a00; }
-@media (max-width: 820px) { .update-banner { margin: 0 12px 4px; } }
+@media (max-width: 960px) { .update-banner { margin: 0 12px 4px; } }
 
 /* ---------- Tutup buku tahunan ---------- */
 .closing-info ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.6; }
@@ -1174,9 +1169,10 @@ textarea { min-height: 90px; }
 .install-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #eaf2ff; color: #1d4ed8; flex: none; }
 .install-ico .icon { width: 22px; height: 22px; }
 .install-card ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.55; }
+.install-copy { margin-top: 12px; }
 .install-notes { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .auth-install { margin: 10px auto 0; display: flex; }
-@media (max-width: 820px) { .install-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) { .install-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Tur pengenalan menu ---------- */
 .user-pop #tourBtn, .user-pop #tourBtn .ico { color: var(--c-text); }
@@ -1208,3 +1204,34 @@ body.tour-on .sidebar { z-index: 30; }
 .theme-pusat .lic-code code { white-space: nowrap; }
 .theme-pusat .row-actions { white-space: normal; min-width: 190px; }
 .theme-pusat .row-actions .btn { margin: 2px 0; }
+
+/* ---------- Penyesuaian layar laptop / tablet / HP ----------
+   ≤1200px: menu menjadi laci agar isi memakai lebar penuh (tablet dan HP mendatar).
+   ≤960px : tabel menjadi kartu (aturan di atas); 600–960px kartunya dua kolom. */
+.sidebar { height: 100vh; height: 100dvh; }
+@media (max-width: 1200px) {
+  .sidebar { position: fixed; left: 0; top: 0; z-index: 30; max-width: 86vw; transform: translateX(-100%); transition: transform .2s ease; }
+  .sidebar.is-open { transform: none; }
+  body.sidebar-collapsed .sidebar { margin-left: 0; }
+  .sidebar-backdrop.is-open { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 20; }
+}
+@media (min-width: 600px) and (max-width: 960px) {
+  .table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .table thead tr { display: none; }
+  .table td[colspan], .table td.row-actions, .table td.col-title { grid-column: 1 / -1; }
+}
+@media (max-width: 1300px) { .list-card .table td.col-title { min-width: 160px; } }
+.crumb a.icon-box { flex: none; justify-content: center; align-items: center; }
+.pager-nums { flex-wrap: wrap; }
+.install-card-head { flex-wrap: wrap; }
+.install-card-head > div { flex: 1 1 160px; min-width: 0; }
+@media (max-width: 400px) { .pager-nums { gap: 4px; } }
+@media (max-width: 480px) { .auth-card .btn-block { white-space: normal; height: auto; } }
+/* iPhone/iPad memperbesar halaman bila huruf kolom isian di bawah 16px. */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+/* Pita demo tidak menutupi menu paling bawah (Instal Aplikasi). */
+@media (min-width: 1201px) { body:not(.sidebar-collapsed):has(.sidebar) .demo-ribbon { left: calc(var(--sidebar-w) + 14px); } }
+@media (max-width: 1200px) { .demo-ribbon { z-index: 15; } }

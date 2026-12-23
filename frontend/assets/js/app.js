@@ -241,7 +241,7 @@ function renderShell(path, session) {
             <div class="user-pop">
               <a href="#/pengaturan/akun">${icon('key')} Akun saya</a>
               <a href="panduan/index.html" target="_blank" rel="noopener">${icon('book')} Panduan petugas</a>
-              <a href="#/pengaturan/pasang-perangkat">${icon('download')} Pasang ke perangkat</a>
+              <a href="#/pengaturan/pasang-perangkat">${icon('download')} Instal aplikasi</a>
               <button type="button" id="tourBtn">${icon('info')} Tur aplikasi</button>
               ${isAdmin ? html`<a href="#/pengaturan/profil">${icon('gear')} Profil & aturan</a>` : ''}
               <button type="button" id="logoutBtn">${icon('logout')} Keluar</button>
@@ -254,7 +254,7 @@ function renderShell(path, session) {
 
   const sidebar = $('#sidebar');
   const toggle = $('#menuToggle');
-  const mobile = () => window.matchMedia('(max-width: 820px)').matches;
+  const mobile = () => window.matchMedia('(max-width: 1200px)').matches;
   const setOpen = (open) => {
     if (mobile()) {
       sidebar.classList.toggle('is-open', open);

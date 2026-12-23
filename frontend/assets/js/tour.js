@@ -19,9 +19,10 @@ const INFO = {
   Akreditasi: 'Simpan dokumen kelembagaan, kumpulkan bukti fisik, dan cek pemenuhan Standar Nasional Perpustakaan sekolah.',
   'Pusat Laporan': 'Semua laporan siap Cetak/PDF, Word, dan Excel sesuai Peraturan Perpusnas No. 4 Tahun 2024, plus arsip laporan resmi.',
   Pengaturan: {
-    admin: 'Profil sekolah dan aturan peminjaman, tahun pelajaran, hari libur, format cetak, backup, pengguna, pembaruan, dan pemasangan aplikasi.',
-    petugas: 'Kalender hari libur, format cetak, akun Anda, dan pemasangan aplikasi di laptop atau HP.',
+    admin: 'Profil sekolah dan aturan peminjaman, tahun pelajaran, hari libur, format cetak, backup, pengguna, dan pembaruan aplikasi.',
+    petugas: 'Kalender hari libur, format cetak, dan akun Anda.',
   },
+  'Instal Aplikasi': 'Pasang Pustaka Sekolah di laptop, HP, tablet, MacBook, atau iPhone, sehingga ikonnya ada di layar utama atau desktop.',
 };
 
 const LANGKAH_AWAL = {
@@ -63,7 +64,7 @@ function buildSteps(session) {
   });
   steps.push({
     target: '.topbar .user-menu', side: 'bottom', title: 'Menu akun',
-    body: html`<p>Ganti password, buka <b>Panduan petugas</b>, <b>Pasang ke perangkat</b> (laptop/HP), ulangi <b>Tur aplikasi</b> ini, atau keluar.</p>`,
+    body: html`<p>Ganti password, buka <b>Panduan petugas</b>, <b>Instal aplikasi</b>, ulangi <b>Tur aplikasi</b> ini, atau keluar.</p>`,
   });
   steps.push({
     center: true, title: 'Siap digunakan!',
@@ -87,7 +88,7 @@ export function maybeStartTour(session) {
 export function startTour(session) {
   if (active) return;
   const steps = buildSteps(session);
-  const mobile = () => window.matchMedia('(max-width: 820px)').matches;
+  const mobile = () => window.matchMedia('(max-width: 1200px)').matches;
   const restore = { collapsed: document.body.classList.contains('sidebar-collapsed'), opened: [] };
   document.body.classList.remove('sidebar-collapsed');
 
