@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><title>Pilihan cover (?v=1, 2, 3)</title><style>
+*{box-sizing:border-box;margin:0}body{width:1024px;height:1024px;overflow:hidden;font-family:'Plus Jakarta Sans','Segoe UI',sans-serif}
+.c{display:none;position:relative;width:1024px;height:1024px;overflow:hidden}
+.b{display:flex;align-items:center;gap:16px;font-weight:800;font-size:34px}.b img{width:64px;border-radius:15px}
+h1{font-weight:800;letter-spacing:-2.5px;line-height:1.04}
+.lp,.hp{position:absolute;overflow:hidden;background:#fff}.lp img,.hp img{display:block;width:100%}
+.hp{border:9px solid #101828;border-radius:36px;box-shadow:0 24px 50px #0006}.lp{border:11px solid #101828;border-radius:20px;box-shadow:0 24px 50px #0005}
+.harga{font-weight:800;text-align:center;line-height:1.1}
+/* 1: biru tua, laptop besar */
+#v1{background:#0F2557;color:#fff}#v1 .b{position:absolute;left:60px;top:52px}
+#v1 h1{position:absolute;left:60px;top:146px;font-size:88px}#v1 h1 i{font-style:normal;color:#F5B82E}
+#v1 p{position:absolute;left:60px;top:352px;font-size:34px;color:#D3DDF2;font-weight:600}
+#v1 .lp{left:60px;top:440px;width:760px;height:456px}#v1 .hp{right:60px;top:404px;width:246px;height:504px}
+#v1 .f{position:absolute;left:0;right:0;bottom:0;height:104px;background:#F5B82E;color:#0F2557;display:flex;align-items:center;justify-content:space-between;padding:0 60px;font-weight:800;font-size:38px}
+/* 2: kuning, tiga HP */
+#v2{background:#F5B82E;color:#0F2557}#v2 .b{position:absolute;left:0;right:0;top:46px;justify-content:center}
+#v2 h1{position:absolute;left:40px;right:40px;top:136px;font-size:82px;text-align:center}
+#v2 .hp{width:276px;height:640px;border-color:#0F2557}#v2 .h1{left:70px;top:452px}#v2 .h2{left:374px;top:392px;z-index:2;height:700px}#v2 .h3{right:70px;top:452px}
+#v2 .f{position:absolute;z-index:3;left:0;right:0;bottom:0;height:112px;background:#0F2557;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:38px}
+/* 3: terang, hasil dokumen + harga */
+#v3{background:#EAF0FB;color:#0F2557}#v3 .b{position:absolute;left:60px;top:50px}
+#v3 h1{position:absolute;left:60px;top:142px;font-size:80px}#v3 h1 i{font-style:normal;color:#1D4ED8}
+#v3 .hp{left:60px;top:436px;width:300px;height:640px}
+#v3 .doc{position:absolute;background:#fff;box-shadow:0 16px 40px #0F255733;border-radius:10px;overflow:hidden}#v3 .doc img{display:block;width:100%}
+#v3 .d1{left:412px;top:436px;width:552px;height:350px}
+#v3 .harga{position:absolute;left:412px;top:818px;width:552px;height:146px;background:#1D4ED8;color:#fff;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:22px;font-size:60px;letter-spacing:-2px}
+#v3 .harga small{font-size:24px;letter-spacing:0;text-align:left;line-height:1.25;color:#DBE6FF}
+</style><body>
+<div class="c" id="v1"><div class="b"><img src="../../frontend/assets/img/pwa/icon-512.png">Pustaka Sekolah</div>
+<h1>Aplikasi<br><i>Perpustakaan Sekolah</i></h1><p>Buku, peminjaman, dan laporan dalam satu aplikasi</p>
+<div class="lp"><img src="../../frontend/assets/img/jual/laptop-beranda.jpg"></div><div class="hp"><img src="../../frontend/assets/img/jual/hp-beranda.jpg"></div>
+<div class="f"><span>Laptop, tablet, dan HP</span><span>Sekali bayar</span></div></div>
+<div class="c" id="v2"><div class="b"><img src="../../frontend/assets/img/pwa/icon-512.png">Pustaka Sekolah</div>
+<h1>Kelola Perpustakaan Sekolah dari HP</h1>
+<div class="hp h1"><img src="../../frontend/assets/img/jual/hp-peminjaman.jpg"></div><div class="hp h2"><img src="../../frontend/assets/img/jual/hp-beranda.jpg"></div><div class="hp h3"><img src="../../frontend/assets/img/jual/hp-kunjungan.jpg"></div>
+<div class="f">Sekali bayar, dipakai selamanya</div></div>
+<div class="c" id="v3"><div class="b"><img src="../../frontend/assets/img/pwa/icon-512.png">Pustaka Sekolah</div>
+<h1>Catat Sekali, <i>Laporan Perpustakaan Siap</i></h1>
+<div class="hp"><img src="../../frontend/assets/img/jual/hp-beranda.jpg"></div><div class="doc d1"><img src="../../frontend/assets/img/jual/hasil-laporan-inventaris.jpg"></div>
+<div class="harga">Rp99.000<small>Sekali bayar,<br>akses selamanya</small></div></div>
+<style>#v1:target,#v2:target,#v3:target{display:block}</style></body></html>

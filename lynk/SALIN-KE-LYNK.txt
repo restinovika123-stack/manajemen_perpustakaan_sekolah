@@ -20,7 +20,7 @@ LINK DEMO (untuk bio, story, iklan):
 https://pustaka-sekolah-delta.vercel.app/demo/
 
 COVER PRODUK:
-lynk/cover/cover-lynk-1024.jpg
+lynk/cover/cover-1-biru.jpg
 
 MENGUBAH TEKS ATAU HARGA:
 Ubah di lynk/buat.py, jalankan "python lynk/buat.py", lalu salin ulang deskripsi-lynk.html.
