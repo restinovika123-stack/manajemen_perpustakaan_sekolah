@@ -1,4 +1,5 @@
 // Nomor WhatsApp pembeli dan pesan pengiriman kode lisensi (panel super admin).
+import { CONFIG } from '../config.js';
 
 /** Ambil nomor WA dari teks kontak → format internasional tanpa "+" (mis. 6281234567890), atau '' bila bukan nomor. */
 export function nomorWa(kontak) {
@@ -39,7 +40,11 @@ export function pesanLisensi(l, base) {
     'Panduan instalasi dengan video:',
     `${base}panduan-instalasi/`,
     '',
-    'Satu kode hanya untuk satu sekolah, mohon tidak dibagikan ke pihak lain. Bila ada kendala, silakan balas pesan ini.',
+    'Satu kode hanya untuk satu sekolah, mohon tidak dibagikan ke pihak lain. Simpan pesan ini sebagai bukti lisensi.',
+    '',
+    `Bila ada kendala, hubungi Admin Pustaka Sekolah di WhatsApp 0${CONFIG.SUPPORT_WA.slice(2)}.`,
+    `Syarat penggunaan: ${base}info/syarat.html`,
+    `Kebijakan privasi: ${base}info/privasi.html`,
   ].join('\n');
 }
 

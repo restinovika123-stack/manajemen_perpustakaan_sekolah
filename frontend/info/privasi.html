@@ -23,7 +23,7 @@
 
   <div class="wrap info-hero">
     <h1>Kebijakan Privasi</h1>
-    <p>Berlaku sejak 22 Desember 2026 · versi 1.0 · disusun mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).</p>
+    <p>Berlaku sejak 23 Desember 2026 · versi 1.1 · disusun mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).</p>
   </div>
 
   <main class="wrap info-body">
@@ -32,7 +32,7 @@
       <ul>
         <li><b>Data perpustakaan disimpan di akun Google milik sekolah</b> (Google Spreadsheet dan Google Drive sekolah), bukan di server penyedia aplikasi.</li>
         <li><b>Penyedia aplikasi tidak dapat membuka data anggota, peminjaman, kunjungan, atau laporan sekolah.</b></li>
-        <li>Penyedia hanya menerima data lisensi: kode lisensi, nama sekolah, NPSN, versi aplikasi, dan jumlah akun petugas.</li>
+        <li>Penyedia hanya menyimpan <b>data pembeli</b> (nama, nomor WhatsApp, nama sekolah) dan <b>data lisensi</b> (kode lisensi, NPSN, versi aplikasi, jumlah akun petugas). Rinciannya ada di bagian 5.</li>
         <li>Aplikasi tidak memakai iklan, pelacak, atau alat analitik pihak ketiga.</li>
       </ul>
     </section>
@@ -43,7 +43,7 @@
         <tr><th>Pihak</th><th>Peran menurut UU PDP</th><th>Tanggung jawab utama</th></tr>
         <tr><td>Sekolah (kepala sekolah dan pengelola perpustakaan)</td><td><b>Pengendali Data Pribadi</b></td><td>Menentukan data yang dicatat, tujuan, siapa yang diberi akun, lama penyimpanan, dan menjawab permintaan pemilik data.</td></tr>
         <tr><td>Petugas perpustakaan pemegang akun</td><td>Pihak yang bertindak atas nama sekolah</td><td>Memakai data hanya untuk layanan perpustakaan dan menjaga kerahasiaan password.</td></tr>
-        <tr><td>Penyedia aplikasi Pustaka Sekolah</td><td>Penyedia perangkat lunak; pemroses terbatas hanya untuk data lisensi</td><td>Menyediakan aplikasi, pembaruan keamanan, dan pemeriksaan lisensi.</td></tr>
+        <tr><td>Penyedia aplikasi Pustaka Sekolah</td><td>Penyedia perangkat lunak; <b>pengendali</b> hanya untuk data pembeli dan data lisensi</td><td>Menyediakan aplikasi, pembaruan keamanan, dan pemeriksaan lisensi, serta menjaga data pembeli dan data lisensi.</td></tr>
         <tr><td>Google LLC</td><td>Penyedia layanan penyimpanan yang dipilih sekolah</td><td>Menyimpan spreadsheet dan berkas sesuai ketentuan akun Google sekolah.</td></tr>
       </table>
     </section>
@@ -81,7 +81,18 @@
 
     <section class="card">
       <h2>5. Data yang diterima penyedia aplikasi</h2>
+      <h3>a. Data pembeli</h3>
+      <p>Saat lisensi dibuat, penyedia mencatat <b>nama pembeli atau pemegang lisensi, nomor WhatsApp, nama sekolah, masa berlaku lisensi, dan catatan pesanan</b> (misalnya nomor pesanan atau email bila diberikan). Data ini dipakai untuk mengirim kode lisensi, memberi dukungan teknis, dan menyampaikan informasi penting tentang lisensi atau pembaruan aplikasi.</p>
+      <h3>b. Data lisensi</h3>
       <p>Untuk memeriksa lisensi, server sekolah mengirim ke Pusat Lisensi milik penyedia: <b>kode lisensi, ID pemasangan acak, nama sekolah, NPSN, versi aplikasi, dan jumlah akun petugas</b>. Data ini dipakai untuk mengaktifkan lisensi, memberi dukungan teknis, dan memberi tahu pembaruan. Penyedia tidak menerima nama siswa, riwayat peminjaman, atau isi laporan.</p>
+      <h3>c. Penyimpanan dan hak pembeli</h3>
+      <ul>
+        <li>Data pembeli dan data lisensi disimpan di spreadsheet Pusat Lisensi pada akun Google penyedia. Panelnya hanya dapat dibuka oleh penyedia dan operator yang diberi akun.</li>
+        <li>Pesan ke pembeli dikirim lewat WhatsApp, yang tunduk pada kebijakan privasi WhatsApp.</li>
+        <li>Data disimpan selama lisensi berlaku dan setelahnya selama masih diperlukan untuk catatan penjualan. Data tidak dijual atau diberikan ke pihak lain untuk promosi.</li>
+        <li>Pembeli dapat meminta salinan, perbaikan, atau penghapusan datanya melalui WhatsApp penyedia di bagian 10. Kode lisensi dan data teknis yang diperlukan agar aplikasi tetap berjalan disimpan selama lisensi dipakai.</li>
+      </ul>
+      <h3>d. Data yang dibagikan saat meminta bantuan</h3>
       <p>Penyedia hanya dapat melihat data perpustakaan bila sekolah sendiri membagikannya (misalnya mengirim tangkapan layar atau memberi akses spreadsheet saat meminta bantuan). Data itu dipakai hanya untuk menyelesaikan permintaan bantuan, lalu dihapus.</p>
     </section>
 
@@ -110,18 +121,19 @@
 
     <section class="card">
       <h2>8. Hak pemilik data</h2>
-      <p>Siswa, orang tua/wali, guru, dan tenaga kependidikan berhak meminta akses, perbaikan, atau penghapusan data pribadinya, serta menarik persetujuan (UU PDP Pasal 5–15). Permintaan diajukan kepada <b>sekolah</b> sebagai pengendali data. Petugas dapat memperbaiki data di menu Anggota, menampilkan riwayat di menu Riwayat Transaksi, dan menonaktifkan anggota.</p>
+      <p>Siswa, orang tua/wali, guru, dan tenaga kependidikan berhak meminta akses, perbaikan, atau penghapusan data pribadinya, serta menarik persetujuan (UU PDP Pasal 5–15). Permintaan diajukan kepada <b>sekolah</b> sebagai pengendali data perpustakaan. Petugas dapat memperbaiki data di menu Anggota, menampilkan riwayat di menu Riwayat Transaksi, dan menonaktifkan anggota. Untuk data pembeli lisensi, permintaan diajukan kepada penyedia (bagian 5c).</p>
     </section>
 
     <section class="card">
       <h2>9. Insiden kebocoran data</h2>
-      <p>Bila terjadi kegagalan pelindungan data, sekolah wajib memberitahu pemilik data dan lembaga yang berwenang paling lambat 3 × 24 jam (UU PDP Pasal 46). Bila insiden disebabkan oleh celah pada aplikasi, penyedia akan membantu menganalisis penyebab, menerbitkan perbaikan, dan menyiapkan keterangan teknis yang diperlukan sekolah.</p>
+      <p>Bila terjadi kegagalan pelindungan data, sekolah wajib memberitahu pemilik data dan lembaga yang berwenang paling lambat 3 × 24 jam (UU PDP Pasal 46). Bila insiden disebabkan oleh celah pada aplikasi, penyedia akan membantu menganalisis penyebab, menerbitkan perbaikan, dan menyiapkan keterangan teknis yang diperlukan sekolah. Bila insiden menyangkut data pembeli atau data lisensi di Pusat Lisensi, kewajiban pemberitahuan itu ada pada penyedia.</p>
     </section>
 
     <section class="card">
       <h2>10. Perubahan kebijakan dan kontak</h2>
       <p>Kebijakan ini dapat diperbarui mengikuti perubahan aplikasi atau peraturan. Versi dan tanggal berlaku selalu tercantum di bagian atas halaman ini.</p>
-      <p>Pertanyaan tentang data perpustakaan sekolah: hubungi pengelola perpustakaan atau kepala sekolah Anda. Pertanyaan tentang aplikasi dan lisensi: hubungi penyedia melalui kontak yang tercantum pada bukti pembelian/lisensi.</p>
+      <p>Pertanyaan tentang data perpustakaan sekolah: hubungi pengelola perpustakaan atau kepala sekolah Anda. Pertanyaan tentang aplikasi dan lisensi: hubungi penyedia aplikasi Pustaka Sekolah melalui WhatsApp berikut.</p>
+      <p><a class="wa-btn" href="https://wa.me/6285788408882?text=Halo%20Admin%20Pustaka%20Sekolah%2C%20saya%20ingin%20bertanya%20tentang%20kebijakan%20privasi.%0A%0ANama%3A%20%0ANama%20sekolah%3A%20%0APertanyaan%3A%20" target="_blank" rel="noopener">WhatsApp 0857-8840-8882</a></p>
     </section>
   </main>
   <p class="info-foot">Pustaka Sekolah — aplikasi administrasi perpustakaan sekolah.</p>

@@ -17,7 +17,7 @@ test('pesan memuat kode, masa berlaku, dan tautan; tautan aman untuk karakter kh
   const u = new URL(tautanWa(l, 'https://contoh.id/'));
   assert.equal(u.origin + u.pathname, 'https://wa.me/6281234567890');
   assert.equal(u.searchParams.get('text'), pesanLisensi(l, 'https://contoh.id/'));
-  for (const x of ['Rina & Co #1', l.kodeLisensi, 'SMPN 2', '31/12/2027', 'https://contoh.id/pasang/', 'https://contoh.id/panduan-instalasi/']) assert.ok(u.searchParams.get('text').includes(x), x);
+  for (const x of ['Rina & Co #1', l.kodeLisensi, 'SMPN 2', '31/12/2027', 'https://contoh.id/pasang/', 'https://contoh.id/panduan-instalasi/', '085788408882', 'https://contoh.id/info/syarat.html', 'https://contoh.id/info/privasi.html']) assert.ok(u.searchParams.get('text').includes(x), x);
   assert.match(pesanLisensi({ ...l, berlakuSampai: '', namaSekolah: '' }, ''), /tanpa batas waktu/);
   assert.equal(tautanWa({ ...l, kontak: 'a@b.id' }, ''), '');
 });
