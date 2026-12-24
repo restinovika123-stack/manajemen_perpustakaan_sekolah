@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; object-src 'none'">
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
   <title>Panduan Petugas — Pustaka Sekolah</title>
   <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/css/info.css">
@@ -39,6 +39,7 @@
 
     <section class="card">
       <h2>Daftar isi</h2>
+      <p><a class="cta-btn" href="#video">▶ Video panduan setiap menu</a></p>
       <ol class="toc">
         <li><a href="#mulai">Mulai memakai aplikasi</a></li>
         <li><a href="#persiapan">Persiapan awal (admin)</a></li>
@@ -55,8 +56,32 @@
       </ol>
     </section>
 
+    <section class="card" id="video">
+      <h2>Video panduan setiap menu</h2>
+      <p>Pilih video di daftar, atau tekan nama menu di bawah pemutar untuk langsung ke bagiannya. Semua video bersuara dan bertulisan.</p>
+      <video class="guide-video" id="pemutar" controls preload="none" playsinline></video>
+      <p class="video-judul" id="videoJudul" aria-live="polite"></p>
+      <div class="video-bab" id="videoBab" aria-label="Bagian video"></div>
+      <ol class="video-daftar">
+          <!-- VIDEO -->
+          <li><a class="vd" href="video/01-mengenal-aplikasi.mp4" data-bab="[[0,&quot;Pembuka&quot;],[12,&quot;Login&quot;],[23,&quot;Dashboard&quot;],[57,&quot;Berpindah menu&quot;],[98,&quot;Instal Aplikasi&quot;],[118,&quot;Selesai&quot;]]"><img src="video/01-mengenal-aplikasi.jpg" alt="" width="144" height="81" loading="lazy"><span><b>1. Mengenal aplikasi</b><small>Login, dashboard, menu, dan instal ke perangkat</small></span><time>2:07</time></a></li>
+          <li><a class="vd" href="video/02-data-master.mp4" data-bab="[[0,&quot;Pembuka&quot;],[12,&quot;Kategori &amp; Jenis Koleksi&quot;],[26,&quot;Data Buku&quot;],[85,&quot;Data Eksemplar&quot;],[100,&quot;Terbitan Berseri&quot;],[115,&quot;Data Kelas&quot;],[127,&quot;Data Anggota&quot;],[158,&quot;Cetak Label &amp; Kartu&quot;],[191,&quot;Selesai&quot;]]"><img src="video/02-data-master.jpg" alt="" width="144" height="81" loading="lazy"><span><b>2. Data Master</b><small>Kategori, buku, kelas, anggota, label, dan kartu</small></span><time>3:20</time></a></li>
+          <li><a class="vd" href="video/03-transaksi.mp4" data-bab="[[1,&quot;Pembuka&quot;],[12,&quot;Peminjaman&quot;],[51,&quot;Pengembalian&quot;],[76,&quot;Buku Paket per Kelas&quot;],[102,&quot;Pinjam ke Kelas&quot;],[116,&quot;Riwayat Transaksi&quot;],[131,&quot;Keterlambatan&quot;],[147,&quot;Buku Hilang/Rusak&quot;],[160,&quot;Bebas Pustaka&quot;],[192,&quot;Selesai&quot;]]"><img src="video/03-transaksi.jpg" alt="" width="144" height="81" loading="lazy"><span><b>3. Transaksi</b><small>Pinjam, kembali, buku paket, denda, bebas pustaka</small></span><time>3:20</time></a></li>
+          <li><a class="vd" href="video/04-kunjungan-layanan.mp4" data-bab="[[0,&quot;Pembuka&quot;],[8,&quot;Kunjungan Anggota&quot;],[49,&quot;Buku Tamu&quot;],[62,&quot;Baca di Tempat&quot;],[74,&quot;Selesai&quot;]]"><img src="video/04-kunjungan-layanan.jpg" alt="" width="144" height="81" loading="lazy"><span><b>4. Kunjungan &amp; Layanan</b><small>Kunjungan anggota, buku tamu, baca di tempat</small></span><time>1:22</time></a></li>
+          <li><a class="vd" href="video/05-inventaris-pengadaan.mp4" data-bab="[[1,&quot;Pembuka&quot;],[11,&quot;Usulan Buku&quot;],[41,&quot;Pengadaan Buku&quot;],[73,&quot;Penerimaan Buku&quot;],[78,&quot;Stock Opname&quot;],[114,&quot;Kondisi &amp; Perawatan&quot;],[128,&quot;Usulan Penghapusan&quot;],[143,&quot;Selesai&quot;]]"><img src="video/05-inventaris-pengadaan.jpg" alt="" width="144" height="81" loading="lazy"><span><b>5. Inventaris &amp; Pengadaan</b><small>Usulan, pengadaan, stock opname, penghapusan</small></span><time>2:30</time></a></li>
+          <li><a class="vd" href="video/06-program-kegiatan.mp4" data-bab="[[0,&quot;Pembuka&quot;],[8,&quot;Program Kerja&quot;],[34,&quot;Kegiatan Literasi&quot;],[52,&quot;Dokumentasi Kegiatan&quot;],[65,&quot;Evaluasi dan Tindak Lanjut&quot;],[82,&quot;Peringkat Pembaca&quot;],[104,&quot;Selesai&quot;]]"><img src="video/06-program-kegiatan.jpg" alt="" width="144" height="81" loading="lazy"><span><b>6. Program &amp; Kegiatan</b><small>Program kerja, kegiatan literasi, peringkat pembaca</small></span><time>1:50</time></a></li>
+          <li><a class="vd" href="video/07-sarana-tenaga.mp4" data-bab="[[0,&quot;Pembuka&quot;],[10,&quot;Sarana-Prasarana&quot;],[29,&quot;Data Petugas&quot;],[54,&quot;Pelatihan&quot;],[75,&quot;Jurnal Harian&quot;],[98,&quot;Kerja Sama&quot;],[118,&quot;Selesai&quot;]]"><img src="video/07-sarana-tenaga.jpg" alt="" width="144" height="81" loading="lazy"><span><b>7. Sarana &amp; Tenaga</b><small>Sarana, petugas, pelatihan, jurnal harian</small></span><time>2:04</time></a></li>
+          <li><a class="vd" href="video/08-akreditasi.mp4" data-bab="[[0,&quot;Pembuka&quot;],[7,&quot;Dokumen Kelembagaan&quot;],[27,&quot;Bukti Akreditasi&quot;],[46,&quot;Cek Pemenuhan Standar&quot;],[70,&quot;Selesai&quot;]]"><img src="video/08-akreditasi.jpg" alt="" width="144" height="81" loading="lazy"><span><b>8. Akreditasi</b><small>Dokumen, bukti fisik, cek standar</small></span><time>1:19</time></a></li>
+          <li><a class="vd" href="video/09-pusat-laporan.mp4" data-bab="[[0,&quot;Pembuka&quot;],[7,&quot;Laporan Inventaris&quot;],[37,&quot;Laporan Pelayanan&quot;],[46,&quot;Laporan Kegiatan&quot;],[51,&quot;Laporan Pengelolaan&quot;],[60,&quot;Laporan Bulanan &amp; Semester&quot;],[90,&quot;Ekspor Pendataan / IPLM&quot;],[105,&quot;Arsip Laporan&quot;],[111,&quot;Selesai&quot;]]"><img src="video/09-pusat-laporan.jpg" alt="" width="144" height="81" loading="lazy"><span><b>9. Pusat Laporan</b><small>Membuat, mencetak, dan mengarsipkan laporan</small></span><time>1:59</time></a></li>
+          <li><a class="vd" href="video/10-pengaturan.mp4" data-bab="[[0,&quot;Pembuka&quot;],[11,&quot;Profil &amp; Aturan&quot;],[30,&quot;Tahun Pelajaran&quot;],[40,&quot;Kalender Hari Libur&quot;],[55,&quot;Pengaturan Cetak&quot;],[65,&quot;Backup dan Pemulihan&quot;],[83,&quot;Tutup Buku Tahunan&quot;],[98,&quot;Akun Saya&quot;],[104,&quot;Kelola Pengguna&quot;],[116,&quot;Pembaruan Aplikasi&quot;],[125,&quot;Selesai&quot;]]"><img src="video/10-pengaturan.jpg" alt="" width="144" height="81" loading="lazy"><span><b>10. Pengaturan (admin)</b><small>Profil, hari libur, cetak, backup, akun petugas</small></span><time>2:17</time></a></li>
+          <!-- /VIDEO -->
+      </ol>
+      <p class="muted">Nama sekolah, buku, dan siswa di video adalah data contoh.</p>
+    </section>
+
     <section class="card" id="mulai">
       <h2>1. Mulai memakai aplikasi</h2>
+      <p><a class="video-link" href="#video-1">▶ Video 1: Mengenal aplikasi</a></p>
       <ol>
         <li>Buka alamat aplikasi di browser (Chrome atau Edge disarankan) di komputer perpustakaan.</li>
         <li><b>Belum terpasang?</b> Admin mengikuti <a href="../panduan-instalasi/index.html">Panduan Instalasi</a> (dengan video) lebih dulu.</li>
@@ -70,6 +95,7 @@
 
     <section class="card" id="persiapan">
       <h2>2. Persiapan awal (dilakukan admin sekali)</h2>
+      <p><a class="video-link" href="#video-2">▶ Video 2: Data Master</a> <a class="video-link" href="#video-10">▶ Video 10: Pengaturan</a></p>
       <ol>
         <li><b>Pengaturan → Profil &amp; Aturan</b>: isi nama sekolah, NPSN, jenjang, nama kepala sekolah dan pengelola perpustakaan beserta NIP, lama pinjam, batas jumlah buku, dan denda (aktif/tidak).</li>
         <li><b>Pengaturan → Tahun Pelajaran</b>: buat tahun pelajaran dan semester aktif.</li>
@@ -96,6 +122,7 @@
 
     <section class="card" id="pinjam">
       <h2>4. Peminjaman &amp; pengembalian</h2>
+      <p><a class="video-link" href="#video-3">▶ Video 3: Transaksi</a></p>
       <h3>Meminjamkan buku</h3>
       <ol>
         <li>Buka <b>Transaksi → Peminjaman</b>. Pindai kartu anggota (atau ketik nama/nomor induk) lalu <kbd>Enter</kbd>.</li>
@@ -120,6 +147,7 @@
 
     <section class="card" id="kunjungan">
       <h2>5. Kunjungan &amp; layanan</h2>
+      <p><a class="video-link" href="#video-4">▶ Video 4: Kunjungan &amp; Layanan</a></p>
       <ul>
         <li><b>Kunjungan Anggota:</b> pindai kartu, pilih tujuan (membaca, meminjam, belajar, kegiatan). Kunjungan yang sama dalam beberapa menit tidak tercatat dua kali.</li>
         <li><b>Kunjungan satu kelas</b> (jam literasi): pilih kelas, semua siswa aktif tercatat sekaligus.</li>
@@ -129,6 +157,7 @@
 
     <section class="card" id="koleksi">
       <h2>6. Menambah koleksi</h2>
+      <p><a class="video-link" href="#video-5">▶ Video 5: Inventaris &amp; Pengadaan</a></p>
       <ol>
         <li>Usulan dari guru/siswa dicatat di <b>Usulan Buku</b>, lalu direncanakan di <b>Pengadaan Buku</b>.</li>
         <li>Saat buku datang (beli/hibah/BOSP), catat di <b>Penerimaan Buku</b>. Judul dan eksemplar baru otomatis dibuat beserta nomor induknya.</li>
@@ -139,6 +168,7 @@
 
     <section class="card" id="bulanan">
       <h2>7. Pekerjaan bulanan</h2>
+      <p><a class="video-link" href="#video-6">▶ Video 6: Program &amp; Kegiatan</a> <a class="video-link" href="#video-7">▶ Video 7: Sarana &amp; Tenaga</a></p>
       <ul>
         <li>Tindak lanjuti daftar <b>Keterlambatan</b>: kirim pengingat ke wali kelas.</li>
         <li>Catat kegiatan literasi yang terlaksana di <b>Kegiatan Literasi</b> dan unggah fotonya di <b>Dokumentasi Kegiatan</b>.</li>
@@ -162,6 +192,7 @@
 
     <section class="card" id="laporan">
       <h2>9. Mencetak &amp; mengunduh laporan</h2>
+      <p><a class="video-link" href="#video-9">▶ Video 9: Pusat Laporan</a></p>
       <p>Setiap laporan memiliki tombol:</p>
       <ul>
         <li><b>Cetak / PDF</b>: pilih printer, atau “Simpan sebagai PDF”. Ukuran kertas mengikuti Pengaturan Cetak.</li>
@@ -174,6 +205,7 @@
 
     <section class="card" id="akreditasi">
       <h2>10. Akreditasi</h2>
+      <p><a class="video-link" href="#video-8">▶ Video 8: Akreditasi</a></p>
       <ul>
         <li><b>Cek Pemenuhan Standar</b> menunjukkan butir standar yang sudah/belum terpenuhi berdasarkan data aplikasi.</li>
         <li>Unggah dokumen (SK, struktur organisasi, tata tertib) di <b>Dokumen Kelembagaan</b>, dan kumpulkan bukti di <b>Bukti Akreditasi</b>.</li>
@@ -183,6 +215,7 @@
 
     <section class="card" id="admin">
       <h2>11. Tugas admin</h2>
+      <p><a class="video-link" href="#video-10">▶ Video 10: Pengaturan</a></p>
       <ul>
         <li><b>Kelola Pengguna:</b> buat akun untuk setiap petugas (jangan berbagi satu akun), reset password, nonaktifkan akun petugas yang tidak bertugas lagi.</li>
         <li><b>Backup dan Pemulihan:</b> backup manual sebelum pekerjaan besar (impor, opname, pembaruan aplikasi); periksa backup dengan tombol Verifikasi.</li>
@@ -246,5 +279,6 @@
     </section>
   </main>
   <p class="info-foot">Pustaka Sekolah · Panduan Petugas versi 0.4.1</p>
+  <script type="module" src="video.js"></script>
 </body>
 </html>

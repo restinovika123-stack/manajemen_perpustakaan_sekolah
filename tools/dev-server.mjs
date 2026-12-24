@@ -71,6 +71,8 @@ const TYPES = {
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4',
 };
 
 function api(backend, req, res) {
@@ -105,6 +107,14 @@ const server = http.createServer((req, res) => {
   if (file.endsWith(path.join('js', 'config.js'))) {
     // Panel super admin lokal memakai Pusat tiruan, bukan Pusat Lisensi produksi.
     content = Buffer.from(content.toString('utf8').replace(/CENTRAL_API_URL: '[^']*'/, `CENTRAL_API_URL: 'http://localhost:${PORT}/mock-pusat/exec'`));
+  }
+  // Video perlu permintaan sebagian (Range) agar bisa digeser.
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  if (range && file.endsWith('.mp4')) {
+    const a = +range[1], z = range[2] ? +range[2] : content.length - 1;
+    res.writeHead(206, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${z}/${content.length}` });
+    res.end(content.subarray(a, z + 1));
+    return;
   }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   res.end(content);

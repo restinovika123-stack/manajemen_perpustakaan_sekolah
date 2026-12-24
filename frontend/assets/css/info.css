@@ -43,5 +43,24 @@ code { font-size: 13.5px; overflow-wrap: anywhere; }
 .cta-lisensi p { margin: 0; flex: 1 1 320px; }
 .guide-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 6px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: #14254a; }
 .info-foot { text-align: center; color: var(--muted); font-size: 13.5px; padding: 0 20px 30px; }
+/* Video panduan: pemutar, bab, dan daftar */
+.video-judul { font-weight: 800; color: var(--navy); font-size: 18px; margin: 10px 0 8px; }
+.video-bab { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.video-bab button { font: inherit; font-size: 14px; color: var(--navy); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; min-height: 36px; cursor: pointer; }
+.video-bab button:hover { background: #dfe9ff; }
+.video-bab time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.video-daftar { list-style: none; padding: 0; display: grid; gap: 8px; }
+.video-daftar li { margin: 0; scroll-margin-top: 16px; }
+.vd { display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink); }
+.vd:hover, .vd[aria-current] { background: #eaf2ff; border-color: #9dbdf8; }
+.vd img { width: 144px; height: 81px; border-radius: 8px; flex: none; }
+.vd span { flex: 1; min-width: 0; line-height: 1.4; }
+.vd b { display: block; color: var(--navy); }
+.vd small { color: var(--muted); font-size: 14px; }
+.vd time { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.video-link { display: inline-block; margin: 0 6px 4px 0; padding: 5px 14px; border-radius: 999px; background: #eaf2ff; border: 1px solid #c7d8fb; font-weight: 700; font-size: 14.5px; text-decoration: none; }
+@media (max-width: 640px) { .vd img { width: 96px; height: 54px; } .vd { gap: 10px; } }
+@media (max-width: 400px) { .vd img { width: 72px; height: 41px; } .vd { padding-right: 10px; } }
+@media print { #video, .video-link { display: none; } }
 @media (max-width: 640px) { table { display: block; overflow-x: auto; font-size: 13.5px; } th, td { min-width: 110px; } .info-hero h1 { font-size: 25px; } .card, .cta { padding: 18px; } .cta-btn { font-size: 16px; padding: 12px 20px; } .cta-lisensi p { flex-basis: 100%; } .toc { columns: 1; } .info-top nav { width: 100%; } }
 @media print { .info-top nav, .info-foot, .cta { display: none; } body { background: #fff; } .card { box-shadow: none; border: 0; padding: 0; } }

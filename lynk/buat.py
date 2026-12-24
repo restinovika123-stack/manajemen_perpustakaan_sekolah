@@ -180,3 +180,9 @@ open(os.path.join(D, 'pratinjau.html'), 'w', encoding='utf-8', newline='\n').wri
 <style>body{{margin:0;background:#E9EEF7}}.lynk{{max-width:600px;margin:0 auto;background:#fff;padding:18px 16px 28px;box-sizing:border-box}}</style></head>
 <body><div class="lynk">{lokal}</div></body></html>''')
 print(len(isi), 'karakter')
+
+# Salinan berisi kode saja (tanpa catatan di atasnya), mudah dibuka di Notepad.
+import pathlib, re as _re
+_d = pathlib.Path(__file__).parent
+_kode = _re.sub(r'\A\s*<!--.*?-->\s*', '', (_d / 'deskripsi-lynk.html').read_text(encoding='utf-8'), flags=_re.S)
+(_d / 'KODE-LANDING-PAGE.txt').write_text(_kode, encoding='utf-8-sig', newline='\r\n')
