@@ -62,5 +62,5 @@ code { font-size: 13.5px; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .vd img { width: 96px; height: 54px; } .vd { gap: 10px; } }
 @media (max-width: 400px) { .vd img { width: 72px; height: 41px; } .vd { padding-right: 10px; } }
 @media print { #video, .video-link { display: none; } }
-@media (max-width: 640px) { table { display: block; overflow-x: auto; font-size: 13.5px; } th, td { min-width: 110px; } .info-hero h1 { font-size: 25px; } .card, .cta { padding: 18px; } .cta-btn { font-size: 16px; padding: 12px 20px; } .cta-lisensi p { flex-basis: 100%; } .toc { columns: 1; } .info-top nav { width: 100%; } }
+@media (max-width: 640px) { table { display: block; overflow-x: auto; font-size: 13.5px; } th, td { min-width: 110px; } #pindai th, #pindai td { min-width: 80px; } .info-hero h1 { font-size: 25px; } .card, .cta { padding: 18px; } .cta-btn { font-size: 16px; padding: 12px 20px; } .cta-lisensi p { flex-basis: 100%; } .toc { columns: 1; } .info-top nav { width: 100%; } }
 @media print { .info-top nav, .info-foot, .cta { display: none; } body { background: #fff; } .card { box-shadow: none; border: 0; padding: 0; } }

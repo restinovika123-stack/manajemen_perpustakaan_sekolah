@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { api } from '../api.js';
 import { html, mount, $, $all, toast, dialog, formatDateTime } from '../ui.js';
 import { pageHead, createListView, formDialog, save, tanggal, barChart, applyBars, downloadCsv } from '../components.js';
+import { tombolKamera } from '../kamera.js';
 
 const TUJUAN = [['membaca', 'Membaca'], ['meminjam', 'Meminjam'], ['belajar', 'Belajar'], ['kegiatan', 'Kegiatan'], ['lainnya', 'Lainnya']];
 const jam = (iso) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -19,7 +20,7 @@ export async function renderVisits(main) {
       actions: html`<button class="btn" id="kiosk">Mode layar penuh</button><button class="btn" id="kelas">+ Kunjungan kelas</button><a class="btn" href="#/modul/kunjungan-rekap">Rekap</a>` })}
     <div class="side-r">
       <div class="stack">
-        <label class="scan"><b>ANGGOTA</b><input id="q" placeholder="Pindai kartu atau ketik nomor induk / nama, lalu Enter" autocomplete="off" aria-label="Anggota"></label>
+        <label class="scan"><b>ANGGOTA</b><input id="q" placeholder="Pindai kartu atau ketik nomor induk / nama, lalu Enter" autocomplete="off" aria-label="Anggota">${tombolKamera('kunjungan')}</label>
         <div class="fbar" role="radiogroup" aria-label="Tujuan kunjungan"><span class="small"><b>Tujuan:</b></span>
           ${TUJUAN.map(([v, l]) => html`<button type="button" class="btn btn-small ${v === tujuan ? 'btn-primary' : ''}" data-t="${v}" role="radio" aria-checked="${v === tujuan}">${l}</button>`)}</div>
         <div id="msg"></div>
@@ -90,7 +91,7 @@ export async function renderVisits(main) {
     const v = q.value.trim();
     if (!v) return;
     const first = $('#sugg [data-id]', main);
-    if (!/^\d+$/.test(v) && first && !$('#sugg', main).hidden) first.click();
+    if (!e.kamera && !/^\d+$/.test(v) && first && !$('#sugg', main).hidden) first.click();
     else record({ code: v });
   });
 
@@ -184,7 +185,7 @@ export function renderGuests(main, { path }) {
       subtitle: bacaTab ? 'Pindai buku dari meja baca sebelum dikembalikan ke rak. Data masuk statistik pemanfaatan koleksi.' : 'Pengunjung bukan anggota: orang tua, tamu dinas, siswa sekolah lain.',
       actions: bacaTab ? '' : html`<button class="btn btn-primary" id="add">+ Tamu</button>` })}
     <nav class="tabs"><a href="#/modul/buku-tamu" class="${bacaTab ? '' : 'is-active'}">Buku tamu</a><a href="#/modul/baca-di-tempat" class="${bacaTab ? 'is-active' : ''}">Baca di tempat</a></nav>
-    ${bacaTab ? html`<label class="scan"><b>BUKU</b><input id="code" placeholder="Pindai barcode / ketik nomor induk, lalu Enter" autocomplete="off" aria-label="Kode eksemplar"></label><div id="msg"></div>` : ''}
+    ${bacaTab ? html`<label class="scan"><b>BUKU</b><input id="code" placeholder="Pindai barcode / ketik nomor induk, lalu Enter" autocomplete="off" aria-label="Kode eksemplar">${tombolKamera('baca')}</label><div id="msg"></div>` : ''}
     <div id="list"></div></div>`);
   if (bacaTab) {
     const list = createListView($('#list', main), {

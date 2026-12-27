@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { store } from '../store.js';
 import { html, mount, $, $all, toast, dialog, withBusy, formatDateTime } from '../ui.js';
 import { pageHead, createListView, formDialog, save, tanggal, rupiah, downloadCsv } from '../components.js';
+import { tombolKamera } from '../kamera.js';
 import { printReceipt } from '../print.js';
 
 const tone = (t, text) => html`<span class="pill pill-${t}">${text}</span>`;
@@ -59,7 +60,7 @@ async function renderOpnameDetail(main, id) {
     ${pageHead({ crumb: html`<a href="#/modul/stock-opname">Stock Opname</a>`, title: html`${h.nama} ${running ? tone('info', 'Berjalan') : tone('ok', 'Selesai')}`,
       subtitle: `Mulai ${tanggal(h.tanggalMulai)}${h.tanggalSelesai ? ` · selesai ${tanggal(h.tanggalSelesai)}` : ''} · pemeriksa ${h.pemeriksa || '-'}`,
       actions: html`<button class="btn" id="csv">Unduh Excel</button><button class="btn" id="print">Cetak laporan selisih</button>${running ? html`<button class="btn btn-primary" id="finish">Selesaikan sesi</button>` : html`<button class="btn btn-primary" id="adjust">Sesuaikan inventaris</button>`}` })}
-    ${running ? html`<div class="fbar"><label class="scan grow"><b>PINDAI</b><input id="code" placeholder="Pindai barcode / ketik nomor induk, lalu Enter" autocomplete="off" aria-label="Kode eksemplar"></label>
+    ${running ? html`<div class="fbar"><label class="scan grow"><b>PINDAI</b><input id="code" placeholder="Pindai barcode / ketik nomor induk, lalu Enter" autocomplete="off" aria-label="Kode eksemplar">${tombolKamera('opname')}</label>
       <select id="kf" aria-label="Kondisi fisik">${KONDISI.map(([v, l]) => html`<option value="${v}">Kondisi: ${l}</option>`)}</select></div><div id="msg"></div>` : ''}
     <section class="stats" id="stats"></section>
     <nav class="tabs" id="tabs"></nav>

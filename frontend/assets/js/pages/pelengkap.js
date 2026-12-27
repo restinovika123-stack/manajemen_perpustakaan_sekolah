@@ -6,6 +6,7 @@ import { html, mount, $, $all, toast, dialog, withBusy } from '../ui.js';
 import { pageHead, createListView, formDialog, save, tanggal } from '../components.js';
 import { printReceipt } from '../print.js';
 import { barcodeSvg } from '../barcode.js';
+import { tombolKamera } from '../kamera.js';
 
 const raw = (s) => html([s]);
 const tone = (t, text) => html`<span class="pill pill-${t}">${text}</span>`;
@@ -118,7 +119,7 @@ async function renderTextbookDetail(main, id) {
       ${pageHead({ crumb: html`<a href="#/modul/buku-paket">Buku Paket</a>`, title: `${g.distribusi.nomor} · Kelas ${g.distribusi.kelasSnapshot}`,
         subtitle: `Dibagikan ${tanggal(g.distribusi.tanggalDistribusi)} · jatuh tempo ${tanggal(g.distribusi.jatuhTempo)} · ${g.ringkasan.dipinjam} dipinjam, ${g.ringkasan.kembali} kembali`,
         actions: html`<button class="btn" id="print">Cetak daftar</button>` })}
-      <label class="scan"><b>TARIK</b><input id="code" placeholder="Pindai buku paket yang dikembalikan, lalu Enter" autocomplete="off" aria-label="Kode eksemplar"></label>
+      <label class="scan"><b>TARIK</b><input id="code" placeholder="Pindai buku paket yang dikembalikan, lalu Enter" autocomplete="off" aria-label="Kode eksemplar">${tombolKamera('paket')}</label>
       <div id="msg"></div>
       <section class="card card-flush"><div class="table-wrap"><table class="table"><thead><tr><th>No</th><th>Nama siswa</th>${g.judul.map((j) => html`<th>${j.judul}</th>`)}</tr></thead>
         <tbody>${g.siswa.map((s, i) => html`<tr><td>${i + 1}</td><td><b>${s.nama}</b></td>${g.judul.map((j) => {
@@ -235,7 +236,7 @@ export async function renderClearance(main) {
     ${pageHead({ crumb: 'Kunjungan & Layanan', title: 'Surat Bebas Pustaka', subtitle: 'Periksa pinjaman (termasuk buku paket) dan denda, lalu terbitkan surat bernomor. Bisa per siswa atau massal per kelas/tingkat.' })}
     <div class="side-r">
       <div class="stack">
-        <label class="scan"><b>ANGGOTA</b><input id="q" placeholder="Ketik NIS/NISN lalu Enter" autocomplete="off" aria-label="Anggota"></label>
+        <label class="scan"><b>ANGGOTA</b><input id="q" placeholder="Pindai kartu atau ketik NIS/NISN, lalu Enter" autocomplete="off" aria-label="Anggota">${tombolKamera('bebas', { sekali: true })}</label>
         <div id="one"></div>
         <section class="card"><h2>Pemeriksaan massal</h2>
           <div class="fbar"><select id="kelas" aria-label="Kelas"><option value="">— kelas —</option>${opts.kelas.map((k) => html`<option value="${k.value}">${k.label}</option>`)}</select>

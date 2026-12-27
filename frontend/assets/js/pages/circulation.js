@@ -4,6 +4,7 @@ import { api, newRequestId } from '../api.js';
 import { html, mount, $, $all, toast, dialog, escapeHtml } from '../ui.js';
 import { pageHead, pill, createListView, formDialog, save, rupiah, tanggal } from '../components.js';
 import { receiptHtml, printReceipt } from '../print.js';
+import { tombolKamera } from '../kamera.js';
 
 const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 const KONDISI = [['baik', 'Baik'], ['rusak_ringan', 'Rusak ringan'], ['rusak_berat', 'Rusak berat']];
@@ -27,7 +28,7 @@ export function renderLoan(main, { navigate }) {
   function step1() {
     shell(html`<div class="side-r">
       <div class="stack">
-        <label class="scan"><b>ANGGOTA</b><input id="q" placeholder="Pindai kartu atau ketik nama / nomor induk, lalu Enter" autocomplete="off" aria-label="Cari anggota"></label>
+        <label class="scan"><b>ANGGOTA</b><input id="q" placeholder="Pindai kartu atau ketik nama / nomor induk, lalu Enter" autocomplete="off" aria-label="Cari anggota">${tombolKamera('pinjam-anggota', { sekali: true })}</label>
         <section class="card card-flush" id="res" hidden></section>
       </div>
       <section class="card" id="pick"><h2>Anggota terpilih</h2><p class="muted small m0">Belum ada anggota dipilih.</p></section>
@@ -87,7 +88,7 @@ export function renderLoan(main, { navigate }) {
     const c = st.check;
     shell(html`<div class="side-r">
       <div class="stack">
-        <label class="scan"><b>BUKU</b><input id="code" placeholder="Pindai barcode atau ketik nomor induk, lalu Enter" autocomplete="off" aria-label="Kode eksemplar"></label>
+        <label class="scan"><b>BUKU</b><input id="code" placeholder="Pindai barcode atau ketik nomor induk, lalu Enter" autocomplete="off" aria-label="Kode eksemplar">${tombolKamera('pinjam-buku')}</label>
         <div id="err"></div>
         <section class="card card-flush"><div class="table-wrap"><table class="table">
           <thead><tr><th>No. induk</th><th>Judul</th><th>No. panggil</th><th><span class="sr-only">Hapus</span></th></tr></thead>
@@ -193,7 +194,7 @@ export function renderReturn(main) {
   document.title = `Pengembalian — ${CONFIG.APP_NAME}`;
   mount(main, html`<div class="page">
     ${pageHead({ crumb: 'Transaksi', title: 'Pengembalian', actions: html`<a class="btn" href="#/modul/peminjaman">Peminjaman</a><a class="btn" href="#/modul/keterlambatan">Keterlambatan</a>` })}
-    <label class="scan"><b>BUKU</b><input id="code" placeholder="Pindai eksemplar, atau ketik nomor induk / nomor transaksi (PJ-…), lalu Enter" autocomplete="off" aria-label="Kode"></label>
+    <label class="scan"><b>BUKU</b><input id="code" placeholder="Pindai eksemplar, atau ketik nomor induk / nomor transaksi (PJ-…), lalu Enter" autocomplete="off" aria-label="Kode">${tombolKamera('kembali', { sekali: true })}</label>
     <div id="out"></div></div>`);
   const code = $('#code', main);
   const out = $('#out', main);

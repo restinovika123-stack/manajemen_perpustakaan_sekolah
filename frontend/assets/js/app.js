@@ -28,6 +28,7 @@ import { renderUpdate, checkUpdateNotice } from './pages/update.js';
 import { renderClosing } from './pages/closing.js';
 import { renderInstall } from './pages/install.js';
 import { initPwa } from './pwa.js';
+import { initKamera } from './kamera.js';
 import { maybeStartTour, startTour } from './tour.js';
 import { renderTextbooks, renderClassLoans, renderClearance, renderLabels, renderImport } from './pages/pelengkap.js';
 
@@ -312,6 +313,7 @@ onAuthProblem((err) => {
 
 initSaveStatus();
 watchTables();
+initKamera();
 if (IS_DEMO) import('./demo/ribbon.js').then((m) => m.initDemoRibbon());
 window.addEventListener('hashchange', route);
 route();
